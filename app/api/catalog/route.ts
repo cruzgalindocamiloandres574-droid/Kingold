@@ -48,10 +48,14 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       if (error) throw error;
       const row = movie || null;
+      const metadata = row?.content_metadata && typeof row.content_metadata === "object" && !Array.isArray(row.content_metadata)
+        ? row.content_metadata as Record<string, unknown>
+        : null;
+      const embedUrl = typeof metadata?.external_embed_url === "string" ? metadata.external_embed_url : "";
       const hasInternalMedia = Boolean(row && (
         row.video_url || row.fallback_video_url || row.audio_url ||
         (Array.isArray(row.audio_tracks) && row.audio_tracks.length > 0) ||
-        (typeof row.content_metadata?.external_embed_url === "string" && row.content_metadata.external_embed_url.startsWith("https://"))
+        /^https:\/\//i.test(embedUrl)
       ));
       const hasExternalReader = Boolean(row?.reader_url && !hasInternalMedia);
       return NextResponse.json({
