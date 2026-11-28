@@ -11,6 +11,7 @@ Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, 
 - Reproducción HTML5 de fuentes de vídeo y audio registradas, con fuente alternativa cuando existe, selección de pistas de audio/subtítulos y diagnósticos básicos del navegador.
 - Enlaces a fuentes y lectores oficiales para contenidos que NOIR VAULT no aloja.
 - Seguimiento del progreso de reproducción para usuarios autenticados.
+- Biblioteca personal con favoritos y sección de continuar viendo, protegida por políticas RLS por usuario.
 - Registro, inicio de sesión, recuperación de contraseña y página de cuenta.
 - Panel de administración protegido por rol, con altas de catálogo, contadores por sección e importaciones.
 - Importadores de metadatos desde Wikidata/Wikimedia Commons y fichas de audiolibros de LibriVox.
@@ -78,6 +79,8 @@ El bloqueo anti-duplicados de Checkout se versiona en:
 - `20261127200500_bind_checkout_lock_to_attempt.sql`: UUID del intento para que un webhook atrasado no libere un bloqueo nuevo.
 
 Ambas migraciones ya están aplicadas al proyecto conectado. En una instalación nueva, aplícalas después del esquema base y las migraciones de autenticación/suscripciones.
+
+La biblioteca personal usa la migración `20261128230000_create_user_library.sql`; cada miembro solo puede consultar, guardar y quitar sus propios títulos.
 
 ## Tareas programadas
 

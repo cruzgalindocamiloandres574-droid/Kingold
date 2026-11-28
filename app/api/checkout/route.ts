@@ -1,8 +1,35 @@
 import Stripe from "stripe";
 import {createClient} from "@/lib/supabase/server";
+import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
 
 export const runtime = "nodejs";
+
+async function getPremiumCatalogReadiness() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || key.startsWith("sb_publishable_")) return { configured: false, count: 0, error: null as unknown };
+  const admin = createSupabaseClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
+  const { count, error } = await admin.from("movies").select("id", { count: "exact", head: true })
+    .eq("published", true).eq("status", "available").eq("requires_premium", true)
+    .eq("content_metadata->>commercial_reuse_permitted", "true")
+    .not("content_metadata->>commercial_reuse_basis", "is", null)
+    .neq("content_metadata->>commercial_reuse_basis", "")
+    .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
+  return { configured: true, count: count || 0, error };
+}
+
+export async function GET() {
+  const readiness = await getPremiumCatalogReadiness();
+  if (!readiness.configured || readiness.error) {
+    return NextResponse.json({ ready: false, error: "No se pudo verificar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.json({
+    ready: readiness.count > 0,
+    premiumContentCount: readiness.count,
+    message: readiness.count > 0 ? "El catálogo Premium tiene contenido listo." : "No hay contenido Premium con fuente y derechos comerciales verificados.",
+  }, { headers: { "Cache-Control": "no-store" } });
+}
 
 const BILLING_IN_PROGRESS = new Set([
   "active",
@@ -24,6 +51,13 @@ export async function POST() {
     const supabase = await createClient();
     const {data:{user}, error:authError} = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({error:"Debes iniciar sesión."},{status:401});
+
+    const premiumReadiness = await getPremiumCatalogReadiness();
+    if (!premiumReadiness.configured || premiumReadiness.error) return NextResponse.json({ error: "No pudimos verificar que la biblioteca Premium esté lista." }, { status: 503 });
+    if (premiumReadiness.count === 0) return NextResponse.json({
+      error: "La membresía está cerrada temporalmente: todavía no hay títulos Premium con fuente y derechos comerciales verificados.",
+      code: "PREMIUM_LIBRARY_NOT_READY",
+    }, { status: 409 });
 
     const price = process.env.STRIPE_PRICE_ID;
     if (!price) return NextResponse.json({error:"Falta configurar el precio mensual de NOIR PREMIUM."},{status:503});

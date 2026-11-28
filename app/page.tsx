@@ -232,7 +232,7 @@ function formatAudioTimestamp(seconds: number) {
 
 function Brand({ footer = false }: { footer?: boolean }) {
   return (
-    <a className={footer ? "brandLockup brandLockupFooter" : "brandLockup"} href="#" aria-label="NOIR VAULT, inicio">
+    <a className={footer ? "brandLockup brandLockupFooter" : "brandLockup"} href="/" aria-label="NOIR VAULT, inicio">
       <svg className="brandMark" viewBox="0 0 44 44" role="img" aria-label="Símbolo NOIR VAULT">
         <path d="M22 2.5 38.9 12.2v19.6L22 41.5 5.1 31.8V12.2L22 2.5Z" fill="none" stroke="currentColor" strokeWidth="1.3"/>
         <path d="M14 30V14h3.1l9 10.5V14H30v16h-3.1l-9-10.5V30H14Z" fill="currentColor"/>
@@ -249,6 +249,9 @@ export default function Home() {
     return url && key ? createBrowserClient(url, key) : null;
   });
   const [viewerId, setViewerId] = useState<string | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(() => new Set());
+  const [favoriteBusyId, setFavoriteBusyId] = useState<string | null>(null);
+  const [favoriteNotice, setFavoriteNotice] = useState("");
   const [resumeAt, setResumeAt] = useState(0);
   const [pendingWatchId, setPendingWatchId] = useState<string | null>(null);
   const [pendingWatchTrackIndex, setPendingWatchTrackIndex] = useState(0);
@@ -350,8 +353,13 @@ export default function Home() {
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    void supabase.auth.getUser().then(({ data: { user } }) => {
-      if (active) setViewerId(user?.id ?? null);
+    void supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!active) return;
+      setViewerId(user?.id ?? null);
+      if (!user) { setFavoriteIds(new Set()); return; }
+      const { data, error } = await supabase.from("user_library").select("movie_id").eq("user_id", user.id);
+      if (!active) return;
+      setFavoriteIds(new Set(error ? [] : (data || []).map((row) => String(row.movie_id))));
     });
     return () => { active = false; };
   }, [supabase]);
@@ -465,26 +473,15 @@ export default function Home() {
         if (!active) return;
         setCatalogError("No se pudo conectar con el catálogo en este momento. Revisa la conexión e inténtalo de nuevo.");
         setCatalogLoading(false);
-        const canUseLocalFallback = catalogPage === 1 && !query.trim() && genre === "Todo" && contentType === "all" && audioFilter === "all" && playbackFilter === "all" && !featureOnly;
-        setCatalogFilms(canUseLocalFallback ? initialFilms : []);
-        if (canUseLocalFallback) {
-          const availableFallback = initialFilms.filter((film) => film.status === "available");
-          setCatalogTotal(initialFilms.length);
-          setCatalogTotalPages(1);
-          setCatalogAvailableTotal(availableFallback.length);
-          setInternalTotal(availableFallback.filter((film) => film.videoUrl || film.fallbackVideoUrl || film.audioUrl).length);
-          setExternalTotal(availableFallback.filter((film) => !film.videoUrl && !film.fallbackVideoUrl && !film.audioUrl && film.readerUrl).length);
-          setUpcomingTotal(initialFilms.filter((film) => film.availability === "upcoming").length);
-          setPendingTotal(initialFilms.filter((film) => film.status === "soon" && film.availability !== "upcoming").length);
-        } else {
-          setCatalogTotal(0);
-          setCatalogTotalPages(1);
-          setCatalogAvailableTotal(0);
-          setInternalTotal(0);
-          setExternalTotal(0);
-          setUpcomingTotal(0);
-          setPendingTotal(0);
-        }
+        // Fail closed: never offer static demo media when Supabase/RLS is unavailable.
+        setCatalogFilms([]);
+        setCatalogTotal(0);
+        setCatalogTotalPages(1);
+        setCatalogAvailableTotal(0);
+        setInternalTotal(0);
+        setExternalTotal(0);
+        setUpcomingTotal(0);
+        setPendingTotal(0);
       });
     return () => { active = false; };
   }, [catalogPage, genre, query, audioFilter, contentType, playbackFilter, featureOnly]);
@@ -545,7 +542,7 @@ export default function Home() {
   function changeCatalogFilter(value: string) { setGenre(value); setCatalogPage(1); }
   function changeContentType(value: ContentType | "all") { setContentType(value); setCatalogPage(1); setGenre("Todo"); }
   function changeCatalogSearch(value: string) { setQuery(value); setCatalogPage(1); }
-  const featured = catalogFilms.find((film) => film.status === "available" && (film.videoUrl || film.fallbackVideoUrl)) || initialFilms[0];
+  const featured = catalogFilms.find((film) => film.status === "available" && (film.videoUrl || film.fallbackVideoUrl)) || null;
 
   async function flushProgressQueue(db: NonNullable<typeof supabase>) {
     const activeFlush = progressFlushRef.current;
@@ -623,6 +620,32 @@ export default function Home() {
     lastProgressRef.current = { movieId: movie.id, seconds: 0, trackIndex: 0 };
   }
 
+  async function toggleFavorite(movieId: string) {
+    if (!supabase || favoriteBusyId) return;
+    setFavoriteBusyId(movieId);
+    setFavoriteNotice("");
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        window.location.assign("/login?next=" + encodeURIComponent("/mi-lista"));
+        return;
+      }
+      const alreadySaved = favoriteIds.has(movieId);
+      const result = alreadySaved
+        ? await supabase.from("user_library").delete().eq("user_id", user.id).eq("movie_id", movieId)
+        : await supabase.from("user_library").insert({ user_id: user.id, movie_id: movieId });
+      if (result.error) throw result.error;
+      setFavoriteIds((current) => {
+        const next = new Set(current);
+        if (alreadySaved) next.delete(movieId); else next.add(movieId);
+        return next;
+      });
+      setFavoriteNotice(alreadySaved ? "El título se quitó de tu lista." : "Título guardado en Mi lista.");
+    } catch {
+      setFavoriteNotice("No se pudo actualizar tu lista. Comprueba tu conexión e inténtalo de nuevo.");
+    } finally { setFavoriteBusyId(null); }
+  }
+
   function handleVideoError() {
     // Keep the last playable position when changing source after a network/codec error.
     const currentSeconds = videoRef.current?.currentTime ?? resumeAt;
@@ -678,7 +701,7 @@ export default function Home() {
         <nav aria-label="Navegación principal">
           <a href="#formatos">Explorar</a><a href="#catalogo">Catálogo</a><a href="#planes">Membresía</a>
         </nav>
-        <div className="headerActions"><a className="headerLogin" href="/login">Entrar</a><a className="headerJoin" href="/registro">Unirme <span>↗</span></a></div>
+        <div className="headerActions"><a className="headerLogin" href={viewerId ? "/cuenta" : "/login"}>{viewerId ? "Mi cuenta" : "Entrar"}</a>{viewerId ? <a className="headerJoin" href="/mi-lista">Mi lista <span>↗</span></a> : <a className="headerJoin" href="/registro">Unirme <span>↗</span></a>}</div>
       </header>
 
       <section className="heroSection">
@@ -690,7 +713,7 @@ export default function Home() {
           <h1>El cine merece<br /><em>otra mirada.</em></h1>
           <p>Cine, series, anime, manga, podcasts y otras formas de contar historias, reunidas en un solo lugar.</p>
           <div className="heroButtons">
-            <button className="buttonPrimary" onClick={() => openFilm(featured)}><span className="buttonPlay">▶</span> VER DESTACADO</button>
+            <button className="buttonPrimary" onClick={() => { if (featured) void openFilm(featured); }} disabled={!featured}><span className="buttonPlay">▶</span> {featured ? "VER DESTACADO" : "CATÁLOGO NO DISPONIBLE"}</button>
             <a className="buttonGhost" href="#catalogo">EXPLORAR CARTELERA <span>↓</span></a>
           </div>
           <div className="heroStats" aria-label="Estado del catálogo">
@@ -760,10 +783,12 @@ export default function Home() {
             </div>
           </div>
 
-          {catalogError && <p className="catalogError" role="alert"><strong>CATÁLOGO SIN CONEXIÓN</strong> · {catalogError} Los títulos de respaldo solo se muestran cuando no hay filtros aplicados.</p>}
+          {catalogError && <p className="catalogError" role="alert"><strong>CATÁLOGO SIN CONEXIÓN</strong> · {catalogError} Por seguridad, no se muestran fuentes de respaldo fuera de la base de datos.</p>}
+          {favoriteNotice && <p className="favoriteNotice" role="status" aria-live="polite">{favoriteNotice} <a href="/mi-lista">VER MI LISTA ↗</a></p>}
           <div className="filmGrid">
             {visibleFilms.map((film, index) => (
-              <button key={film.id} className={film.status === "soon" ? "filmCard filmSoon" : "filmCard"}
+              <div key={film.id} className="filmCardWrap">
+              <button className={film.status === "soon" ? "filmCard filmSoon" : "filmCard"}
                 onClick={() => openFilm(film)} disabled={film.status !== "available" && !film.readerUrl}
                 aria-label={(film.requiresPremium ? "NOIR PREMIUM · " : "") + (film.status === "available" ? "Abrir " + film.name : film.readerUrl ? "Consultar ficha oficial de " + film.name : film.name + ", próximamente")}>
                 <span className="filmPoster">
@@ -788,6 +813,16 @@ export default function Home() {
                 </span>
                 <span className="filmCaption"><strong>{film.name}</strong><small>{film.year} <i>·</i> {film.genre} <i>·</i> {film.seasonNumber && film.episodeNumber ? `T${film.seasonNumber} E${film.episodeNumber} · ` : ""}{film.duration}</small></span>
               </button>
+              {viewerId && (
+                <button type="button"
+                  className={favoriteIds.has(film.id) ? "filmFavoriteButton isSaved" : "filmFavoriteButton"}
+                  disabled={favoriteBusyId === film.id}
+                  aria-label={favoriteIds.has(film.id) ? "Quitar " + film.name + " de Mi lista" : "Guardar " + film.name + " en Mi lista"}
+                  aria-pressed={favoriteIds.has(film.id)}
+                  onClick={() => { void toggleFavorite(film.id); }}
+                >{favoriteBusyId === film.id ? "…" : favoriteIds.has(film.id) ? "♥" : "♡"}</button>
+              )}
+              </div>
             ))}
           </div>
           {catalogTotalPages > 1 && <div className="catalogPagination"><button disabled={catalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1,p-1))}>← ANTERIORES</button><span>PÁGINA {catalogPage} DE {catalogTotalPages}</span><button disabled={catalogPage >= catalogTotalPages} onClick={() => setCatalogPage((p) => Math.min(catalogTotalPages,p+1))}>SIGUIENTES →</button></div>}
@@ -819,7 +854,7 @@ export default function Home() {
 
       <footer className="siteFooter">
         <Brand footer />
-        <div className="footerLinks"><a href="#catalogo">Cartelera</a><a href="/cuenta">Mi cuenta</a><a href="/registro">Crear cuenta</a></div>
+        <div className="footerLinks"><a href="#catalogo">Cartelera</a><a href="/mi-lista">Mi lista</a><a href="/cuenta">Mi cuenta</a><a href="/registro">Crear cuenta</a></div>
         <span>© 2026 NOIR VAULT · THE CINEMA CLUB</span>
       </footer>
 

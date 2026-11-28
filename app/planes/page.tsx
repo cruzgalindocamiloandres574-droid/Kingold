@@ -7,6 +7,8 @@ export default function Plans() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [returnedFromLogin, setReturnedFromLogin] = useState(false);
+  const [premiumReady, setPremiumReady] = useState(false);
+  const [checkingPremium, setCheckingPremium] = useState(true);
 
   const checkout = useCallback(async () => {
     setBusy(true);
@@ -16,6 +18,10 @@ export default function Plans() {
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) {
         setMessage("Para continuar, inicia sesión o crea tu cuenta. Te devolveremos automáticamente al pago.");
+        return;
+      }
+      if (response.status === 409 && data.code === "PREMIUM_LIBRARY_NOT_READY") {
+        setMessage(data.error || "La biblioteca Premium aún no está lista para la membresía.");
         return;
       }
       if (response.status === 409 && data.code === "SUBSCRIPTION_ALREADY_EXISTS") {
@@ -39,6 +45,19 @@ export default function Plans() {
     setReturnedFromLogin(params.get("checkout") === "1");
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/checkout", { cache: "no-store" })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
+        if (active) setPremiumReady(data.ready === true);
+      })
+      .catch(() => { if (active) setPremiumReady(false); })
+      .finally(() => { if (active) setCheckingPremium(false); });
+    return () => { active = false; };
+  }, []);
+
   return (
     <main className="section">
       <Link href="/">← NOIR VAULT</Link>
@@ -47,15 +66,20 @@ export default function Plans() {
       <p>Una membresía mensual para acompañar la biblioteca curada de NOIR VAULT.</p>
       <div className="membershipPrice">
         <strong>$20.000</strong>
-        <span>COP / MES</span>
+        <span>COP / MES · PRECIO PREVISTO</span>
       </div>
       {returnedFromLogin && (
         <p role="status" aria-live="polite" style={{ maxWidth: 520, marginTop: 18 }}>
           Tu sesión está iniciada. No abriremos un pago automáticamente: pulsa “SUSCRIBIRME” solo cuando decidas continuar.
         </p>
       )}
-      <button className="btn" onClick={checkout} disabled={busy}>
-        {busy ? "CONECTANDO CON STRIPE…" : "SUSCRIBIRME"}
+      <p role="status" aria-live="polite" style={{ maxWidth: 560, marginTop: 18 }}>
+        {checkingPremium ? "Comprobando el catálogo exclusivo…" : premiumReady
+          ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. La compra sigue en modo de prueba."
+          : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
+      </p>
+      <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !premiumReady}>
+        {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : premiumReady ? "SUSCRIBIRME" : "MEMBRESÍA EN PREPARACIÓN"}
       </button>
       {message && (
         <p role="alert" aria-live="polite" style={{ maxWidth: 520, marginTop: 18 }}>
