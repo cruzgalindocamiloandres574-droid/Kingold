@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 
@@ -232,13 +233,13 @@ function formatAudioTimestamp(seconds: number) {
 
 function Brand({ footer = false }: { footer?: boolean }) {
   return (
-    <a className={footer ? "brandLockup brandLockupFooter" : "brandLockup"} href="/" aria-label="NOIR VAULT, inicio">
+    <Link className={footer ? "brandLockup brandLockupFooter" : "brandLockup"} href="/" aria-label="NOIR VAULT, inicio">
       <svg className="brandMark" viewBox="0 0 44 44" role="img" aria-label="Símbolo NOIR VAULT">
         <path d="M22 2.5 38.9 12.2v19.6L22 41.5 5.1 31.8V12.2L22 2.5Z" fill="none" stroke="currentColor" strokeWidth="1.3"/>
         <path d="M14 30V14h3.1l9 10.5V14H30v16h-3.1l-9-10.5V30H14Z" fill="currentColor"/>
       </svg>
       <span className="brandWords"><strong><b>NOIR</b> VAULT</strong><small>THE CINEMA CLUB</small></span>
-    </a>
+    </Link>
   );
 }
 
