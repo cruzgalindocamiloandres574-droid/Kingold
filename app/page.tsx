@@ -221,6 +221,60 @@ function hasPlayableExternalEmbed(metadata: unknown) {
   return typeof url === "string" && /^https:\/\//i.test(url.trim());
 }
 
+function mapCatalogMovie(movie: Record<string, unknown>): Film {
+  const metadata = movie.content_metadata && typeof movie.content_metadata === "object"
+    ? movie.content_metadata as Record<string, unknown>
+    : null;
+  const hasPlayableMedia = Boolean(
+    movie.video_url || movie.fallback_video_url || movie.audio_url || movie.reader_url ||
+    hasPlayableExternalEmbed(metadata) ||
+    (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0)
+  );
+  return {
+    id: String(movie.id),
+    name: String(movie.title || "Sin título"),
+    genre: String(movie.genre || "Cine"),
+    requiresPremium: movie.requires_premium === true,
+    year: Number(movie.release_year || 0),
+    duration: movie.duration ? String(movie.duration) : movie.runtime_minutes ? String(movie.runtime_minutes) + " min" : "—",
+    synopsis: String(movie.synopsis || ""),
+    posterUrl: String(movie.poster_url || ""),
+    videoUrl: movie.video_url ? String(movie.video_url) : undefined,
+    fallbackVideoUrl: movie.fallback_video_url ? String(movie.fallback_video_url) : undefined,
+    audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
+    readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
+    externalEmbedUrl: metadata && typeof metadata.external_embed_url === "string" ? metadata.external_embed_url : undefined,
+    licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
+    silentFilm: Boolean(metadata?.silent_film),
+    subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
+    subtitleNote: metadata && typeof metadata.subtitle_note === "string" ? metadata.subtitle_note : undefined,
+    subtitleCredit: metadata && typeof metadata.subtitle_credit === "string" ? metadata.subtitle_credit : undefined,
+    contentAdvisory: metadata && typeof metadata.content_advisory === "string" ? metadata.content_advisory : undefined,
+    ageGuidance: metadata && typeof metadata.age_guidance === "string" ? metadata.age_guidance : undefined,
+    contentType: String(movie.content_type || "movie") as ContentType,
+    seasonNumber: movie.season_number ? Number(movie.season_number) : undefined,
+    episodeNumber: movie.episode_number ? Number(movie.episode_number) : undefined,
+    seasonCount: movie.season_count ? Number(movie.season_count) : undefined,
+    episodeCount: movie.episode_count ? Number(movie.episode_count) : undefined,
+    chapterCount: movie.chapter_count ? Number(movie.chapter_count) : undefined,
+    creator: String(movie.creator || "Autoría por confirmar"),
+    license: String(movie.license || "Licencia por confirmar"),
+    credit: String(movie.credit || ""),
+    sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
+    audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks as Film["audioTracks"] : [],
+    subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
+    audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
+    audioChapters: parseAudioChapters(metadata),
+    hasLatinSpanish: Boolean(movie.has_latin_spanish),
+    status: movie.status === "available" && hasPlayableMedia ? "available" : "soon",
+    availability: movie.status === "available" && hasPlayableMedia
+      ? "available"
+      : metadata?.catalog_availability === "upcoming"
+        ? "upcoming"
+        : "pending",
+  };
+}
+
 function formatAudioTimestamp(seconds: number) {
   const safe = Math.max(0, Math.floor(seconds));
   const hours = Math.floor(safe / 3600);
@@ -402,65 +456,7 @@ export default function Home() {
       .then((response) => { if (!response.ok) throw new Error("catalog"); return response.json(); })
       .then((result) => {
         if (!active) return;
-        const databaseFilms: Film[] = (result.results || []).map((movie: Record<string, unknown>) => ({
-          id: String(movie.id), name: String(movie.title || "Sin título"), genre: String(movie.genre || "Cine"),
-          requiresPremium: movie.requires_premium === true,
-          year: Number(movie.release_year || 0), duration: movie.duration ? String(movie.duration) : movie.runtime_minutes ? String(movie.runtime_minutes) + " min" : "—",
-          synopsis: String(movie.synopsis || ""), posterUrl: String(movie.poster_url || ""),
-          videoUrl: movie.video_url ? String(movie.video_url) : undefined,
-          fallbackVideoUrl: movie.fallback_video_url ? String(movie.fallback_video_url) : undefined,
-          audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
-          readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
-          externalEmbedUrl: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).external_embed_url === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).external_embed_url)
-            : undefined,
-          licensePageUrl: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).license_url === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).license_url)
-            : undefined,
-          silentFilm: Boolean(movie.content_metadata && typeof movie.content_metadata === "object"
-            && (movie.content_metadata as Record<string, unknown>).silent_film),
-          subtitleDownloadUrl: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).spanish_subtitles_download === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).spanish_subtitles_download)
-            : undefined,
-          subtitleNote: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).subtitle_note === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).subtitle_note)
-            : undefined,
-          subtitleCredit: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).subtitle_credit === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).subtitle_credit)
-            : undefined,
-          contentAdvisory: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).content_advisory === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).content_advisory)
-            : undefined,
-          ageGuidance: movie.content_metadata && typeof movie.content_metadata === "object"
-            && typeof (movie.content_metadata as Record<string, unknown>).age_guidance === "string"
-            ? String((movie.content_metadata as Record<string, unknown>).age_guidance)
-            : undefined,
-          contentType: String(movie.content_type || "movie") as ContentType,
-          seasonNumber: movie.season_number ? Number(movie.season_number) : undefined,
-          episodeNumber: movie.episode_number ? Number(movie.episode_number) : undefined,
-          seasonCount: movie.season_count ? Number(movie.season_count) : undefined,
-          episodeCount: movie.episode_count ? Number(movie.episode_count) : undefined,
-          chapterCount: movie.chapter_count ? Number(movie.chapter_count) : undefined,
-          creator: String(movie.creator || "Autoría por confirmar"), license: String(movie.license || "Licencia por confirmar"),
-          credit: String(movie.credit || ""), sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
-          audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks as Film["audioTracks"] : [],
-          subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
-          audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
-          audioChapters: parseAudioChapters(movie.content_metadata),
-          hasLatinSpanish: Boolean(movie.has_latin_spanish),
-          status: movie.status === "available" && (movie.video_url || movie.fallback_video_url || movie.audio_url || movie.reader_url || hasPlayableExternalEmbed(movie.content_metadata) || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0)) ? "available" : "soon",
-          availability: movie.status === "available" && (movie.video_url || movie.fallback_video_url || movie.audio_url || movie.reader_url || hasPlayableExternalEmbed(movie.content_metadata) || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0))
-            ? "available"
-            : movie.content_metadata && typeof movie.content_metadata === "object" && (movie.content_metadata as Record<string, unknown>).catalog_availability === "upcoming"
-              ? "upcoming"
-              : "pending",
-        }));
+        const databaseFilms: Film[] = (result.results || []).map((movie: Record<string, unknown>) => mapCatalogMovie(movie));
         setCatalogError(null);
         setCatalogFilms(databaseFilms); setCatalogTotal(Number(result.total || 0)); setCatalogTotalPages(Number(result.totalPages || 1));
         setCatalogAvailableTotal(Number(result.availableTotal || 0));
@@ -502,17 +498,63 @@ export default function Home() {
   }, [selected, selectedSubtitleIndex, videoAttempt, selectedAudioIndex, sourceIndex]);
 
   useEffect(() => {
-    if (!pendingWatchId) return;
-    const film = catalogFilms.find((item) => item.id === pendingWatchId);
-    if (!film) return;
-    openFilm(film, pendingWatchTrackIndex);
-    setPendingWatchId(null);
-    setPendingWatchTrackIndex(0);
-    const url = new URL(window.location.href);
-    url.searchParams.delete("watch");
-    url.searchParams.delete("track");
-    window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-  }, [pendingWatchId, pendingWatchTrackIndex, catalogFilms, openFilm]);
+    if (!pendingWatchId || catalogLoading) return;
+    let active = true;
+
+    const clearWatchUrl = () => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("watch");
+      url.searchParams.delete("track");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    };
+
+    const finishOpening = (film: Film) => {
+      if (film.status !== "available" && !film.readerUrl) {
+        throw new Error("El título ya no está disponible para reproducirse.");
+      }
+      void openFilm(film, pendingWatchTrackIndex);
+      setPendingWatchId(null);
+      setPendingWatchTrackIndex(0);
+      clearWatchUrl();
+    };
+
+    const listedFilm = catalogFilms.find((item) => item.id === pendingWatchId);
+    if (listedFilm) {
+      try {
+        finishOpening(listedFilm);
+      } catch {
+        setFavoriteNotice("Este título ya no está disponible para continuar reproduciéndose.");
+        setPendingWatchId(null);
+        clearWatchUrl();
+      }
+      return () => { active = false; };
+    }
+
+    // A saved title can live on any catalogue page or be hidden by the
+    // viewer's current filters. Resolve it directly by ID under the same
+    // Supabase session/RLS rules instead of searching only the first page.
+    void fetch("/api/catalog?id=" + encodeURIComponent(pendingWatchId), { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "No se pudo recuperar el título.");
+        const movie = Array.isArray(result.results) ? result.results[0] as Record<string, unknown> | undefined : undefined;
+        if (!movie) throw new Error("El título no está disponible para esta cuenta.");
+        return mapCatalogMovie(movie);
+      })
+      .then((film) => {
+        if (!active) return;
+        finishOpening(film);
+      })
+      .catch(() => {
+        if (!active) return;
+        setFavoriteNotice("No pudimos recuperar este título. Puede haber cambiado su disponibilidad o tus permisos de acceso.");
+        setPendingWatchId(null);
+        setPendingWatchTrackIndex(0);
+        clearWatchUrl();
+      });
+
+    return () => { active = false; };
+  }, [pendingWatchId, pendingWatchTrackIndex, catalogFilms, catalogLoading, openFilm]);
 
   useEffect(() => {
     if (resumeAt <= 0 || !videoRef.current || videoRef.current.readyState < 1) return;

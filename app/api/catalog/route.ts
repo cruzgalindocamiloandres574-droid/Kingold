@@ -6,6 +6,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const PAGE_SIZE = 20;
+const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,poster_url,backdrop_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_number,episode_number,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,status,original_language,vote_average,popularity,runtime_minutes,release_date,audio_tracks,subtitle_tracks,audio_languages,has_latin_spanish,catalog_source,requires_premium";
+
 const PRIVATE_CATALOG_HEADERS = {
   "Cache-Control": "private, no-store",
   Vary: "Cookie",
@@ -34,8 +36,43 @@ export async function GET(request: NextRequest) {
     const featureOnly = request.nextUrl.searchParams.get("feature") === "1" && type === "movie";
     const allowedTypes = new Set(["movie","series","anime","manga","podcast","documentary","audiobook","concert","short"]);
     const db = await catalogClient();
+    const requestedId = (request.nextUrl.searchParams.get("id") || "").trim();
+    if (requestedId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedId)) {
+        return NextResponse.json({ error: "Identificador de título no válido" }, { status: 400, headers: PRIVATE_CATALOG_HEADERS });
+      }
+      const { data: movie, error } = await db.from("movies")
+        .select(CATALOG_SELECT)
+        .eq("id", requestedId)
+        .eq("published", true)
+        .maybeSingle();
+      if (error) throw error;
+      const row = movie || null;
+      const metadata = row?.content_metadata && typeof row.content_metadata === "object" && !Array.isArray(row.content_metadata)
+        ? row.content_metadata as Record<string, unknown>
+        : null;
+      const embedUrl = typeof metadata?.external_embed_url === "string" ? metadata.external_embed_url : "";
+      const hasInternalMedia = Boolean(row && (
+        row.video_url || row.fallback_video_url || row.audio_url ||
+        (Array.isArray(row.audio_tracks) && row.audio_tracks.length > 0) ||
+        /^https:\/\//i.test(embedUrl)
+      ));
+      const hasExternalReader = Boolean(row?.reader_url && !hasInternalMedia);
+      return NextResponse.json({
+        results: row ? [row] : [],
+        total: row ? 1 : 0,
+        availableTotal: row?.status === "available" ? 1 : 0,
+        internalTotal: hasInternalMedia ? 1 : 0,
+        externalTotal: hasExternalReader ? 1 : 0,
+        upcomingTotal: 0,
+        pendingTotal: 0,
+        page: 1,
+        pageSize: 1,
+        totalPages: row ? 1 : 0,
+      }, { headers: PRIVATE_CATALOG_HEADERS });
+    }
     let query = db.from("movies")
-      .select("id,title,synopsis,genre,release_year,duration,poster_url,backdrop_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_number,episode_number,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,status,original_language,vote_average,popularity,runtime_minutes,release_date,audio_tracks,subtitle_tracks,audio_languages,has_latin_spanish,catalog_source,requires_premium", { count: "exact" })
+      .select(CATALOG_SELECT, { count: "exact" })
       .eq("published", true);
     // Series episodes must follow season and episode numbering, not popularity.
     if (type === "series" || type === "anime") {
