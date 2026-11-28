@@ -17,7 +17,7 @@ async function getPremiumCatalogReadiness() {
     .neq("content_metadata->>commercial_reuse_basis", "")
     .not("content_metadata->>license_basis", "is", null)
     .neq("content_metadata->>license_basis", "")
-    .like("content_metadata->>license_url", "https://%")
+    .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
     .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
   return { configured: true, count: count || 0, error };
 }
