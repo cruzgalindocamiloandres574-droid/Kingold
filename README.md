@@ -11,6 +11,7 @@ Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, 
 - Reproducción HTML5 de fuentes de vídeo y audio registradas, con fuente alternativa cuando existe, selección de pistas de audio/subtítulos y diagnósticos básicos del navegador.
 - Enlaces a fuentes y lectores oficiales para contenidos que NOIR VAULT no aloja.
 - Seguimiento del progreso de reproducción para usuarios autenticados.
+- Biblioteca personal con favoritos y sección de continuar viendo, protegida por políticas RLS por usuario.
 - Registro, inicio de sesión, recuperación de contraseña y página de cuenta.
 - Panel de administración protegido por rol, con altas de catálogo, contadores por sección e importaciones.
 - Importadores de metadatos desde Wikidata/Wikimedia Commons y fichas de audiolibros de LibriVox.
@@ -23,7 +24,7 @@ NOIR VAULT es una biblioteca multiformato en desarrollo, no un servicio con dere
 
 El reproductor HTML5 utiliza archivos directos registrados en el catálogo; no proporciona DRM, CDN privada, transcodificación propia ni garantías de reproducción para todos los códecs y dispositivos. Una URL externa puede dejar de funcionar sin que NOIR VAULT controle ese servicio.
 
-Stripe y el estado de suscripción están conectados a nivel de checkout/webhook/cuenta, pero antes de vender una membresía debe completarse y probarse la autorización de contenidos premium en cada ruta y flujo de reproducción. No asumir que la suscripción por sí sola protege todo el catálogo.
+Stripe y el estado de suscripción están conectados a nivel de checkout/webhook/cuenta. El servidor bloquea el inicio de Checkout mientras no exista al menos un título Premium publicado, disponible, con fuente multimedia y fundamento comercial verificable. La membresía permanece en modo de prueba y no se debe activar el modo Live hasta validar los derechos, las reglas de acceso premium y el recorrido de compra completo. No asumir que la suscripción por sí sola protege todo el catálogo.
 
 El importador de Wikidata crea fichas de metadatos, no importa películas ni concede derechos de exhibición. Las imágenes de Commons solo se usan cuando la licencia identificada es reutilizable. Cada fuente audiovisual debe revisarse por separado antes de activarse.
 
@@ -78,6 +79,8 @@ El bloqueo anti-duplicados de Checkout se versiona en:
 - `20261127200500_bind_checkout_lock_to_attempt.sql`: UUID del intento para que un webhook atrasado no libere un bloqueo nuevo.
 
 Ambas migraciones ya están aplicadas al proyecto conectado. En una instalación nueva, aplícalas después del esquema base y las migraciones de autenticación/suscripciones.
+
+La biblioteca personal usa las migraciones `20261128224026_create_user_library.sql` y `20261128224320_restrict_user_library_targets.sql`. La tabla solo concede acceso a usuarios autenticados, limita cada fila al propietario y solo permite guardar títulos publicados visibles para esa sesión.
 
 ## Tareas programadas
 
