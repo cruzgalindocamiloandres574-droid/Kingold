@@ -167,8 +167,18 @@ Verificación de la API pública después del cambio:
 - `/api/catalog?playback=external`: 41 registros, tres páginas. Todos son accesos externos sin vídeo, audio o embed interno, con `reader_url` HTTPS.
 - `/api/catalog?page=1`: 343 títulos visibles en 18 páginas; 217 disponibles, 176 internos, 41 externos, 4 próximos y 122 pendientes.
 
-### Refuerzo pendiente de defensa en profundidad
+### Refuerzo RLS aplicado en producción (2026-11-28)
 
-La política RLS actual exige que `commercial_reuse_permitted` sea exactamente `true`, pero no comprueba por sí misma que `commercial_reuse_basis` esté completo. En el estado medido después de esta revisión no hay recursos con fuente multimedia y `true` sin base comercial; además, el formulario de administración exige licencia, evidencia y fundamento antes de confirmar el permiso. Aun así, queda como mejora de defensa en profundidad una migración futura que haga que las políticas RLS también exijan un `commercial_reuse_basis` no vacío. No se cambió el esquema ni las políticas en esta revisión.
+La migración `supabase/migrations/20261128222319_require_commercial_reuse_basis_for_playback.sql` ya se aplicó al proyecto de producción y quedó registrada en el historial de Supabase como `20261128222319_require_commercial_reuse_basis_for_playback`.
 
+Las dos políticas restrictivas de SELECT (para `anon` y `authenticated`) ahora exigen simultáneamente:
+- `commercial_reuse_permitted = true`;
+- `commercial_reuse_basis` no vacío después de `btrim`.
+
+La excepción de lectura para administradores mediante `private.is_admin()` se mantiene. Las fichas que no contienen fuentes internas (por ejemplo, las que solo tienen `reader_url`) siguen sujetas a sus políticas de publicación normales. No se modificaron grants, ni se concedieron permisos a `anon`, ni se tocaron las reglas de facturación.
+
+Verificación posterior a la migración:
+- `pg_policies` confirma que ambas políticas son `RESTRICTIVE` y comprueban el campo de fundamento comercial.
+- No queda ninguna fila publicada/disponible con medio interno que tenga `commercial_reuse_permitted = true` y un `commercial_reuse_basis` vacío.
+- La API pública continúa entregando 176 recursos internos con fundamento comercial y 41 enlaces externos.
 La reclasificación es conservadora y reversible tras una revisión humana documentada. Para reactivar cualquiera de estas obras se debe comprobar la copia exacta, las partes incorporadas y, cuando corresponda, la autorización de participantes/intérpretes; registrar la fuente y el análisis en `commercial_reuse_basis`; y establecer `commercial_reuse_permitted = true` solo cuando la evidencia cubra el uso comercial. Esta revisión no es asesoría jurídica ni certificación territorial.
