@@ -41,7 +41,7 @@ export default async function Account() {
   return <main className="section">
     <Link href="/">NOIR VAULT</Link>
     <h1>Mi cuenta</h1>
-    <p><a className="btn" href="/mi-lista">ABRIR MI BIBLIOTECA · FAVORITOS Y CONTINUAR VIENDO</a></p>
+    <p><Link className="btn" href="/mi-lista">ABRIR MI BIBLIOTECA · FAVORITOS Y CONTINUAR VIENDO</Link></p>
     <p>Sesión iniciada como {user.email}</p>
     {profile?.role === "admin" && <p><a className="btn" href="/admin">ABRIR ADMINISTRACIÓN</a></p>}
     <section style={{maxWidth:520,marginTop:28,padding:24,border:"1px solid #39332a",borderRadius:12}}>
