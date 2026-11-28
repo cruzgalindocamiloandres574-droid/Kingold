@@ -89,6 +89,19 @@ export default function AdminPage(){
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
   const embedUrl=form.external_embed_url.trim();
+  const hasInternalMediaSource=Boolean(form.video_url.trim()||form.audio_url.trim()||embedUrl||hasPlayableAudioTrack);
+  if(form.requires_premium&&(
+   !form.published||
+   form.status!=="available"||
+   !form.commercial_reuse_permitted||
+   !form.license.trim()||
+   !rightsEvidenceUrl||
+   commercialReuseBasis.length<40||
+   !hasInternalMediaSource
+  )){
+   setMessage("NOIR PREMIUM requiere publicar el título como disponible, añadir vídeo/audio/reproductor HTTPS y completar la licencia, URL HTTPS de evidencia y fundamento específico de derechos (mínimo 40 caracteres).");
+   return;
+  }
   const contentMetadata:Record<string,unknown>={};
   if(embedUrl)contentMetadata.external_embed_url=embedUrl;
   if(rightsEvidenceUrl)contentMetadata.rights_evidence_url=rightsEvidenceUrl;
