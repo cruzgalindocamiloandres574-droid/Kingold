@@ -192,3 +192,8 @@ En la medición de producción del 2026-11-28, los 176 registros que ya tenían 
 
 
 La base de datos también valida las altas y actualizaciones administrativas con `requires_premium = true`: el título debe estar publicado, disponible, tener una fuente HTTPS, permiso comercial explícito, un fundamento de al menos 40 caracteres, análisis de licencia y URL HTTPS de evidencia en uno de los tres campos aceptados. Esta validación se aplica mediante las políticas de escritura RLS, además de la comprobación del formulario de administración y del endpoint de Checkout.
+
+
+## Rendimiento de biblioteca
+
+Se añade un índice B-tree sobre `public.user_library(movie_id)` para cubrir la clave foránea hacia `movies(id)` y evitar búsquedas secuenciales al borrar o actualizar títulos referenciados. No se eliminan índices anteriores basándose únicamente en métricas de uso recientes.
