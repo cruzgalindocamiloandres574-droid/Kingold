@@ -80,7 +80,7 @@ El bloqueo anti-duplicados de Checkout se versiona en:
 
 Ambas migraciones ya están aplicadas al proyecto conectado. En una instalación nueva, aplícalas después del esquema base y las migraciones de autenticación/suscripciones.
 
-La biblioteca personal usa las migraciones `20261128224026_create_user_library.sql` y `20261128224320_restrict_user_library_targets.sql`. La tabla solo concede acceso a usuarios autenticados, limita cada fila al propietario y solo permite guardar títulos publicados visibles para esa sesión.
+La biblioteca personal usa las migraciones `20261128224026_create_user_library.sql` y `20261128224320_restrict_user_library_targets.sql`. La ruta de reproducción usa `/?watch=<movie_id>&track=<n>` y `GET /api/catalog?id=<uuid>` para localizar una ficha en cualquier página bajo la sesión y las políticas RLS vigentes. La tabla solo concede acceso a usuarios autenticados, limita cada fila al propietario y solo permite guardar títulos publicados visibles para esa sesión.
 
 La biblioteca personal añade el índice `20261128225941_index_user_library_movie_fk.sql` sobre `user_library.movie_id` para acelerar las operaciones de clave foránea y las cascadas al borrar títulos.
 
