@@ -4,7 +4,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean};
 const PAGE_SIZE=50;
-const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
+const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
 export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
@@ -34,9 +34,10 @@ export default function AdminPage(){
   }
 
   const rightsEvidenceUrl=form.rights_evidence_url.trim();
+  const commercialReuseBasis=form.commercial_reuse_basis_text.trim();
   if(form.commercial_reuse_permitted){
-   if(!form.license.trim()||!rightsEvidenceUrl){
-    setMessage("Para autorizar la reproducción debes indicar la licencia y la URL oficial de evidencia.");
+   if(!form.license.trim()||!rightsEvidenceUrl||commercialReuseBasis.length<40){
+    setMessage("Para autorizar la reproducción debes indicar la licencia, la URL HTTPS de evidencia y un fundamento concreto de al menos 40 caracteres que cubra la copia y sus componentes.");
     return;
    }
    try{
@@ -66,6 +67,7 @@ export default function AdminPage(){
   delete base.external_embed_url;
   delete base.rights_evidence_url;
   delete base.commercial_reuse_permitted;
+  delete base.commercial_reuse_basis_text;
 
   const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.filter((track:unknown)=>{
    if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return false;
@@ -82,7 +84,7 @@ export default function AdminPage(){
    contentMetadata.license_basis=form.license.trim();
    contentMetadata.license_url=rightsEvidenceUrl;
    contentMetadata.source_page_url=rightsEvidenceUrl;
-   contentMetadata.commercial_reuse_basis="Licencia declarada: "+form.license.trim()+". Evidencia consultada: "+rightsEvidenceUrl+". Revisión manual del administrador sobre reproducción y uso comercial en Colombia.";
+   contentMetadata.commercial_reuse_basis=commercialReuseBasis;
 
   }
 
@@ -206,8 +208,9 @@ export default function AdminPage(){
  <input placeholder="URL de lector / capítulos autorizados" type="url" value={form.reader_url} onChange={e=>setForm({...form,reader_url:e.target.value})}/>
  <input placeholder="URL HTTPS del reproductor oficial embebido" type="url" value={form.external_embed_url} onChange={e=>setForm({...form,external_embed_url:e.target.value})}/>
  <input placeholder="URL HTTPS de licencia / autorización (evidencia)" type="url" value={form.rights_evidence_url} onChange={e=>setForm({...form,rights_evidence_url:e.target.value})}/>
+ <textarea placeholder="Fundamento concreto de derechos (mín. 40 caracteres): titular, copia exacta, alcance comercial y revisión de música, voces, subtítulos, restauración u otros elementos de terceros." value={form.commercial_reuse_basis_text} onChange={e=>setForm({...form,commercial_reuse_basis_text:e.target.value})} style={{gridColumn:"1 / -1",minHeight:110}}/>
  <label style={{display:"flex",alignItems:"center",gap:8,gridColumn:"1 / -1"}}><input type="checkbox" checked={form.commercial_reuse_permitted} onChange={e=>setForm({...form,commercial_reuse_permitted:e.target.checked})}/> Confirmo que revisé y verifiqué los derechos de reproducción y uso comercial</label>
- <small style={{gridColumn:"1 / -1",opacity:.75}}>Marca esta opción solo después de comprobar la licencia o autorización aplicable en Colombia y los componentes de terceros. Se exige licencia y una URL HTTPS de evidencia. Si no se marca, la ficha queda guardada pero la reproducción pública permanece bloqueada.</small>
+ <small style={{gridColumn:"1 / -1",opacity:.75}}>Marca esta opción solo tras comprobar la licencia o autorización de la copia exacta, su uso comercial en Colombia y los componentes de terceros. Se exigen licencia, URL HTTPS de evidencia y un fundamento específico escrito. Si falta algo, guarda la ficha sin activar la reproducción pública.</small>
  <input placeholder="Temporada (si aplica)" type="number" min="1" value={form.season_number} onChange={e=>setForm({...form,season_number:e.target.value})}/>
  <input placeholder="Episodio (si aplica)" type="number" min="1" value={form.episode_number} onChange={e=>setForm({...form,episode_number:e.target.value})}/>
  <input placeholder="N.º de temporadas" type="number" min="1" value={form.season_count} onChange={e=>setForm({...form,season_count:e.target.value})}/>
