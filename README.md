@@ -24,7 +24,7 @@ NOIR VAULT es una biblioteca multiformato en desarrollo, no un servicio con dere
 
 El reproductor HTML5 utiliza archivos directos registrados en el catálogo; no proporciona DRM, CDN privada, transcodificación propia ni garantías de reproducción para todos los códecs y dispositivos. Una URL externa puede dejar de funcionar sin que NOIR VAULT controle ese servicio.
 
-Stripe y el estado de suscripción están conectados a nivel de checkout/webhook/cuenta, pero antes de vender una membresía debe completarse y probarse la autorización de contenidos premium en cada ruta y flujo de reproducción. No asumir que la suscripción por sí sola protege todo el catálogo.
+Stripe y el estado de suscripción están conectados a nivel de checkout/webhook/cuenta. El servidor bloquea el inicio de Checkout mientras no exista al menos un título Premium publicado, disponible, con fuente multimedia y fundamento comercial verificable. La membresía permanece en modo de prueba y no se debe activar el modo Live hasta validar los derechos, las reglas de acceso premium y el recorrido de compra completo. No asumir que la suscripción por sí sola protege todo el catálogo.
 
 El importador de Wikidata crea fichas de metadatos, no importa películas ni concede derechos de exhibición. Las imágenes de Commons solo se usan cuando la licencia identificada es reutilizable. Cada fuente audiovisual debe revisarse por separado antes de activarse.
 
@@ -80,7 +80,7 @@ El bloqueo anti-duplicados de Checkout se versiona en:
 
 Ambas migraciones ya están aplicadas al proyecto conectado. En una instalación nueva, aplícalas después del esquema base y las migraciones de autenticación/suscripciones.
 
-La biblioteca personal usa la migración `20261128230000_create_user_library.sql`; cada miembro solo puede consultar, guardar y quitar sus propios títulos.
+La biblioteca personal usa las migraciones `20261128224026_create_user_library.sql` y `20261128224320_restrict_user_library_targets.sql`. La tabla solo concede acceso a usuarios autenticados, limita cada fila al propietario y solo permite guardar títulos publicados visibles para esa sesión.
 
 ## Tareas programadas
 
