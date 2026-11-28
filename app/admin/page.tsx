@@ -2,7 +2,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
-type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean};
+type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
+function isHttpsUrl(value:unknown):boolean{
+ if(typeof value!=="string"||!value.trim())return false;
+ try{return new URL(value).protocol==="https:";}catch{return false;}
+}
+function canMarkPremium(movie:Movie):boolean{
+ const metadata=movie.content_metadata||{};
+ const permission=metadata.commercial_reuse_permitted===true||metadata.commercial_reuse_permitted==="true";
+ const rightsBasis=typeof metadata.commercial_reuse_basis==="string"&&metadata.commercial_reuse_basis.trim().length>0;
+ const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
+ const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
+ const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isHttpsUrl((track as {url:unknown}).url)));
+ const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url,metadata.external_embed_url].some(isHttpsUrl)||audioTrackSource;
+ return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
+}
 const PAGE_SIZE=50;
 const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
@@ -11,7 +25,7 @@ export default function AdminPage(){
  const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[syncBusy,setSyncBusy]=useState(false);
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
  const [catalogPage,setCatalogPage]=useState(1),[catalogTotal,setCatalogTotal]=useState(0),[premiumUpdatingId,setPremiumUpdatingId]=useState<string|null>(null);
- const load=useCallback(async()=>{if(!supabase){setMessage("Falta conexión con Supabase.");return}const {data:{user}}=await supabase.auth.getUser();if(!user){setAllowed(false);setMessage("Inicia sesión con una cuenta administradora.");return}const {data:p,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();if(pe||p?.role!=="admin"){setAllowed(false);setMessage("Esta cuenta no tiene permisos de administración.");return}setAllowed(true);const [listResult,countResults]=await Promise.all([supabase.from("movies").select("id,title,synopsis,genre,release_year,status,published,content_type,requires_premium",{count:"exact"}).order("created_at",{ascending:false}).range((catalogPage-1)*PAGE_SIZE,catalogPage*PAGE_SIZE-1),Promise.all(sectionTargets.map((section)=>supabase.from("movies").select("id",{count:"exact",head:true}).eq("published",true).eq("content_type",section.value)))]);if(listResult.error){setMessage(listResult.error.message);return}const countError=countResults.find((result)=>result.error);if(countError?.error){setMessage("No se pudieron actualizar las metas por sección: "+countError.error.message);return}setMovies(listResult.data||[]);setCatalogTotal(listResult.count||0);setSectionCounts(sectionTargets.map((section,index)=>({...section,count:countResults[index].count||0})));setMessage("Panel conectado. Los cambios y los contadores se consultan directamente en Supabase.")},[supabase,catalogPage]);
+ const load=useCallback(async()=>{if(!supabase){setMessage("Falta conexión con Supabase.");return}const {data:{user}}=await supabase.auth.getUser();if(!user){setAllowed(false);setMessage("Inicia sesión con una cuenta administradora.");return}const {data:p,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();if(pe||p?.role!=="admin"){setAllowed(false);setMessage("Esta cuenta no tiene permisos de administración.");return}setAllowed(true);const [listResult,countResults]=await Promise.all([supabase.from("movies").select("id,title,synopsis,genre,release_year,status,published,content_type,requires_premium,content_metadata,video_url,fallback_video_url,audio_url,audio_tracks",{count:"exact"}).order("created_at",{ascending:false}).range((catalogPage-1)*PAGE_SIZE,catalogPage*PAGE_SIZE-1),Promise.all(sectionTargets.map((section)=>supabase.from("movies").select("id",{count:"exact",head:true}).eq("published",true).eq("content_type",section.value)))]);if(listResult.error){setMessage(listResult.error.message);return}const countError=countResults.find((result)=>result.error);if(countError?.error){setMessage("No se pudieron actualizar las metas por sección: "+countError.error.message);return}setMovies(listResult.data||[]);setCatalogTotal(listResult.count||0);setSectionCounts(sectionTargets.map((section,index)=>({...section,count:countResults[index].count||0})));setMessage("Panel conectado. Los cambios y los contadores se consultan directamente en Supabase.")},[supabase,catalogPage]);
  useEffect(()=>{void load()},[load]);
  async function save(e:React.FormEvent){
   e.preventDefault();
@@ -75,6 +89,19 @@ export default function AdminPage(){
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
   const embedUrl=form.external_embed_url.trim();
+  const hasInternalMediaSource=Boolean(form.video_url.trim()||form.audio_url.trim()||embedUrl||hasPlayableAudioTrack);
+  if(form.requires_premium&&(
+   !form.published||
+   form.status!=="available"||
+   !form.commercial_reuse_permitted||
+   !form.license.trim()||
+   !rightsEvidenceUrl||
+   commercialReuseBasis.length<40||
+   !hasInternalMediaSource
+  )){
+   setMessage("NOIR PREMIUM requiere publicar el título como disponible, añadir vídeo/audio/reproductor HTTPS y completar la licencia, URL HTTPS de evidencia y fundamento específico de derechos (mínimo 40 caracteres).");
+   return;
+  }
   const contentMetadata:Record<string,unknown>={};
   if(embedUrl)contentMetadata.external_embed_url=embedUrl;
   if(rightsEvidenceUrl)contentMetadata.rights_evidence_url=rightsEvidenceUrl;
@@ -123,6 +150,10 @@ export default function AdminPage(){
  async function togglePremium(movie:Movie){
   if(!supabase||premiumUpdatingId)return;
   const next=!movie.requires_premium;
+  if(next&&!canMarkPremium(movie)){
+   setMessage("No se puede marcar Premium: el título debe estar publicado y disponible, tener una fuente HTTPS y contar con permiso comercial, fundamento específico, análisis de licencia y URL HTTPS de evidencia.");
+   return;
+  }
   setPremiumUpdatingId(movie.id);
   setMessage(next?"Marcando contenido como NOIR PREMIUM…":"Retirando la exclusividad Premium…");
   const {error}=await supabase.from("movies").update({requires_premium:next}).eq("id",movie.id);
@@ -223,6 +254,6 @@ export default function AdminPage(){
  <textarea placeholder={'Pistas de audio JSON: [{"label":"Español latino","language":"es-419","url":"https://...","verified":true}]'} value={form.audio_tracks_json} onChange={e=>setForm({...form,audio_tracks_json:e.target.value})} style={{gridColumn:"1 / -1",minHeight:90}}/>
  <textarea placeholder={'Subtítulos WebVTT JSON: [{"label":"Español","language":"es","src":"https://...vtt","isDefault":true}]'} value={form.subtitle_tracks_json} onChange={e=>setForm({...form,subtitle_tracks_json:e.target.value})} style={{gridColumn:"1 / -1",minHeight:90}}/>
  <button className="btn" disabled={busy}>GUARDAR CONTENIDO</button></form></section>
- <section style={{marginTop:28}}><h2>Catálogo ({catalogTotal.toLocaleString("es-CO")})</h2><p style={{opacity:.7}}>Mostrando {movies.length} registros · Página {catalogPage} de {Math.max(1,Math.ceil(catalogTotal/PAGE_SIZE))}</p>{movies.map(m=><div key={m.id} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"12px 0",borderBottom:"1px solid #39332a"}}><div><strong>{m.title}</strong><p>{m.content_type} · {m.genre} · {m.release_year} · {m.status} · {m.published?"Publicado":"Oculto"} · {m.requires_premium?"NOIR PREMIUM":"Acceso público"}</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="btn" type="button" disabled={premiumUpdatingId!==null} onClick={()=>togglePremium(m)}>{premiumUpdatingId===m.id?"ACTUALIZANDO…":m.requires_premium?"RETIRAR PREMIUM":"MARCAR PREMIUM"}</button><button className="btn" type="button" onClick={()=>remove(m.id)}>ELIMINAR</button></div></div>)}<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginTop:18}}><button className="btn" type="button" disabled={catalogPage<=1} onClick={()=>setCatalogPage((page)=>Math.max(1,page-1))}>← ANTERIORES</button><span>{catalogPage} / {Math.max(1,Math.ceil(catalogTotal/PAGE_SIZE))}</span><button className="btn" type="button" disabled={catalogPage>=Math.ceil(catalogTotal/PAGE_SIZE)} onClick={()=>setCatalogPage((page)=>page+1)}>SIGUIENTES →</button></div></section>
+ <section style={{marginTop:28}}><h2>Catálogo ({catalogTotal.toLocaleString("es-CO")})</h2><p style={{opacity:.7}}>Mostrando {movies.length} registros · Página {catalogPage} de {Math.max(1,Math.ceil(catalogTotal/PAGE_SIZE))}</p>{movies.map(m=><div key={m.id} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"12px 0",borderBottom:"1px solid #39332a"}}><div><strong>{m.title}</strong><p>{m.content_type} · {m.genre} · {m.release_year} · {m.status} · {m.published?"Publicado":"Oculto"} · {m.requires_premium?"NOIR PREMIUM":"Acceso público"}</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button className="btn" type="button" disabled={premiumUpdatingId!==null||(!m.requires_premium&&!canMarkPremium(m))} title={!m.requires_premium&&!canMarkPremium(m)?"Requiere publicación, disponibilidad, fuente HTTPS y evidencia completa de derechos.":undefined} onClick={()=>togglePremium(m)}>{premiumUpdatingId===m.id?"ACTUALIZANDO…":m.requires_premium?"RETIRAR PREMIUM":canMarkPremium(m)?"MARCAR PREMIUM":"PREMIUM BLOQUEADO"}</button><button className="btn" type="button" onClick={()=>remove(m.id)}>ELIMINAR</button></div></div>)}<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,marginTop:18}}><button className="btn" type="button" disabled={catalogPage<=1} onClick={()=>setCatalogPage((page)=>Math.max(1,page-1))}>← ANTERIORES</button><span>{catalogPage} / {Math.max(1,Math.ceil(catalogTotal/PAGE_SIZE))}</span><button className="btn" type="button" disabled={catalogPage>=Math.ceil(catalogTotal/PAGE_SIZE)} onClick={()=>setCatalogPage((page)=>page+1)}>SIGUIENTES →</button></div></section>
  </>}</main>
 }

@@ -82,6 +82,8 @@ Ambas migraciones ya están aplicadas al proyecto conectado. En una instalación
 
 La biblioteca personal usa las migraciones `20261128224026_create_user_library.sql` y `20261128224320_restrict_user_library_targets.sql`. La tabla solo concede acceso a usuarios autenticados, limita cada fila al propietario y solo permite guardar títulos publicados visibles para esa sesión.
 
+Las políticas de reproducción usan `20261128222319_require_commercial_reuse_basis_for_playback.sql`, `20261128225017_require_license_evidence_for_playback.sql` y `20261128225312_allow_alternate_https_license_evidence.sql`. Para leer medios internos se exige permiso explícito, fundamento comercial específico, análisis de licencia y una URL HTTPS de evidencia en `license_url`, `rights_evidence_url` o `source_page_url`. La migración `20261128225452_enforce_premium_rights_on_admin_writes.sql` refuerza además las políticas RLS de escritura: impide crear o actualizar títulos como Premium si no cumplen disponibilidad, fuente HTTPS y evidencia comercial completa.
+
 ## Tareas programadas
 
 `vercel.json` define dos importaciones diarias:

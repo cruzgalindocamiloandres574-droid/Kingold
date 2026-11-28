@@ -182,3 +182,13 @@ Verificación posterior a la migración:
 - No queda ninguna fila publicada/disponible con medio interno que tenga `commercial_reuse_permitted = true` y un `commercial_reuse_basis` vacío.
 - La API pública continúa entregando 176 recursos internos con fundamento comercial y 41 enlaces externos.
 La reclasificación es conservadora y reversible tras una revisión humana documentada. Para reactivar cualquiera de estas obras se debe comprobar la copia exacta, las partes incorporadas y, cuando corresponda, la autorización de participantes/intérpretes; registrar la fuente y el análisis en `commercial_reuse_basis`; y establecer `commercial_reuse_permitted = true` solo cuando la evidencia cubra el uso comercial. Esta revisión no es asesoría jurídica ni certificación territorial.
+
+
+## Refuerzo de evidencia aplicada el 2026-11-28
+
+Las políticas restrictivas de lectura de medios internos exigen un `license_basis` no vacío y al menos una URL HTTPS en `license_url`, `rights_evidence_url` o `source_page_url`, además del permiso explícito y su fundamento específico. El servidor y el panel administrativo aplican los mismos requisitos antes de considerar un título apto para NOIR PREMIUM.
+
+En la medición de producción del 2026-11-28, los 176 registros que ya tenían `commercial_reuse_permitted = true` y fundamento específico también tenían `license_basis` y al menos una URL HTTPS de evidencia en uno de esos tres campos. 165 usan `license_url` como ubicación; los restantes conservan la evidencia en los campos alternativos. La presencia de estos metadatos sigue siendo evidencia documental que debe analizarse por copia y territorio; no constituye una garantía jurídica automática.
+
+
+La base de datos también valida las altas y actualizaciones administrativas con `requires_premium = true`: el título debe estar publicado, disponible, tener una fuente HTTPS, permiso comercial explícito, un fundamento de al menos 40 caracteres, análisis de licencia y URL HTTPS de evidencia en uno de los tres campos aceptados. Esta validación se aplica mediante las políticas de escritura RLS, además de la comprobación del formulario de administración y del endpoint de Checkout.
