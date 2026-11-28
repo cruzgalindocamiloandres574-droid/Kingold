@@ -705,7 +705,7 @@ export default function Home() {
       </header>
 
       <section className="heroSection">
-        <div className="heroBackdropImage"><Image src={featured.posterUrl || initialFilms[1].posterUrl} alt="" fill priority unoptimized sizes="100vw" /></div>
+        <div className="heroBackdropImage"><Image src={featured?.posterUrl || initialFilms[1].posterUrl} alt="" fill priority unoptimized sizes="100vw" /></div>
         <div className="heroShade" />
         <div className="heroContent">
           <div className="heroKicker"><span className="goldDot" /> UNA BIBLIOTECA DE ENTRETENIMIENTO</div>
