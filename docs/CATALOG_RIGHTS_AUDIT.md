@@ -134,3 +134,51 @@ El formulario de alta de `/admin` permite registrar vídeos, audios, lectores y 
 La autorización comercial permanece sin establecer por defecto. Para activar `content_metadata.commercial_reuse_permitted = true`, el administrador debe marcar expresamente la confirmación de revisión, indicar la licencia y aportar una URL HTTPS de evidencia. El sistema registra `rights_checked_on`, `license_basis`, `license_url`, `source_page_url`, `rights_evidence_url` y `commercial_reuse_basis`, además de `catalog_source`. La interfaz exige que la evidencia y la licencia existan antes de guardar el permiso.
 
 Esta confirmación es una declaración de revisión manual del administrador, no una verificación jurídica automática. Debe comprobarse el derecho aplicable en Colombia y los elementos de terceros (música, subtítulos, imágenes, traducciones, intérpretes y grabaciones, entre otros). Cuando no se tenga evidencia suficiente, se deja la casilla desmarcada: la ficha puede guardarse para revisión, pero las políticas RLS mantienen bloqueadas sus fuentes para visitantes y miembros no administradores.
+
+
+## Revisión complementaria de bases comerciales para vídeo alternativo, embeds y audio (2026-11-28)
+
+La auditoría anterior de 184 vídeos usa deliberadamente el alcance `video_url IS NOT NULL`; por tanto, no detectaba todos los recursos servidos mediante `fallback_video_url`, `audio_url` o `content_metadata.external_embed_url`.
+
+Al cruzar los 213 registros disponibles con fuente multimedia contra `commercial_reuse_basis`, se detectaron 14 filas que tenían `commercial_reuse_permitted = true` pero no una justificación comercial específica en ese campo. El grupo incluía 12 reproductores embebidos (uno coexistía con un vídeo de respaldo) y 2 audios directos:
+
+- Embeds: **(OO)**, **AKI**, **BARCELONE ET SON PARC (1911)**, **BEWARE OF BUNNY**, **EL HOTEL ELÉCTRICO (1905)**, **NATURE OF AUSTRALIA**, **OTHER LILY**, **PINE DEVIL**, **SPOOKY MONTH 7: THE WACKY WICKED WOODS**, **TAG TEAM**, **THE MINOS PARADOX** y **YO TE QUIERO!**.
+- Audio: **PAISAJE SONORO BIOCULTURAL RAIZAL DE SAN ANDRÉS (2026)** y **REGISTRO AUDIBLE DE ENTREVISTA CON ANDRÉS STEELE MITCHELL 1 (2026)**.
+
+El 28-11-2026 se reclasificaron esos 14 valores como `commercial_reuse_permitted = null` y se añadió una `commercial_reuse_review_note` individual para cada fila. No se estableció ningún valor `false`, no se borraron títulos ni se modificaron licencias declaradas, créditos, URLs o archivos. Las notas distinguen los casos donde existe `license_basis` (por ejemplo, las fichas PDM o CC BY-SA de Commons) de los casos donde el registro solo tenía una declaración de licencia y un embed; la falta de un campo comercial específico no prueba por sí sola una infracción ni que la obra no tenga licencia.
+
+### Medición posterior a la revisión
+
+| Indicador | Estado posterior |
+| --- | ---: |
+| Filas publicadas en base de datos | 381 |
+| Filas publicadas y disponibles en base de datos | 254 |
+| Registros disponibles con fuente multimedia directa o embebida | 213 |
+| Registros con `commercial_reuse_permitted = true` y `commercial_reuse_basis` no vacío | 176 |
+| Registros disponibles con fuente multimedia cuyo permiso no es `true` | 37 |
+| Registros con `true` pero sin `commercial_reuse_basis` | 0 |
+| Permisos nuevos concedidos por esta revisión | 0 |
+
+Los 37 registros disponibles sin permiso comercial explícito se mantienen fuera de la lectura pública y de miembros no administradores por las políticas RLS ya instaladas: 23 ya carecían de permiso `true` y 14 se reclasificaron en esta revisión. Un registro adicional, **BEYOND THE DUNES**, permanece con estado `soon` y `commercial_reuse_permitted = false`; tampoco se expone a lectores no administradores.
+
+Verificación de la API pública después del cambio:
+
+- `/api/catalog?playback=internal`: 176 recursos, nueve páginas. Se descargaron todas las páginas; los 176 registros tenían el permiso en `true`, un `commercial_reuse_basis` no vacío y URLs multimedia HTTPS.
+- `/api/catalog?playback=external`: 41 registros, tres páginas. Todos son accesos externos sin vídeo, audio o embed interno, con `reader_url` HTTPS.
+- `/api/catalog?page=1`: 343 títulos visibles en 18 páginas; 217 disponibles, 176 internos, 41 externos, 4 próximos y 122 pendientes.
+
+### Refuerzo RLS aplicado en producción (2026-11-28)
+
+La migración `supabase/migrations/20261128222319_require_commercial_reuse_basis_for_playback.sql` ya se aplicó al proyecto de producción y quedó registrada en el historial de Supabase como `20261128222319_require_commercial_reuse_basis_for_playback`.
+
+Las dos políticas restrictivas de SELECT (para `anon` y `authenticated`) ahora exigen simultáneamente:
+- `commercial_reuse_permitted = true`;
+- `commercial_reuse_basis` no vacío después de `btrim`.
+
+La excepción de lectura para administradores mediante `private.is_admin()` se mantiene. Las fichas que no contienen fuentes internas (por ejemplo, las que solo tienen `reader_url`) siguen sujetas a sus políticas de publicación normales. No se modificaron grants, ni se concedieron permisos a `anon`, ni se tocaron las reglas de facturación.
+
+Verificación posterior a la migración:
+- `pg_policies` confirma que ambas políticas son `RESTRICTIVE` y comprueban el campo de fundamento comercial.
+- No queda ninguna fila publicada/disponible con medio interno que tenga `commercial_reuse_permitted = true` y un `commercial_reuse_basis` vacío.
+- La API pública continúa entregando 176 recursos internos con fundamento comercial y 41 enlaces externos.
+La reclasificación es conservadora y reversible tras una revisión humana documentada. Para reactivar cualquiera de estas obras se debe comprobar la copia exacta, las partes incorporadas y, cuando corresponda, la autorización de participantes/intérpretes; registrar la fuente y el análisis en `commercial_reuse_basis`; y establecer `commercial_reuse_permitted = true` solo cuando la evidencia cubra el uso comercial. Esta revisión no es asesoría jurídica ni certificación territorial.
