@@ -73,9 +73,15 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
  * Mercado Pago test and production access tokens may share the APP_USR prefix,
  * so the account identity is the useful binding here.
  */
-export async function verifyMercadoPagoTestCollector(): Promise<boolean> {
+export type MercadoPagoTestCollectorVerification = "match" | "mismatch" | "unavailable";
+
+/**
+ * Verify the authenticated token's seller identity before creating a preapproval.
+ * An unavailable identity service is distinct from a confirmed seller mismatch.
+ */
+export async function verifyMercadoPagoTestCollector(): Promise<MercadoPagoTestCollectorVerification> {
   const config = getMercadoPagoConfig();
-  if (!config) return false;
+  if (!config) return "unavailable";
 
   try {
     const response = await fetch("https://api.mercadolibre.com/users/me", {
@@ -87,11 +93,14 @@ export async function verifyMercadoPagoTestCollector(): Promise<boolean> {
       cache: "no-store",
       signal: AbortSignal.timeout(6_000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return "unavailable";
     const account = await response.json() as { id?: number | string };
-    return String(account.id || "") === config.testCollectorId;
+    if (account.id === undefined || account.id === null || String(account.id) === "") {
+      return "unavailable";
+    }
+    return String(account.id) === config.testCollectorId ? "match" : "mismatch";
   } catch {
-    return false;
+    return "unavailable";
   }
 }
 
