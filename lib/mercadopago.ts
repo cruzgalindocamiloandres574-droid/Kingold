@@ -6,6 +6,7 @@ export type MercadoPagoConfig = {
   accessToken: string;
   webhookSecret: string;
   testCollectorId: string;
+  testPayerEmail: string | null;
   checkoutEnabled: boolean;
 };
 
@@ -19,6 +20,7 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
     accessToken,
     webhookSecret,
     testCollectorId,
+    testPayerEmail,
     checkoutEnabled: process.env.MERCADOPAGO_TEST_CHECKOUT_ENABLED === "true",
   };
 }
