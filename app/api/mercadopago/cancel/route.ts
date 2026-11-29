@@ -10,10 +10,10 @@ type PreapprovalUpdate = {
   status?: string;
 };
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const config = getMercadoPagoConfig();
-    if (!config?.checkoutEnabled) {
+    if (!config) {
       return NextResponse.json({ error: "La gestión de Mercado Pago solo está disponible en el entorno de pruebas configurado." }, { status: 503 });
     }
 
@@ -76,19 +76,10 @@ export async function POST() {
       return NextResponse.json({ error: "Mercado Pago confirmó la cancelación, pero no pudimos actualizar tu cuenta. La notificación sincronizará el estado." }, { status: 503 });
     }
 
-    return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", requestUrl()), 303);
+    return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", new URL(request.url).origin), 303);
   } catch (error) {
     console.error("NOIR Mercado Pago cancellation failed:", error);
     return NextResponse.json({ error: "No se pudo cancelar la suscripción de Mercado Pago." }, { status: 502 });
   }
 }
 
-function requestUrl(): string {
-  const base = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!base) return "https://noir-vault-psi.vercel.app";
-  try {
-    return new URL(base).origin;
-  } catch {
-    return "https://noir-vault-psi.vercel.app";
-  }
-}
