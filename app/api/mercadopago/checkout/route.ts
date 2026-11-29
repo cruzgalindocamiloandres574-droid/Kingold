@@ -150,7 +150,7 @@ async function getPremiumCatalogReadiness() {
     .not("content_metadata->>license_basis", "is", null)
     .neq("content_metadata->>license_basis", "")
     .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
-    .or("video_url.neq.,fallback_video_url.neq.,audio_url.neq.,reader_url.neq.,audio_tracks.neq.[],content_metadata->>external_embed_url.ilike.https://%");
+    .or("video_url.ilike.https://%,fallback_video_url.ilike.https://%,audio_url.ilike.https://%,audio_tracks->0->>url.ilike.https://%,content_metadata->>external_embed_url.ilike.https://%");
 
   return { configured: true, count: count || 0, error };
 }
