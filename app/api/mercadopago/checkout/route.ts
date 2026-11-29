@@ -1,0 +1,234 @@
+import { createClient } from "@/lib/supabase/server";
+import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+import {
+  getMercadoPagoConfig,
+  getSafeMercadoPagoCheckoutUrl,
+  mercadoPagoRequest,
+} from "@/lib/mercadopago";
+
+export const runtime = "nodejs";
+
+const MONTHLY_AMOUNT_COP = 20_000;
+const BILLING_IN_PROGRESS = new Set([
+  "active",
+  "trialing",
+  "past_due",
+  "unpaid",
+  "paused",
+  "incomplete",
+]);
+
+type PreapprovalCreation = {
+  id?: string;
+  status?: string;
+  init_point?: string;
+  sandbox_init_point?: string;
+  external_reference?: string;
+};
+
+async function getPremiumCatalogReadiness() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || key.startsWith("sb_publishable_")) {
+    return { configured: false, count: 0, error: null as unknown };
+  }
+
+  const admin = createSupabaseClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { count, error } = await admin.from("movies")
+    .select("id", { count: "exact", head: true })
+    .eq("published", true)
+    .eq("status", "available")
+    .eq("requires_premium", true)
+    .eq("content_metadata->>commercial_reuse_permitted", "true")
+    .not("content_metadata->>commercial_reuse_basis", "is", null)
+    .neq("content_metadata->>commercial_reuse_basis", "")
+    .not("content_metadata->>license_basis", "is", null)
+    .neq("content_metadata->>license_basis", "")
+    .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
+    .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
+
+  return { configured: true, count: count || 0, error };
+}
+
+function getSiteOrigin(): string | null {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!configured) return null;
+  try {
+    const url = new URL(configured);
+    if (url.protocol !== "https:" && process.env.NODE_ENV === "production") return null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.username || url.password) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+export async function GET() {
+  const config = getMercadoPagoConfig();
+  const readiness = await getPremiumCatalogReadiness();
+  const catalogReady = readiness.configured && !readiness.error && readiness.count > 0;
+  const providerConfigured = Boolean(config?.checkoutEnabled);
+
+  return NextResponse.json({
+    provider: "mercadopago",
+    mode: "test",
+    providerConfigured,
+    catalogReady,
+    ready: providerConfigured && catalogReady,
+    premiumContentCount: readiness.count,
+    message: !providerConfigured
+      ? "El proveedor de pagos de prueba todavía no está configurado."
+      : !catalogReady
+        ? "La membresía sigue cerrada hasta verificar contenido Premium y sus derechos comerciales."
+        : "Mercado Pago está preparado para una prueba de suscripción.",
+  }, { headers: { "Cache-Control": "no-store" } });
+}
+
+export async function POST() {
+  try {
+    const config = getMercadoPagoConfig();
+    if (!config?.checkoutEnabled) {
+      return NextResponse.json({
+        error: "Mercado Pago todavía no está habilitado para pruebas en NOIR VAULT.",
+        code: "MERCADOPAGO_TEST_NOT_CONFIGURED",
+      }, { status: 503 });
+    }
+
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
+    }
+    if (!user.email) {
+      return NextResponse.json({ error: "Tu cuenta necesita un correo electrónico verificado para continuar." }, { status: 422 });
+    }
+
+    const premiumReadiness = await getPremiumCatalogReadiness();
+    if (!premiumReadiness.configured || premiumReadiness.error) {
+      return NextResponse.json({ error: "No pudimos verificar que la biblioteca Premium esté lista." }, { status: 503 });
+    }
+    if (premiumReadiness.count === 0) {
+      return NextResponse.json({
+        error: "La membresía está cerrada temporalmente: todavía no hay títulos Premium con fuente y derechos comerciales verificados.",
+        code: "PREMIUM_LIBRARY_NOT_READY",
+      }, { status: 409 });
+    }
+
+    const { data: existingSubscriptions, error: subscriptionError } = await supabase
+      .from("subscriptions")
+      .select("status")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(25);
+
+    if (subscriptionError) {
+      console.error("NOIR subscription lookup error:", subscriptionError);
+      return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
+    }
+
+    if ((existingSubscriptions || []).some((item) => BILLING_IN_PROGRESS.has(item.status))) {
+      return NextResponse.json({
+        error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
+        code: "SUBSCRIPTION_ALREADY_EXISTS",
+      }, { status: 409 });
+    }
+
+    const origin = getSiteOrigin();
+    if (!origin) {
+      return NextResponse.json({ error: "La URL pública de NOIR VAULT no es válida." }, { status: 503 });
+    }
+
+    const { data: lockAttemptId, error: lockError } = await supabase.rpc("acquire_checkout_attempt");
+    if (lockError) {
+      console.error("NOIR Mercado Pago checkout lock error:", lockError);
+      return NextResponse.json({ error: "No pudimos proteger el inicio del pago. Inténtalo de nuevo." }, { status: 503 });
+    }
+    if (typeof lockAttemptId !== "string" || !lockAttemptId) {
+      return NextResponse.json({
+        error: "Ya hay un intento de pago abierto para tu cuenta. Termina ese proceso o espera a que expire.",
+        code: "CHECKOUT_IN_PROGRESS",
+      }, { status: 409 });
+    }
+
+    const externalReference = `noir-vault:${user.id}:${lockAttemptId}`;
+    const notificationUrl = new URL("/api/mercadopago/webhook", origin).toString();
+
+    try {
+      const preapproval = await mercadoPagoRequest<PreapprovalCreation>(
+        "/preapproval",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            reason: "NOIR PREMIUM - Membresía mensual",
+            external_reference: externalReference,
+            payer_email: user.email,
+            auto_recurring: {
+              frequency: 1,
+              frequency_type: "months",
+              transaction_amount: MONTHLY_AMOUNT_COP,
+              currency_id: "COP",
+            },
+            back_url: new URL("/cuenta?provider=mercadopago", origin).toString(),
+            notification_url: notificationUrl,
+            status: "pending",
+          }),
+        },
+        lockAttemptId,
+      );
+
+      const checkoutUrl = getSafeMercadoPagoCheckoutUrl(
+        preapproval.sandbox_init_point || preapproval.init_point,
+      );
+      if (!preapproval.id || !checkoutUrl) {
+        // The provider may have created a pending subscription; keep the lock
+        // until the TTL rather than risk opening a duplicate checkout.
+        throw new Error("Mercado Pago did not return a valid subscription checkout URL.");
+      }
+
+      // Persist a pending, non-entitled record. Premium access is only granted
+      // later by the signed webhook after Mercado Pago reports an approved invoice.
+      const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (adminKey && supabaseUrl && !adminKey.startsWith("sb_publishable_")) {
+        const admin = createSupabaseClient(supabaseUrl, adminKey, {
+          auth: { autoRefreshToken: false, persistSession: false },
+        });
+        const { error: persistError } = await admin.from("subscriptions").upsert({
+          user_id: user.id,
+          payment_provider: "mercadopago",
+          mercadopago_preapproval_id: preapproval.id,
+          mercadopago_external_reference: externalReference,
+          status: "incomplete",
+          current_period_end: null,
+          cancel_at_period_end: false,
+        }, { onConflict: "mercadopago_preapproval_id" });
+        if (persistError) {
+          // The signed webhook can still reconcile the subscription later.
+          console.error("NOIR Mercado Pago pending subscription could not be persisted:", persistError);
+        }
+      }
+
+      return NextResponse.json({ url: checkoutUrl, provider: "mercadopago", mode: "test" });
+    } catch (error) {
+      const statusCode = (error as { status?: number })?.status;
+      if (typeof statusCode === "number" && statusCode >= 400 && statusCode < 500 && statusCode !== 429) {
+        const { error: releaseError } = await supabase
+          .from("checkout_attempts")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("attempt_id", lockAttemptId);
+        if (releaseError) console.error("NOIR Mercado Pago checkout lock release error:", releaseError);
+      }
+      throw error;
+    }
+  } catch (error) {
+    console.error("NOIR Mercado Pago checkout error:", error);
+    return NextResponse.json({
+      error: "No se pudo iniciar el checkout de prueba. Comprueba la configuración de Mercado Pago o inténtalo más tarde.",
+    }, { status: 502 });
+  }
+}
