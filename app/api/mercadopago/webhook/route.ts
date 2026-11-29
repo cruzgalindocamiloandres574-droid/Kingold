@@ -24,7 +24,18 @@ type AuthorizedPayment = {
   external_reference?: string;
   currency_id?: string;
   transaction_amount?: number | string;
-  payment?: { status?: string; status_detail?: string };
+  payment?: { id?: number | string; status?: string; status_detail?: string };
+};
+
+type MercadoPagoPayment = {
+  id: number | string;
+  status?: string;
+  currency_id?: string;
+  transaction_amount?: number | string;
+};
+
+type AuthorizedPaymentSearch = {
+  results?: AuthorizedPayment[];
 };
 
 function getAdminClient() {
@@ -161,6 +172,47 @@ async function storePreapproval(
   }
 }
 
+async function processPaymentNotification(
+  admin: ReturnType<typeof getAdminClient>,
+  paymentId: string,
+) {
+  // A payment notification alone is not enough to grant access. Resolve its
+  // subscription invoice through Mercado Pago and then use the same strict
+  // preapproval, amount, currency and approved-payment checks as the invoice
+  // notification path.
+  const payment = await mercadoPagoRequest<MercadoPagoPayment>(
+    `/v1/payments/${encodeURIComponent(paymentId)}`,
+    { method: "GET" },
+  );
+  if (String(payment.id) !== paymentId) return;
+
+  const search = await mercadoPagoRequest<AuthorizedPaymentSearch>(
+    `/authorized_payments/search?payment_id=${encodeURIComponent(paymentId)}`,
+    { method: "GET" },
+  );
+  const invoice = (search.results || []).find(
+    (item) => String(item.payment?.id) === paymentId,
+  );
+  if (!invoice || !invoice.payment) return;
+
+  if (
+    payment.currency_id !== invoice.currency_id
+    || Number(payment.transaction_amount) !== Number(invoice.transaction_amount)
+  ) {
+    // A mismatched payment is acknowledged but can never grant Premium.
+    return;
+  }
+
+  await processAuthorizedPayment(admin, {
+    ...invoice,
+    payment: {
+      ...invoice.payment,
+      id: payment.id,
+      status: payment.status,
+    },
+  });
+}
+
 async function processAuthorizedPayment(
   admin: ReturnType<typeof getAdminClient>,
   invoice: AuthorizedPayment,
@@ -273,6 +325,8 @@ export async function POST(request: NextRequest) {
         { method: "GET" },
       );
       await processAuthorizedPayment(admin, invoice);
+    } else if (eventType === "payment") {
+      await processPaymentNotification(admin, dataId);
     }
 
     // Unknown but correctly signed topics are acknowledged to avoid retry loops.
