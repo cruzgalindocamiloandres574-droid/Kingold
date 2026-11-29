@@ -43,7 +43,7 @@ BEGIN
     RETURN false;
   END IF;
 
-  v_labels := regexp_split_to_array(v_host, '\\.');
+  v_labels := string_to_array(v_host, '.');
   FOREACH v_label IN ARRAY v_labels LOOP
     IF LENGTH(v_label) > 63 THEN
       RETURN false;
