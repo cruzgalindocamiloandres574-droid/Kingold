@@ -5,17 +5,20 @@ const API_BASE = "https://api.mercadopago.com";
 export type MercadoPagoConfig = {
   accessToken: string;
   webhookSecret: string;
+  testCollectorId: string;
   checkoutEnabled: boolean;
 };
 
 export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   const accessToken = process.env.MERCADOPAGO_TEST_ACCESS_TOKEN?.trim();
   const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim();
-  if (!accessToken || !webhookSecret) return null;
+  const testCollectorId = process.env.MERCADOPAGO_TEST_COLLECTOR_ID?.trim();
+  if (!accessToken || !webhookSecret || !testCollectorId || !/^\\d+$/.test(testCollectorId)) return null;
 
   return {
     accessToken,
     webhookSecret,
+    testCollectorId,
     checkoutEnabled: process.env.MERCADOPAGO_TEST_CHECKOUT_ENABLED === "true",
   };
 }
