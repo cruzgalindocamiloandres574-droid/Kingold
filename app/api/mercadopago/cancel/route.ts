@@ -11,12 +11,28 @@ type PreapprovalUpdate = {
   status?: string;
 };
 
-export async function POST(request: Request) {
+function getSafeSiteOrigin(): string | null {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!configured) return null;
+  try {
+    const url = new URL(configured);
+    if (url.username || url.password) return null;
+    if (process.env.NODE_ENV === "production" && url.protocol !== "https:") return null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+export async function POST() {
   try {
     const config = getMercadoPagoConfig();
     if (!config) {
       return NextResponse.json({ error: "La gestión de Mercado Pago solo está disponible en el entorno de pruebas configurado." }, { status: 503 });
     }
+    const siteOrigin = getSafeSiteOrigin();
+    if (!siteOrigin) return NextResponse.json({ error: "La URL pública de NOIR VAULT no está configurada correctamente." }, { status: 503 });
 
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
@@ -88,7 +104,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Mercado Pago confirmó la cancelación, pero no pudimos actualizar tu cuenta. La notificación sincronizará el estado." }, { status: 503 });
     }
 
-    return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", new URL(request.url).origin), 303);
+    return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", siteOrigin), 303);
   } catch (error) {
     console.error("NOIR Mercado Pago cancellation failed:", error);
     return NextResponse.json({ error: "No se pudo cancelar la suscripción de Mercado Pago." }, { status: 502 });
