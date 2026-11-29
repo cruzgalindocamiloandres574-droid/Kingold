@@ -20,13 +20,20 @@ type Preapproval = {
   external_reference?: string;
   payer_id?: number | string;
   next_payment_date?: string;
-  auto_recurring?: { transaction_amount?: number | string; currency_id?: string };
+  auto_recurring?: {
+    frequency?: number;
+    frequency_type?: string;
+    transaction_amount?: number | string;
+    currency_id?: string;
+  };
 };
 
 type AuthorizedPayment = {
   id: number | string;
   preapproval_id?: string;
   external_reference?: string;
+  date_created?: string;
+  debit_date?: string;
   currency_id?: string;
   transaction_amount?: number | string;
   payment?: { id?: number | string; status?: string; status_detail?: string };
@@ -54,16 +61,41 @@ function getAdminClient() {
   });
 }
 
-function parseFutureDate(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const timestamp = Date.parse(value);
-  return Number.isFinite(timestamp) ? new Date(timestamp).toISOString() : null;
-}
-
 function hasPaidCurrentPeriod(value: unknown): boolean {
   if (typeof value !== "string") return false;
   const timestamp = Date.parse(value);
   return Number.isFinite(timestamp) && timestamp > Date.now();
+}
+
+function getInvoicePeriodEnd(
+  invoice: AuthorizedPayment,
+  preapproval: Preapproval,
+): string | null {
+  // Anchor entitlement to this specific invoice's debit date, not the
+  // subscription-wide next_payment_date (which can belong to a later cycle).
+  // NOIR currently sells only a one-month recurring period.
+  if (
+    preapproval.auto_recurring?.frequency !== 1
+    || preapproval.auto_recurring?.frequency_type !== "months"
+    || typeof invoice.debit_date !== "string"
+  ) {
+    return null;
+  }
+
+  const debitTimestamp = Date.parse(invoice.debit_date);
+  if (!Number.isFinite(debitTimestamp)) return null;
+
+  const periodEnd = new Date(debitTimestamp);
+  const originalDay = periodEnd.getUTCDate();
+  periodEnd.setUTCDate(1);
+  periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
+  const lastDayOfTargetMonth = new Date(Date.UTC(
+    periodEnd.getUTCFullYear(),
+    periodEnd.getUTCMonth() + 1,
+    0,
+  )).getUTCDate();
+  periodEnd.setUTCDate(Math.min(originalDay, lastDayOfTargetMonth));
+  return periodEnd.toISOString();
 }
 
 function getEventDataId(request: NextRequest): string | null {
@@ -194,7 +226,9 @@ async function storePreapproval(
     const existing = owner.existing;
     const currentEnd = existing?.current_period_end || null;
     const paidPeriodStillOpen = hasPaidCurrentPeriod(currentEnd);
-    const cancellationRecorded = Boolean(existing?.cancel_at_period_end) || existing?.status === "canceled";
+    // cancel_at_period_end is also used for a reversible pause. canceled_at
+    // (or a terminal canceled row) is the durable signal of real cancellation.
+    const confirmedCancellation = Boolean(existing?.canceled_at) || existing?.status === "canceled";
     let status = "incomplete";
     let cancelAtPeriodEnd = false;
     let cancelAt: string | null = null;
@@ -203,22 +237,38 @@ async function storePreapproval(
 
     switch (preapproval.status) {
       case "authorized":
-      case "pending":
-      default:
-        if (paidPeriodStillOpen && (existing?.status === "active" || cancellationRecorded)) {
+        if (paidPeriodStillOpen && existing?.status === "active") {
           status = "active";
-          cancelAtPeriodEnd = cancellationRecorded;
-          cancelAt = cancellationRecorded ? currentEnd : null;
-          canceledAt = cancellationRecorded
-            ? existing?.canceled_at || new Date().toISOString()
-            : null;
-        } else if (cancellationRecorded) {
-          // A late status event must not reopen a locally confirmed cancellation.
+          // Reactivating a paused subscription clears the reversible pause.
+          // A previously confirmed cancellation remains in effect locally.
+          cancelAtPeriodEnd = confirmedCancellation;
+          cancelAt = confirmedCancellation ? currentEnd : null;
+          canceledAt = confirmedCancellation ? existing?.canceled_at || new Date().toISOString() : null;
+        } else if (confirmedCancellation) {
           status = "canceled";
           periodEnd = null;
           canceledAt = existing?.canceled_at || new Date().toISOString();
         } else {
           status = "incomplete";
+          periodEnd = null;
+        }
+        break;
+      case "pending":
+      default:
+        if (paidPeriodStillOpen && existing?.status === "active") {
+          status = "active";
+          // Pending/unknown events cannot clear either an existing pause or
+          // a confirmed cancellation. Preserve the current local markers.
+          cancelAtPeriodEnd = Boolean(existing?.cancel_at_period_end);
+          cancelAt = existing?.cancel_at || (cancelAtPeriodEnd ? currentEnd : null);
+          canceledAt = existing?.canceled_at || null;
+        } else if (confirmedCancellation) {
+          status = "canceled";
+          periodEnd = null;
+          canceledAt = existing?.canceled_at || new Date().toISOString();
+        } else {
+          status = "incomplete";
+          periodEnd = null;
         }
         break;
       case "paused":
@@ -227,10 +277,13 @@ async function storePreapproval(
           cancelAtPeriodEnd = true;
           cancelAt = currentEnd;
           canceledAt = existing?.canceled_at || null;
-        } else {
-          status = existing?.status === "canceled" ? "canceled" : "paused";
+        } else if (confirmedCancellation) {
+          status = "canceled";
           periodEnd = null;
-          canceledAt = existing?.canceled_at || null;
+          canceledAt = existing?.canceled_at || new Date().toISOString();
+        } else {
+          status = "paused";
+          periodEnd = null;
         }
         break;
       case "canceled":
@@ -380,7 +433,7 @@ async function processAuthorizedPayment(
       const hasPaidPeriod = hasPaidCurrentPeriod(existingEnd);
       const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
       const providerPaused = preapproval.status === "paused";
-      const cancellationRecorded = Boolean(existing?.cancel_at_period_end) || existing?.status === "canceled";
+      const cancellationRecorded = Boolean(existing?.canceled_at) || existing?.status === "canceled";
 
       // A failed renewal must not revoke a period already paid when the
       // provider still considers the subscription renewable.
@@ -433,12 +486,16 @@ async function processAuthorizedPayment(
     return;
   }
 
-  const periodEnd = parseFutureDate(preapproval.next_payment_date);
-  if (!periodEnd || Date.parse(periodEnd) <= Date.now()) {
-    // This is an approved invoice. Do not acknowledge it with HTTP 200 until
-    // Mercado Pago supplies an authoritative future billing end; the webhook
-    // delivery will be retried and reconciled instead of silently losing access.
-    throw new Error("Approved Mercado Pago invoice is missing a valid future billing end; retry webhook delivery.");
+  const periodEnd = getInvoicePeriodEnd(invoice, preapproval);
+  if (!periodEnd) {
+    // An approved invoice without its own valid billing date cannot safely
+    // identify the period it paid. Keep the webhook retryable.
+    throw new Error("Approved Mercado Pago invoice is missing a valid debit date or monthly recurrence; retry webhook delivery.");
+  }
+  if (Date.parse(periodEnd) <= Date.now()) {
+    // A stale approved invoice must never extend access into a later unpaid
+    // cycle. Any newer, already-paid period remains untouched.
+    return;
   }
 
   let persisted = false;
@@ -454,10 +511,12 @@ async function processAuthorizedPayment(
     // The CAS may retry after a concurrent write. Revalidate the selected end
     // on every pass so an elapsed timestamp can never be written as active.
     if (Date.parse(safePeriodEnd) <= Date.now()) {
-      throw new Error("Approved Mercado Pago billing end elapsed during synchronization; retry webhook delivery.");
+      // The invoice's paid interval has elapsed during a concurrent update.
+      // Do not write an active entitlement from an expired billing period.
+      return;
     }
 
-    const cancellationRecorded = Boolean(existing?.cancel_at_period_end) || existing?.status === "canceled";
+    const cancellationRecorded = Boolean(existing?.canceled_at) || existing?.status === "canceled";
     const values = {
       user_id: owner.userId,
       payment_provider: "mercadopago",
