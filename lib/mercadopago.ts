@@ -45,7 +45,7 @@ export async function mercadoPagoRequest<T>(
     ...init,
     headers,
     cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(6_000),
   });
 
   const payload = await response.json().catch(() => null) as T | null;
