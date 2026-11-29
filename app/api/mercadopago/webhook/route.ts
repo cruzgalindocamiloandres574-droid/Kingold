@@ -310,6 +310,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Firma de notificación inválida." }, { status: 401 });
   }
 
+  // This integration is explicitly test-only. Refuse live notifications even
+  // if the webhook secret was accidentally configured with a production app.
+  if (body.live_mode !== false) {
+    return NextResponse.json({ error: "Las notificaciones en modo real están deshabilitadas." }, { status: 400 });
+  }
+
   const eventType = typeof body.type === "string"
     ? body.type
     : request.nextUrl.searchParams.get("type") || request.nextUrl.searchParams.get("topic") || "";
