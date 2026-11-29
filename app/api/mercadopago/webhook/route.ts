@@ -452,6 +452,7 @@ async function processAuthorizedPayment(
     && Number(preapproval.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
     && preapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
   const authorized = preapproval.status === "authorized";
+  const providerPaused = preapproval.status === "paused";
   const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
   const invoicePeriodEnd = approved && correctAmount
     ? getInvoicePeriodEnd(invoice, preapproval)
@@ -471,7 +472,7 @@ async function processAuthorizedPayment(
     return;
   }
 
-  if (approved && correctAmount && !authorized && !providerCanceled) {
+  if (approved && correctAmount && !authorized && !providerCanceled && !providerPaused) {
     if (!invoicePeriodEnd) {
       throw new Error("Approved Mercado Pago invoice is missing a valid debit date or monthly recurrence; retry webhook delivery.");
     }
@@ -486,7 +487,7 @@ async function processAuthorizedPayment(
     throw new Error("Approved renewal period is not yet recorded for the stored pending preapproval; retry webhook delivery.");
   }
 
-  if (!approved || !correctAmount || !authorized) {
+  if (!approved || !correctAmount || (!authorized && !providerPaused)) {
     let persisted = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const existing = owner.existing;
@@ -597,8 +598,8 @@ async function processAuthorizedPayment(
         : existing?.mercadopago_external_reference || null,
       status: "active",
       current_period_end: safePeriodEnd,
-      cancel_at_period_end: cancellationRecorded,
-      cancel_at: cancellationRecorded ? safePeriodEnd : null,
+      cancel_at_period_end: cancellationRecorded || providerPaused,
+      cancel_at: cancellationRecorded || providerPaused ? safePeriodEnd : null,
       canceled_at: cancellationRecorded
         ? existing?.canceled_at || new Date().toISOString()
         : null,
