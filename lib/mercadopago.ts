@@ -15,7 +15,7 @@ export type MercadoPagoConfig = {
 
 const PRODUCTION_SUPABASE_PROJECT_REF = "ptnmewclkvgbzfrlvdow";
 
-function isIsolatedPreviewSupabaseDatabase(): boolean {
+function isIsolatedMercadoPagoTestDatabase(): boolean {
   const expectedProjectRef = process.env.MERCADOPAGO_TEST_SUPABASE_PROJECT_REF?.trim();
   const configuredSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 
@@ -44,10 +44,11 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
     return null;
   }
 
-  // Preview deployments must use an isolated Supabase project/database.
-  // Otherwise a test webhook could write a fake active subscription into the
-  // Production database and the live RLS policy would grant Premium access.
-  if (process.env.NODE_ENV === "production" && !isIsolatedPreviewSupabaseDatabase()) {
+  // Every test runtime, including local development, must use an isolated
+  // Supabase project/database. Otherwise a local test webhook could write a
+  // fake active subscription into Production and the live RLS policy could
+  // grant Premium access.
+  if (!isIsolatedMercadoPagoTestDatabase()) {
     return null;
   }
 
