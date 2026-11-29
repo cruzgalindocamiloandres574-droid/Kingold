@@ -584,7 +584,7 @@ async function processAuthorizedPayment(
       return;
     }
 
-    const cancellationRecorded = Boolean(existing?.canceled_at) || existing?.status === "canceled";
+    const cancellationRecorded = providerCanceled || Boolean(existing?.canceled_at) || existing?.status === "canceled";
     // A stale-but-otherwise-valid paid invoice cannot lift a newer pause.
     // Normally stale observations are retried above; retain the markers as a
     // defensive fallback for any concurrent version change.
