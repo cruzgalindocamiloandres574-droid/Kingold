@@ -155,7 +155,6 @@ export async function POST() {
     }
 
     const externalReference = `noir-vault:${user.id}:${lockAttemptId}`;
-    const notificationUrl = new URL("/api/mercadopago/webhook", origin).toString();
 
     try {
       const preapproval = await mercadoPagoRequest<PreapprovalCreation>(
@@ -173,7 +172,6 @@ export async function POST() {
               currency_id: "COP",
             },
             back_url: new URL("/cuenta?provider=mercadopago", origin).toString(),
-            notification_url: notificationUrl,
             status: "pending",
           }),
         },
