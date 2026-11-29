@@ -22,8 +22,8 @@ const BILLING_IN_PROGRESS = new Set([
 type PreapprovalCreation = {
   id?: string;
   status?: string;
+  collector_id?: number | string;
   init_point?: string;
-  sandbox_init_point?: string;
   external_reference?: string;
 };
 
@@ -178,12 +178,35 @@ export async function POST() {
         lockAttemptId,
       );
 
-      // Never fall back to init_point: only a sandbox URL may be returned.
-      const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.sandbox_init_point);
-      if (!preapproval.id || !checkoutUrl) {
-        // The provider may have created a pending subscription; keep the lock
-        // until the TTL rather than risk opening a duplicate checkout.
-        throw new Error("Mercado Pago did not return a valid subscription checkout URL.");
+      // Mercado Pago's Subscriptions API documents init_point (not the
+      // Checkout Pro sandbox_init_point). Verify the returned seller against
+      // the explicitly configured test seller before exposing that URL.
+      if (!preapproval.id) {
+        throw new Error("Mercado Pago did not return a subscription ID.");
+      }
+      if (String(preapproval.collector_id || "") !== config.testCollectorId) {
+        try {
+          await mercadoPagoRequest(
+            `/preapproval/${encodeURIComponent(preapproval.id)}`,
+            { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
+          );
+        } catch (cancelError) {
+          console.error("NOIR mismatched Mercado Pago test subscription could not be canceled:", cancelError);
+        }
+        throw new Error("Mercado Pago seller ID does not match the configured test seller.");
+      }
+
+      const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.init_point);
+      if (!checkoutUrl) {
+        try {
+          await mercadoPagoRequest(
+            `/preapproval/${encodeURIComponent(preapproval.id)}`,
+            { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
+          );
+        } catch (cancelError) {
+          console.error("NOIR Mercado Pago subscription without a safe checkout URL could not be canceled:", cancelError);
+        }
+        throw new Error("Mercado Pago did not return a safe subscription checkout URL.");
       }
 
       // Persist a pending, non-entitled record. Premium access is only granted
