@@ -67,6 +67,34 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   };
 }
 
+/**
+ * Confirm that the configured test access token belongs to the exact seller
+ * account configured for test subscriptions before any provider-side write.
+ * Mercado Pago test and production access tokens may share the APP_USR prefix,
+ * so the account identity is the useful binding here.
+ */
+export async function verifyMercadoPagoTestCollector(): Promise<boolean> {
+  const config = getMercadoPagoConfig();
+  if (!config) return false;
+
+  try {
+    const response = await fetch("https://api.mercadolibre.com/users/me", {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${config.accessToken}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(6_000),
+    });
+    if (!response.ok) return false;
+    const account = await response.json() as { id?: number | string };
+    return String(account.id || "") === config.testCollectorId;
+  } catch {
+    return false;
+  }
+}
+
 export class MercadoPagoApiError extends Error {
   constructor(public readonly status: number) {
     super(`Mercado Pago API request failed with status ${status}.`);
