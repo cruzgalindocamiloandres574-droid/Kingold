@@ -13,6 +13,7 @@ export const maxDuration = 30;
 
 type Preapproval = {
   id: string;
+  collector_id?: number | string;
   status?: string;
   external_reference?: string;
   payer_id?: number | string;
@@ -109,8 +110,13 @@ async function findUserForPreapproval(
 async function storePreapproval(
   admin: ReturnType<typeof getAdminClient>,
   preapproval: Preapproval,
+  expectedCollectorId: string,
 ) {
   if (!preapproval.id) throw new Error("Mercado Pago returned a subscription without an ID.");
+  if (String(preapproval.collector_id || "") !== expectedCollectorId) {
+    console.warn("NOIR ignored Mercado Pago preapproval from an unexpected seller.");
+    return;
+  }
   const owner = await findUserForPreapproval(admin, preapproval.id, preapproval.external_reference);
   if (!owner) return;
 
@@ -129,7 +135,16 @@ async function storePreapproval(
       status = owner.existing?.status === "active" && paidPeriodStillOpen ? "active" : "incomplete";
       break;
     case "paused":
-      status = "paused";
+      // Pausing stops future renewals, but does not erase a period that has
+      // already been paid. Keep the entitlement only until that period ends.
+      if (paidPeriodStillOpen) {
+        status = "active";
+        cancelAtPeriodEnd = true;
+        cancelAt = currentEnd;
+      } else {
+        status = "paused";
+        periodEnd = null;
+      }
       break;
     case "canceled":
     case "cancelled":
@@ -177,6 +192,7 @@ async function storePreapproval(
 async function processPaymentNotification(
   admin: ReturnType<typeof getAdminClient>,
   paymentId: string,
+  expectedCollectorId: string,
 ) {
   // A payment notification alone is not enough to grant access. Resolve its
   // subscription invoice through Mercado Pago and then use the same strict
@@ -213,18 +229,24 @@ async function processPaymentNotification(
       id: payment.id,
       status: payment.status,
     },
-  });
+  }, expectedCollectorId);
 }
 
 async function processAuthorizedPayment(
   admin: ReturnType<typeof getAdminClient>,
   invoice: AuthorizedPayment,
+  expectedCollectorId: string,
 ) {
   if (!invoice.preapproval_id) return;
   const preapproval = await mercadoPagoRequest<Preapproval>(
     `/preapproval/${encodeURIComponent(invoice.preapproval_id)}`,
     { method: "GET" },
   );
+
+  if (String(preapproval.collector_id || "") !== expectedCollectorId) {
+    console.warn("NOIR ignored Mercado Pago invoice from an unexpected seller.");
+    return;
+  }
 
   const owner = await findUserForPreapproval(
     admin,
@@ -261,6 +283,29 @@ async function processAuthorizedPayment(
   }
 
   const periodEnd = parseFutureDate(preapproval.next_payment_date);
+  if (!periodEnd || Date.parse(periodEnd) <= Date.now()) {
+    // Never write an active entitlement without an authoritative future end.
+    // Preserve an already-paid current period; otherwise keep the account shut.
+    if (!hasPaidCurrentPeriod(owner.existing?.current_period_end)) {
+      const { error } = await admin.from("subscriptions").upsert({
+        user_id: owner.userId,
+        payment_provider: "mercadopago",
+        mercadopago_preapproval_id: invoice.preapproval_id,
+        mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
+        mercadopago_external_reference: typeof preapproval.external_reference === "string"
+          ? preapproval.external_reference
+          : null,
+        status: "incomplete",
+        current_period_end: null,
+        cancel_at_period_end: false,
+        cancel_at: null,
+        canceled_at: null,
+      }, { onConflict: "mercadopago_preapproval_id" });
+      if (error) throw error;
+    }
+    return;
+  }
+
   const { error } = await admin.from("subscriptions").upsert({
     user_id: owner.userId,
     payment_provider: "mercadopago",
@@ -327,15 +372,15 @@ export async function POST(request: NextRequest) {
         `/preapproval/${encodeURIComponent(dataId)}`,
         { method: "GET" },
       );
-      await storePreapproval(admin, preapproval);
+      await storePreapproval(admin, preapproval, config.testCollectorId);
     } else if (eventType === "subscription_authorized_payment") {
       const invoice = await mercadoPagoRequest<AuthorizedPayment>(
         `/authorized_payments/${encodeURIComponent(dataId)}`,
         { method: "GET" },
       );
-      await processAuthorizedPayment(admin, invoice);
+      await processAuthorizedPayment(admin, invoice, config.testCollectorId);
     } else if (eventType === "payment") {
-      await processPaymentNotification(admin, dataId);
+      await processPaymentNotification(admin, dataId, config.testCollectorId);
     }
 
     // Unknown but correctly signed topics are acknowledged to avoid retry loops.
