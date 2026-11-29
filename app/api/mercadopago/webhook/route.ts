@@ -8,6 +8,8 @@ import {
 } from "@/lib/mercadopago";
 
 export const runtime = "nodejs";
+// Leave room for the provider's 22-second webhook acknowledgement window.
+export const maxDuration = 30;
 
 type Preapproval = {
   id: string;
