@@ -105,7 +105,7 @@ La integración de suscripciones de Mercado Pago está preparada en una rama de 
 
 Rutas:
 - `GET /api/mercadopago/checkout`: informa si las credenciales de prueba y el inventario Premium están listos.
-- `POST /api/mercadopago/checkout`: crea una suscripción mensual de prueba de $20.000 COP. Exige sesión autenticada, contenido Premium con evidencia de derechos y bloqueo de intento duplicado.
+- `POST /api/mercadopago/checkout`: crea una suscripción mensual de prueba de $20.000 COP. Exige sesión autenticada, contenido Premium con evidencia de derechos y bloqueo de intento duplicado. Solo acepta `sandbox_init_point`; nunca utiliza `init_point` de producción.
 - `POST /api/mercadopago/webhook`: valida la firma HMAC y consulta el recurso correspondiente en la API del proveedor antes de sincronizar la suscripción.
 - `POST /api/mercadopago/cancel`: cancela la suscripción de Mercado Pago asociada a la cuenta autenticada.
 
