@@ -38,6 +38,11 @@ export default async function Account() {
     return [{ ...item, movie }];
   });
 
+  const mercadoPagoPaused = subscription?.payment_provider === "mercadopago"
+    && subscription.status === "active"
+    && Boolean(subscription.cancel_at_period_end)
+    && !subscription.canceled_at;
+
   return <main className="section">
     <Link href="/">NOIR VAULT</Link>
     <h1>Mi cuenta</h1>
@@ -46,12 +51,21 @@ export default async function Account() {
     {profile?.role === "admin" && <p><a className="btn" href="/admin">ABRIR ADMINISTRACIÓN</a></p>}
     <section style={{maxWidth:520,marginTop:28,padding:24,border:"1px solid #39332a",borderRadius:12}}>
       <small>NOIR PREMIUM</small>
-      <h2>{subscription
-        ? subscription.cancel_at_period_end && ["active","trialing"].includes(subscription.status)
-          ? "Cancelación programada"
-          : labels[subscription.status] || subscription.status
-        : "Sin suscripción activa"}</h2>
-      {subscription?.cancel_at_period_end && ["active","trialing"].includes(subscription.status) ? (
+      <h2>{mercadoPagoPaused
+        ? "Pausada"
+        : subscription
+          ? subscription.cancel_at_period_end && ["active","trialing"].includes(subscription.status)
+            ? "Cancelación programada"
+            : labels[subscription.status] || subscription.status
+          : "Sin suscripción activa"}</h2>
+      {mercadoPagoPaused ? (
+        <p role="status">
+          Tu suscripción está pausada en Mercado Pago y no se renovará automáticamente. Puedes cancelarla definitivamente desde aquí.
+          {subscription?.current_period_end
+            ? <> Conservas el acceso NOIR PREMIUM hasta {new Date(subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long"})}.</>
+            : null}
+        </p>
+      ) : subscription?.cancel_at_period_end && ["active","trialing"].includes(subscription.status) ? (
         <p role="status">
           La renovación automática está desactivada.{" "}
           {subscription.cancel_at || subscription.current_period_end
