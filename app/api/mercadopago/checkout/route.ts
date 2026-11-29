@@ -226,16 +226,6 @@ export async function POST() {
       return NextResponse.json({ error: "Tu cuenta necesita un correo electrónico verificado para continuar." }, { status: 422 });
     }
 
-    // Verify the token resolves to the configured test seller before creating
-    // any provider-side preapproval. Test and production tokens can share a
-    // textual prefix, so bind the API identity to the expected test account.
-    if (!await verifyMercadoPagoTestCollector()) {
-      return NextResponse.json({
-        error: "Las credenciales de Mercado Pago no corresponden al vendedor de prueba configurado.",
-        code: "MERCADOPAGO_TEST_SELLER_MISMATCH",
-      }, { status: 503 });
-    }
-
     const premiumReadiness = await getPremiumCatalogReadiness();
     if (!premiumReadiness.configured || premiumReadiness.error) {
       return NextResponse.json({ error: "No pudimos verificar que la biblioteca Premium esté lista." }, { status: 503 });
@@ -245,6 +235,16 @@ export async function POST() {
         error: "La membresía está cerrada temporalmente: todavía no hay títulos Premium con fuente y derechos comerciales verificados.",
         code: "PREMIUM_LIBRARY_NOT_READY",
       }, { status: 409 });
+    }
+
+    // Verify the token resolves to the configured test seller before creating
+    // any provider-side preapproval. Test and production tokens can share a
+    // textual prefix, so bind the API identity to the expected test account.
+    if (!await verifyMercadoPagoTestCollector()) {
+      return NextResponse.json({
+        error: "Las credenciales de Mercado Pago no corresponden al vendedor de prueba configurado.",
+        code: "MERCADOPAGO_TEST_SELLER_MISMATCH",
+      }, { status: 503 });
     }
 
     const { data: existingSubscriptions, error: subscriptionError } = await supabase
