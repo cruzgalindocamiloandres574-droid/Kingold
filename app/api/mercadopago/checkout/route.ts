@@ -46,6 +46,82 @@ async function cancelUnexposedPreapproval(preapprovalId: string): Promise<boolea
   }
 }
 
+async function expireAbandonedPendingPreapproval(
+  subscription: {
+    status: string;
+    payment_provider: string;
+    mercadopago_preapproval_id: string | null;
+    created_at: string;
+  },
+  userId: string,
+): Promise<boolean> {
+  const config = getMercadoPagoConfig();
+  const preapprovalId = subscription.mercadopago_preapproval_id;
+  const createdAt = Date.parse(subscription.created_at);
+  const abandonedForMs = 24 * 60 * 60 * 1000;
+
+  if (
+    !config
+    || subscription.status !== "incomplete"
+    || subscription.payment_provider !== "mercadopago"
+    || !preapprovalId
+    || !Number.isFinite(createdAt)
+    || Date.now() - createdAt < abandonedForMs
+  ) {
+    return false;
+  }
+
+  try {
+    const current = await mercadoPagoRequest<{
+      collector_id?: number | string;
+      status?: string;
+    }>(`/preapproval/${encodeURIComponent(preapprovalId)}`, { method: "GET" });
+
+    if (String(current.collector_id || "") !== config.testCollectorId) {
+      console.warn("NOIR did not clean up a Mercado Pago preapproval from an unexpected seller.");
+      return false;
+    }
+
+    let providerCanceled = current.status === "canceled" || current.status === "cancelled";
+    if (current.status === "pending") {
+      const updated = await mercadoPagoRequest<{ status?: string }>(
+        `/preapproval/${encodeURIComponent(preapprovalId)}`,
+        { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
+      );
+      providerCanceled = updated.status === "canceled" || updated.status === "cancelled";
+    }
+
+    // Do not unblock checkout unless Mercado Pago itself confirms the
+    // unapproved preapproval is canceled. Authorized/paused states are kept.
+    if (!providerCanceled) return false;
+
+    const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!adminKey || !supabaseUrl || adminKey.startsWith("sb_publishable_")) return false;
+
+    const admin = createSupabaseClient(supabaseUrl, adminKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { error } = await admin.from("subscriptions")
+      .update({
+        status: "canceled",
+        current_period_end: null,
+        cancel_at_period_end: false,
+        cancel_at: null,
+        canceled_at: new Date().toISOString(),
+      })
+      .eq("user_id", userId)
+      .eq("payment_provider", "mercadopago")
+      .eq("mercadopago_preapproval_id", preapprovalId)
+      .eq("status", "incomplete");
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.error("NOIR Mercado Pago abandoned preapproval cleanup failed:", error);
+    return false;
+  }
+}
+
 async function getPremiumCatalogReadiness() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -139,7 +215,7 @@ export async function POST() {
 
     const { data: existingSubscriptions, error: subscriptionError } = await supabase
       .from("subscriptions")
-      .select("status")
+      .select("status,payment_provider,mercadopago_preapproval_id,created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
@@ -149,7 +225,33 @@ export async function POST() {
       return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
     }
 
-    if ((existingSubscriptions || []).some((item) => BILLING_IN_PROGRESS.has(item.status))) {
+    const stalePending = (existingSubscriptions || []).find((item) =>
+      item.status === "incomplete"
+      && item.payment_provider === "mercadopago"
+      && item.mercadopago_preapproval_id
+      && Date.now() - Date.parse(item.created_at) >= 24 * 60 * 60 * 1000
+    );
+    if (stalePending && await expireAbandonedPendingPreapproval(stalePending, user.id)) {
+      const { data: refreshedSubscriptions, error: refreshError } = await supabase
+        .from("subscriptions")
+        .select("status")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(25);
+      if (refreshError) {
+        console.error("NOIR subscription refresh after Mercado Pago cleanup failed:", refreshError);
+        return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
+      }
+      if ((refreshedSubscriptions || []).some((item) => BILLING_IN_PROGRESS.has(item.status))) {
+        return NextResponse.json({
+          error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
+          code: "SUBSCRIPTION_ALREADY_EXISTS",
+        }, { status: 409 });
+      }
+    }
+
+    if ((existingSubscriptions || []).some((item) => BILLING_IN_PROGRESS.has(item.status))
+      && !stalePending) {
       return NextResponse.json({
         error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
         code: "SUBSCRIPTION_ALREADY_EXISTS",
