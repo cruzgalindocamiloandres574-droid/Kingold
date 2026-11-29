@@ -14,6 +14,7 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   const accessToken = process.env.MERCADOPAGO_TEST_ACCESS_TOKEN?.trim();
   const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim();
   const testCollectorId = process.env.MERCADOPAGO_TEST_COLLECTOR_ID?.trim();
+  const testPayerEmail = process.env.MERCADOPAGO_TEST_PAYER_EMAIL?.trim() || null;
   if (!accessToken || !webhookSecret || !testCollectorId || !/^\d+$/.test(testCollectorId)) return null;
 
   return {
