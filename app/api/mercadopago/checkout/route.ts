@@ -5,6 +5,7 @@ import {
   getMercadoPagoConfig,
   getSafeMercadoPagoCheckoutUrl,
   mercadoPagoRequest,
+  verifyMercadoPagoTestCollector,
   MERCADOPAGO_MONTHLY_AMOUNT_COP,
   MERCADOPAGO_CURRENCY,
 } from "@/lib/mercadopago";
@@ -223,6 +224,16 @@ export async function POST() {
     }
     if (!user.email) {
       return NextResponse.json({ error: "Tu cuenta necesita un correo electrónico verificado para continuar." }, { status: 422 });
+    }
+
+    // Verify the token resolves to the configured test seller before creating
+    // any provider-side preapproval. Test and production tokens can share a
+    // textual prefix, so bind the API identity to the expected test account.
+    if (!await verifyMercadoPagoTestCollector()) {
+      return NextResponse.json({
+        error: "Las credenciales de Mercado Pago no corresponden al vendedor de prueba configurado.",
+        code: "MERCADOPAGO_TEST_SELLER_MISMATCH",
+      }, { status: 503 });
     }
 
     const premiumReadiness = await getPremiumCatalogReadiness();
