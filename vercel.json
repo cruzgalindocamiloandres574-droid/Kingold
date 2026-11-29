@@ -9,5 +9,12 @@
       "path": "/api/catalog/sync/librivox",
       "schedule": "0 5 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true,
+      "feat/mercadopago-test-subscriptions": true
+    }
+  }
 }
