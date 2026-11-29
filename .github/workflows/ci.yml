@@ -2,7 +2,7 @@ name: NOIR VAULT CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/mercadopago-test-subscriptions]
   pull_request:
     branches: [main, feat/mercadopago-test-subscriptions]
 
