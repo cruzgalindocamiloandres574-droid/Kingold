@@ -66,6 +66,7 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `STRIPE_PRICE_ID`: identificador del precio de suscripción de Stripe.
 - `MERCADOPAGO_TEST_ACCESS_TOKEN`: Access Token del bloque Credenciales de prueba de la aplicación de Mercado Pago.
 - `MERCADOPAGO_WEBHOOK_SECRET`: firma secreta para validar las notificaciones de Mercado Pago.
+- `MERCADOPAGO_TEST_COLLECTOR_ID`: User ID numérico de la cuenta vendedora de prueba, que el backend compara con el `collector_id` devuelto por Mercado Pago antes de mostrar el checkout.
 - `MERCADOPAGO_TEST_CHECKOUT_ENABLED`: debe permanecer `false` hasta completar la configuración y aprobar las pruebas.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
 - `CRON_SECRET`: secreto **obligatorio** en producción para autorizar las dos importaciones programadas de Vercel. Sin esta variable, las rutas de Cron responden `401`.
@@ -105,7 +106,7 @@ La integración de suscripciones de Mercado Pago está preparada en una rama de 
 
 Rutas:
 - `GET /api/mercadopago/checkout`: informa si las credenciales de prueba y el inventario Premium están listos.
-- `POST /api/mercadopago/checkout`: crea una suscripción mensual de prueba de $20.000 COP. Exige sesión autenticada, contenido Premium con evidencia de derechos y bloqueo de intento duplicado. Solo acepta `sandbox_init_point`; nunca utiliza `init_point` de producción.
+- `POST /api/mercadopago/checkout`: crea una suscripción mensual de prueba de $20.000 COP. Exige sesión autenticada, contenido Premium con evidencia de derechos y bloqueo de intento duplicado. Compara el `collector_id` devuelto con la cuenta vendedora de prueba configurada en el servidor antes de devolver `init_point`; cancela la preaprobación si la cuenta no coincide.
 - `POST /api/mercadopago/webhook`: valida la firma HMAC y consulta el recurso correspondiente en la API del proveedor antes de sincronizar la suscripción.
 - `POST /api/mercadopago/cancel`: cancela la suscripción de Mercado Pago asociada a la cuenta autenticada.
 
