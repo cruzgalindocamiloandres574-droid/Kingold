@@ -25,7 +25,26 @@ type PreapprovalCreation = {
   collector_id?: number | string;
   init_point?: string;
   external_reference?: string;
+  auto_recurring?: {
+    frequency?: number;
+    frequency_type?: string;
+    transaction_amount?: number | string;
+    currency_id?: string;
+  };
 };
+
+async function cancelUnexposedPreapproval(preapprovalId: string): Promise<boolean> {
+  try {
+    const canceled = await mercadoPagoRequest<{ status?: string }>(
+      `/preapproval/${encodeURIComponent(preapprovalId)}`,
+      { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
+    );
+    return canceled.status === "canceled" || canceled.status === "cancelled";
+  } catch (error) {
+    console.error("NOIR could not cancel an unexposed Mercado Pago preapproval:", error);
+    return false;
+  }
+}
 
 async function getPremiumCatalogReadiness() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -178,35 +197,31 @@ export async function POST() {
         lockAttemptId,
       );
 
-      // Mercado Pago's Subscriptions API documents init_point (not the
-      // Checkout Pro sandbox_init_point). Verify the returned seller against
-      // the explicitly configured test seller before exposing that URL.
+      // Mercado Pago's Subscriptions API returns init_point. Verify the
+      // configured test seller and every subscription term before exposing it.
       if (!preapproval.id) {
         throw new Error("Mercado Pago did not return a subscription ID.");
       }
-      if (String(preapproval.collector_id || "") !== config.testCollectorId) {
-        try {
-          await mercadoPagoRequest(
-            `/preapproval/${encodeURIComponent(preapproval.id)}`,
-            { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
-          );
-        } catch (cancelError) {
-          console.error("NOIR mismatched Mercado Pago test subscription could not be canceled:", cancelError);
-        }
-        throw new Error("Mercado Pago seller ID does not match the configured test seller.");
-      }
 
+      const sellerMatches = String(preapproval.collector_id || "") === config.testCollectorId;
+      const termsMatch = preapproval.status === "pending"
+        && preapproval.auto_recurring?.frequency === 1
+        && preapproval.auto_recurring?.frequency_type === "months"
+        && Number(preapproval.auto_recurring?.transaction_amount) === MONTHLY_AMOUNT_COP
+        && preapproval.auto_recurring?.currency_id === "COP";
       const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.init_point);
-      if (!checkoutUrl) {
-        try {
-          await mercadoPagoRequest(
-            `/preapproval/${encodeURIComponent(preapproval.id)}`,
-            { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
+
+      if (!sellerMatches || !termsMatch || !checkoutUrl) {
+        const canceled = await cancelUnexposedPreapproval(preapproval.id);
+        if (canceled) {
+          throw Object.assign(
+            new Error("Mercado Pago test seller, pending status, amount, currency, or checkout URL did not match the required configuration."),
+            { statusCode: 400 },
           );
-        } catch (cancelError) {
-          console.error("NOIR Mercado Pago subscription without a safe checkout URL could not be canceled:", cancelError);
         }
-        throw new Error("Mercado Pago did not return a safe subscription checkout URL.");
+        // A pending provider-side object may still exist, so retain the lock
+        // until its normal TTL expires rather than risk opening a duplicate.
+        throw new Error("Mercado Pago could not verify or safely cancel the pending test subscription.");
       }
 
       // Persist a pending, non-entitled record. Premium access is only granted
