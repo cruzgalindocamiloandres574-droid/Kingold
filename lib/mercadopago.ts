@@ -1,0 +1,101 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+const API_BASE = "https://api.mercadopago.com";
+
+export type MercadoPagoConfig = {
+  accessToken: string;
+  webhookSecret: string;
+  checkoutEnabled: boolean;
+};
+
+export function getMercadoPagoConfig(): MercadoPagoConfig | null {
+  const accessToken = process.env.MERCADOPAGO_TEST_ACCESS_TOKEN?.trim();
+  const webhookSecret = process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim();
+  if (!accessToken || !webhookSecret) return null;
+
+  return {
+    accessToken,
+    webhookSecret,
+    checkoutEnabled: process.env.MERCADOPAGO_TEST_CHECKOUT_ENABLED === "true",
+  };
+}
+
+export async function mercadoPagoRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  idempotencyKey?: string,
+): Promise<T> {
+  const config = getMercadoPagoConfig();
+  if (!config) throw new Error("Mercado Pago test credentials are not configured.");
+
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${config.accessToken}`);
+  headers.set("Accept", "application/json");
+  if (init.body) headers.set("Content-Type", "application/json");
+  if (idempotencyKey) headers.set("X-Idempotency-Key", idempotencyKey);
+
+  const response = await fetch(API_BASE + path, {
+    ...init,
+    headers,
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+
+  const payload = await response.json().catch(() => null) as T | null;
+  if (!response.ok || payload === null) {
+    throw new Error(`Mercado Pago API request failed with status ${response.status}.`);
+  }
+  return payload;
+}
+
+export function isValidMercadoPagoWebhookSignature(
+  signature: string | null,
+  requestId: string | null,
+  dataId: string | null,
+  secret: string,
+): boolean {
+  if (!signature || !requestId || !dataId) return false;
+
+  const fields = new Map<string, string>();
+  for (const part of signature.split(",")) {
+    const separator = part.indexOf("=");
+    if (separator < 1) continue;
+    fields.set(part.slice(0, separator).trim(), part.slice(separator + 1).trim());
+  }
+
+  const timestamp = fields.get("ts");
+  const receivedHex = fields.get("v1");
+  if (!timestamp || !receivedHex || !/^[a-f0-9]{64}$/i.test(receivedHex)) return false;
+
+  const manifest = `id:${dataId.trim().toLowerCase()};request-id:${requestId.trim()};ts:${timestamp};`;
+  const expected = createHmac("sha256", secret).update(manifest).digest();
+  const received = Buffer.from(receivedHex, "hex");
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function parseNOIRExternalReference(reference: unknown): { userId: string; attemptId: string } | null {
+  if (typeof reference !== "string") return null;
+  const parts = reference.split(":");
+  if (parts.length !== 3 || parts[0] !== "noir-vault") return null;
+  const [, userId, attemptId] = parts;
+  if (!UUID_PATTERN.test(userId) || !UUID_PATTERN.test(attemptId)) return null;
+  return { userId, attemptId };
+}
+
+export function getSafeMercadoPagoCheckoutUrl(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const allowedHost = host === "mercadopago.com"
+      || host.endsWith(".mercadopago.com")
+      || host === "mercadopago.com.co"
+      || host.endsWith(".mercadopago.com.co");
+    if (url.protocol !== "https:" || !allowedHost || url.username || url.password) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
