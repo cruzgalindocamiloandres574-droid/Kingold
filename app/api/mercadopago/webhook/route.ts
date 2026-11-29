@@ -606,6 +606,16 @@ async function processAuthorizedPayment(
     if (!persistedCancellation) {
       throw new Error("Could not safely record canceled Mercado Pago preapproval after concurrent updates.");
     }
+
+    // The canceled state is now durable; release only the checkout lock tied
+    // to this exact external reference so the user can safely start again.
+    if (owner.parsed) {
+      const { error: releaseError } = await admin.from("checkout_attempts")
+        .delete()
+        .eq("user_id", owner.userId)
+        .eq("attempt_id", owner.parsed.attemptId);
+      if (releaseError) throw releaseError;
+    }
     return;
   }
 
