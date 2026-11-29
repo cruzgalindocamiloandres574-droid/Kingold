@@ -101,11 +101,17 @@ export function getSafeMercadoPagoCheckoutUrl(value: unknown): string | null {
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
-    const allowedHost = host === "mercadopago.com"
-      || host.endsWith(".mercadopago.com")
-      || host === "mercadopago.com.co"
-      || host.endsWith(".mercadopago.com.co");
-    if (url.protocol !== "https:" || !allowedHost || url.username || url.password) return null;
+    const officialHosts = new Set([
+      "mercadopago.com", "www.mercadopago.com",
+      "mercadopago.com.co", "www.mercadopago.com.co",
+      "mercadopago.com.ar", "www.mercadopago.com.ar",
+      "mercadopago.com.br", "www.mercadopago.com.br",
+      "mercadopago.com.mx", "www.mercadopago.com.mx",
+      "mercadopago.cl", "www.mercadopago.cl",
+      "mercadopago.com.pe", "www.mercadopago.com.pe",
+      "mercadopago.com.uy", "www.mercadopago.com.uy",
+    ]);
+    if (url.protocol !== "https:" || !officialHosts.has(host) || url.username || url.password) return null;
     return url.toString();
   } catch {
     return null;
