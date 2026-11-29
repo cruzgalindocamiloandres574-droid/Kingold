@@ -367,7 +367,11 @@ export async function POST() {
         const admin = createSupabaseClient(supabaseUrl, adminKey, {
           auth: { autoRefreshToken: false, persistSession: false },
         });
-        const { error: persistError } = await admin.from("subscriptions").upsert({
+        // Insert without upsert: the signed provider webhook can arrive
+        // between preapproval creation and this write. If it has already
+        // created or activated the row, an upsert would reset that state to
+        // incomplete and erase a paid period.
+        const { error: persistError } = await admin.from("subscriptions").insert({
           user_id: user.id,
           payment_provider: "mercadopago",
           mercadopago_preapproval_id: preapproval.id,
@@ -375,8 +379,24 @@ export async function POST() {
           status: "incomplete",
           current_period_end: null,
           cancel_at_period_end: false,
-        }, { onConflict: "mercadopago_preapproval_id" });
-        if (persistError) {
+        });
+        if (persistError?.code === "23505") {
+          // A webhook may have inserted the same preapproval first. Verify
+          // ownership and reference, then preserve its newer provider state.
+          const { data: existing, error: existingError } = await admin.from("subscriptions")
+            .select("user_id,mercadopago_external_reference")
+            .eq("mercadopago_preapproval_id", preapproval.id)
+            .maybeSingle();
+          if (
+            existingError
+            || existing?.user_id !== user.id
+            || existing?.mercadopago_external_reference !== externalReference
+          ) {
+            console.error("NOIR Mercado Pago duplicate subscription could not be verified:", existingError || "Owner/reference mismatch.");
+          } else {
+            console.info("NOIR Mercado Pago subscription was already persisted by its webhook; newer state preserved.");
+          }
+        } else if (persistError) {
           // The signed webhook can still reconcile the subscription later.
           console.error("NOIR Mercado Pago pending subscription could not be persisted:", persistError);
         }
