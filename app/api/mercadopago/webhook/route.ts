@@ -81,14 +81,31 @@ async function findUserForPreapproval(
 ) {
   const { data: existing, error: existingError } = await admin
     .from("subscriptions")
-    .select("user_id,status,current_period_end,cancel_at_period_end")
+    .select("user_id,status,current_period_end,cancel_at_period_end,mercadopago_external_reference")
     .eq("mercadopago_preapproval_id", preapprovalId)
     .maybeSingle();
   if (existingError) throw existingError;
 
-  const parsed = parseNOIRExternalReference(externalReference);
+  const storedReference = existing?.mercadopago_external_reference;
+  if (
+    existing
+    && storedReference
+    && typeof externalReference === "string"
+    && externalReference !== storedReference
+  ) {
+    throw new Error("Mercado Pago external reference does not match the stored checkout attempt.");
+  }
+
+  const canonicalReference = typeof externalReference === "string"
+    ? externalReference
+    : storedReference;
+  const parsed = parseNOIRExternalReference(canonicalReference);
   if (existing && parsed && existing.user_id !== parsed.userId) {
     throw new Error("Mercado Pago external reference does not match the stored subscription owner.");
+  }
+  if (!existing && !parsed) {
+    console.warn("NOIR ignored Mercado Pago preapproval without a valid NOIR external reference.");
+    return null;
   }
 
   const userId = existing?.user_id || parsed?.userId;
