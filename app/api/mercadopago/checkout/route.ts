@@ -166,7 +166,7 @@ export async function GET() {
   const config = getMercadoPagoConfig();
   const readiness = await getPremiumCatalogReadiness();
   const catalogReady = readiness.configured && !readiness.error && readiness.count > 0;
-  const providerConfigured = Boolean(config?.checkoutEnabled);
+  const providerConfigured = Boolean(config?.checkoutEnabled && config.testPayerEmail);
 
   return NextResponse.json({
     provider: "mercadopago",
@@ -186,7 +186,7 @@ export async function GET() {
 export async function POST() {
   try {
     const config = getMercadoPagoConfig();
-    if (!config?.checkoutEnabled) {
+    if (!config?.checkoutEnabled || !config.testPayerEmail) {
       return NextResponse.json({
         error: "Mercado Pago todavía no está habilitado para pruebas en NOIR VAULT.",
         code: "MERCADOPAGO_TEST_NOT_CONFIGURED",
@@ -285,7 +285,7 @@ export async function POST() {
           body: JSON.stringify({
             reason: "NOIR PREMIUM - Membresía mensual",
             external_reference: externalReference,
-            payer_email: user.email,
+            payer_email: config.testPayerEmail,
             auto_recurring: {
               frequency: 1,
               frequency_type: "months",
@@ -306,6 +306,7 @@ export async function POST() {
       }
 
       const sellerMatches = String(preapproval.collector_id || "") === config.testCollectorId;
+      const externalReferenceMatches = preapproval.external_reference === externalReference;
       const termsMatch = preapproval.status === "pending"
         && preapproval.auto_recurring?.frequency === 1
         && preapproval.auto_recurring?.frequency_type === "months"
@@ -313,11 +314,11 @@ export async function POST() {
         && preapproval.auto_recurring?.currency_id === "COP";
       const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.init_point);
 
-      if (!sellerMatches || !termsMatch || !checkoutUrl) {
+      if (!sellerMatches || !externalReferenceMatches || !termsMatch || !checkoutUrl) {
         const canceled = await cancelUnexposedPreapproval(preapproval.id);
         if (canceled) {
           throw Object.assign(
-            new Error("Mercado Pago test seller, pending status, amount, currency, or checkout URL did not match the required configuration."),
+            new Error("Mercado Pago seller, external reference, pending status, amount, currency, or checkout URL did not match the required configuration."),
             { statusCode: 400 },
           );
         }
