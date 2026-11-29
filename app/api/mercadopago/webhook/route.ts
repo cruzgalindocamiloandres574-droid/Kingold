@@ -306,7 +306,15 @@ async function processPaymentNotification(
   const invoice = (search.results || []).find(
     (item) => String(item.payment?.id) === paymentId,
   );
-  if (!invoice || !invoice.payment) return;
+  if (!invoice || !invoice.payment) {
+    // An approved payment may become searchable as a subscription invoice
+    // shortly after the payment resource itself is updated. Do not acknowledge
+    // this delivery until it can be reconciled against its canonical invoice.
+    if (payment.status === "approved") {
+      throw new Error("Approved payment has no canonical authorized-subscription invoice yet; retry webhook delivery.");
+    }
+    return;
+  }
 
   if (
     payment.currency_id !== invoice.currency_id
@@ -352,6 +360,17 @@ async function processAuthorizedPayment(
     && Number(preapproval.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
     && preapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
   const authorized = preapproval.status === "authorized";
+
+  if (
+    approved
+    && correctAmount
+    && !authorized
+    && !hasPaidCurrentPeriod(owner.existing?.current_period_end)
+  ) {
+    // A newly approved invoice must not be acknowledged before the provider
+    // confirms an authorized preapproval or an already-paid period to preserve.
+    throw new Error("Approved invoice has no authorized preapproval or stored paid period yet; retry webhook delivery.");
+  }
 
   if (!approved || !correctAmount || !authorized) {
     let persisted = false;
