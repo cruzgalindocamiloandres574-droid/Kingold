@@ -558,8 +558,54 @@ async function processAuthorizedPayment(
     throw new Error("Approved Mercado Pago invoice is missing a valid debit date or monthly recurrence; retry webhook delivery.");
   }
   if (Date.parse(periodEnd) <= Date.now()) {
-    // A stale approved invoice must never extend access into a later unpaid
-    // cycle. Any newer, already-paid period remains untouched.
+    // An elapsed invoice grants no new access. If its canonical preapproval is
+    // canceled, still persist that terminal state so checkout is not blocked
+    // by an incomplete row waiting for the 24-hour cleanup window.
+    if (!providerCanceled) return;
+
+    let persistedCancellation = false;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const existing = owner.existing;
+      if (isOlderPreapprovalSnapshot(preapproval, existing)) {
+        if (existing?.status === "canceled" || existing?.canceled_at) return;
+        throw new Error("Older Mercado Pago snapshot cannot record cancellation; retry webhook delivery.");
+      }
+
+      // Preserve a different, still-future period that was already paid. The
+      // expired invoice itself is never used to create or extend entitlement.
+      const existingEnd = existing?.current_period_end || null;
+      const retainsExistingAccess = hasPaidCurrentPeriod(existingEnd);
+      const values = {
+        user_id: owner.userId,
+        payment_provider: "mercadopago",
+        mercadopago_preapproval_id: invoice.preapproval_id,
+        mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
+        mercadopago_external_reference: typeof preapproval.external_reference === "string"
+          ? preapproval.external_reference
+          : existing?.mercadopago_external_reference || null,
+        status: retainsExistingAccess ? "active" : "canceled",
+        current_period_end: existingEnd,
+        cancel_at_period_end: retainsExistingAccess,
+        cancel_at: retainsExistingAccess ? existingEnd : null,
+        canceled_at: existing?.canceled_at || new Date().toISOString(),
+        mercadopago_preapproval_version: nextPreapprovalVersion(preapproval, existing),
+      };
+
+      persistedCancellation = await writeSubscriptionIfUnchanged(
+        admin,
+        owner,
+        invoice.preapproval_id,
+        values,
+      );
+      if (persistedCancellation) break;
+
+      owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
+      if (!owner) throw new Error("Mercado Pago canceled invoice owner could not be revalidated.");
+    }
+
+    if (!persistedCancellation) {
+      throw new Error("Could not safely record canceled Mercado Pago preapproval after concurrent updates.");
+    }
     return;
   }
 
