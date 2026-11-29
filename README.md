@@ -67,6 +67,7 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `MERCADOPAGO_TEST_ACCESS_TOKEN`: Access Token del bloque Credenciales de prueba de la aplicación de Mercado Pago.
 - `MERCADOPAGO_WEBHOOK_SECRET`: firma secreta para validar las notificaciones de Mercado Pago.
 - `MERCADOPAGO_TEST_COLLECTOR_ID`: User ID numérico de la cuenta vendedora de prueba, que el backend compara con el `collector_id` devuelto por Mercado Pago antes de mostrar el checkout.
+- `MERCADOPAGO_TEST_PAYER_EMAIL`: correo de la cuenta compradora de prueba de Mercado Pago. No se usa el correo real de la cuenta NOIR VAULT para el checkout de pruebas.
 - `MERCADOPAGO_TEST_CHECKOUT_ENABLED`: debe permanecer `false` hasta completar la configuración y aprobar las pruebas.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
 - `CRON_SECRET`: secreto **obligatorio** en producción para autorizar las dos importaciones programadas de Vercel. Sin esta variable, las rutas de Cron responden `401`.
@@ -102,7 +103,7 @@ Las rutas de sincronización exigen una sesión administradora o un encabezado `
 
 ## Mercado Pago (integración de pruebas)
 
-La integración de suscripciones de Mercado Pago está preparada en una rama de trabajo y permanece deshabilitada por defecto. No configura credenciales productivas ni activa cobros reales. Para habilitar pruebas, usa el Access Token del selector **Prueba**, la clave secreta generada para el webhook de prueba y el User ID de la cuenta vendedora de prueba. El Access Token de prueba puede compartir el prefijo `APP_USR` con producción; confirma el entorno en el panel antes de copiarlo. El backend comprueba que el `collector_id` de cada preaprobación coincida con el vendedor de prueba configurado y rechaza notificaciones `live_mode`.
+La integración de suscripciones de Mercado Pago está preparada en una rama de trabajo y permanece deshabilitada por defecto. No configura credenciales productivas ni activa cobros reales. Para habilitar pruebas, usa el Access Token del selector **Prueba**, la clave secreta generada para el webhook de prueba, el User ID de la cuenta vendedora de prueba y el correo de una cuenta compradora de prueba. El Access Token de prueba puede compartir el prefijo `APP_USR` con producción; confirma el entorno en el panel antes de copiarlo. El backend comprueba que el `collector_id` de cada preaprobación coincida con el vendedor de prueba configurado y rechaza notificaciones `live_mode`.
 
 Rutas:
 - `GET /api/mercadopago/checkout`: informa si las credenciales de prueba y el inventario Premium están listos.
