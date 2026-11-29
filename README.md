@@ -102,7 +102,7 @@ Las rutas de sincronización exigen una sesión administradora o un encabezado `
 
 ## Mercado Pago (integración de pruebas)
 
-La integración de suscripciones de Mercado Pago está preparada en una rama de trabajo y permanece deshabilitada por defecto. No configura credenciales productivas ni activa cobros reales.
+La integración de suscripciones de Mercado Pago está preparada en una rama de trabajo y permanece deshabilitada por defecto. No configura credenciales productivas ni activa cobros reales. Para habilitar pruebas, usa el Access Token del selector **Prueba**, la clave secreta generada para el webhook de prueba y el User ID de la cuenta vendedora de prueba. El Access Token de prueba puede compartir el prefijo `APP_USR` con producción; confirma el entorno en el panel antes de copiarlo. El backend comprueba que el `collector_id` de cada preaprobación coincida con el vendedor de prueba configurado y rechaza notificaciones `live_mode`.
 
 Rutas:
 - `GET /api/mercadopago/checkout`: informa si las credenciales de prueba y el inventario Premium están listos.
@@ -112,7 +112,7 @@ Rutas:
 
 El acceso Premium no se concede por regresar del checkout ni por crear una preaprobación. Solo se habilita después de comprobar una factura recurrente aprobada, moneda COP, importe de $20.000 y estado autorizado de la suscripción. Sin un periodo pagado futuro, el acceso permanece cerrado. Una cancelación conserva el acceso hasta el final del periodo ya pagado cuando este sigue vigente.
 
-Para suscripciones, configura el webhook desde **Tus integraciones → Webhooks** en la aplicación de Mercado Pago. Define una URL específica para el entorno de pruebas y activa los tópicos necesarios. Configura la URL de pruebas `https://noir-vault-psi.vercel.app/api/mercadopago/webhook` en **Tus integraciones → Webhooks** de la aplicación de Mercado Pago, en modo de prueba. Activa los tópicos `payment`, `subscription_preapproval` y `subscription_authorized_payment`. El webhook valida `x-signature` y `x-request-id`; consulta el pago y la factura en la API del proveedor y solo después actualiza la cuenta. Consulta la documentación oficial de [Webhooks de Mercado Pago](https://www.mercadopago.com.co/developers/es/docs/subscriptions/additional-content/your-integrations/notifications/webhooks).
+Configura la URL de pruebas `https://noir-vault-psi.vercel.app/api/mercadopago/webhook` en **Tus integraciones → Webhooks** de la aplicación de Mercado Pago y activa los tópicos `payment`, `subscription_preapproval` y `subscription_authorized_payment`. El webhook valida `x-signature` y `x-request-id`, consulta el recurso en la API del proveedor y sincroniza el resultado. Consulta la documentación oficial de [Webhooks de Mercado Pago](https://www.mercadopago.com.co/developers/es/docs/subscriptions/additional-content/your-integrations/notifications/webhooks).
 
 Guarda Access Tokens y firmas únicamente como variables privadas del servidor en Vercel. No los agregues al repositorio, al código cliente, a mensajes ni a capturas. Mantén la bandera de checkout desactivada hasta probar el endpoint, las notificaciones y el flujo completo con credenciales de prueba.
 
