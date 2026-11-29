@@ -400,7 +400,43 @@ async function processAuthorizedPayment(
   const periodEnd = parseFutureDate(preapproval.next_payment_date);
   if (!periodEnd || Date.parse(periodEnd) <= Date.now()) {
     // Never write an active entitlement without an authoritative future end.
-    // Preserve an already-paid current period; a later notification can retry.
+    // Preserve an already-paid current period; otherwise leave the subscription
+    // non-entitled and eligible for a later, valid reconciliation notification.
+    let persisted = false;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const existingEnd = owner.existing?.current_period_end || null;
+      if (hasPaidCurrentPeriod(existingEnd)) return;
+
+      const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
+      const values = {
+        user_id: owner.userId,
+        payment_provider: "mercadopago",
+        mercadopago_preapproval_id: invoice.preapproval_id,
+        mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
+        mercadopago_external_reference: typeof preapproval.external_reference === "string"
+          ? preapproval.external_reference
+          : owner.existing?.mercadopago_external_reference || null,
+        status: providerCanceled || owner.existing?.status === "canceled"
+          ? "canceled"
+          : preapproval.status === "paused"
+            ? "paused"
+            : "incomplete",
+        current_period_end: null,
+        cancel_at_period_end: false,
+        cancel_at: null,
+        canceled_at: providerCanceled ? new Date().toISOString() : null,
+      };
+
+      persisted = await writeSubscriptionIfUnchanged(admin, owner, invoice.preapproval_id, values);
+      if (persisted) break;
+
+      owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
+      if (!owner) return;
+    }
+
+    if (!persisted) {
+      throw new Error("Could not safely close an invoice with no valid future billing date.");
+    }
     return;
   }
 
