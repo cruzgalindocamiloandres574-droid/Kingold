@@ -50,13 +50,13 @@ function hasPaidCurrentPeriod(value: unknown): boolean {
   return Number.isFinite(timestamp) && timestamp > Date.now();
 }
 
-function getEventDataId(request: NextRequest, body: Record<string, unknown>): string | null {
+function getEventDataId(request: NextRequest): string | null {
   const queryValue = request.nextUrl.searchParams.get("data.id");
   // Mercado Pago signs the data.id query parameter specifically. Do not
   // substitute the body value when it is absent; the validator must verify
   // exactly the identifier that was included in the signed URL.
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  const normalized = String(value).trim();
+  if (!queryValue) return null;
+  const normalized = queryValue.trim();
   return /^[a-zA-Z0-9_-]{1,100}$/.test(normalized) ? normalized : null;
 }
 
@@ -244,7 +244,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Notificación no válida." }, { status: 400 });
   }
 
-  const dataId = getEventDataId(request, body);
+  const dataId = getEventDataId(request);
   const signatureIsValid = isValidMercadoPagoWebhookSignature(
     request.headers.get("x-signature"),
     request.headers.get("x-request-id"),
