@@ -487,7 +487,7 @@ async function processAuthorizedPayment(
     throw new Error("Approved renewal period is not yet recorded for the stored pending preapproval; retry webhook delivery.");
   }
 
-  if (!approved || !correctAmount || (!authorized && !providerPaused)) {
+  if (!approved || !correctAmount || (!authorized && !providerPaused && !providerCanceled) || (providerCanceled && !invoicePeriodEnd)) {
     let persisted = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const existing = owner.existing;
@@ -598,9 +598,9 @@ async function processAuthorizedPayment(
         : existing?.mercadopago_external_reference || null,
       status: "active",
       current_period_end: safePeriodEnd,
-      cancel_at_period_end: cancellationRecorded || providerPaused,
-      cancel_at: cancellationRecorded || providerPaused ? safePeriodEnd : null,
-      canceled_at: cancellationRecorded
+      cancel_at_period_end: cancellationRecorded || providerPaused || providerCanceled,
+      cancel_at: cancellationRecorded || providerPaused || providerCanceled ? safePeriodEnd : null,
+      canceled_at: cancellationRecorded || providerCanceled
         ? existing?.canceled_at || new Date().toISOString()
         : null,
       mercadopago_preapproval_version: nextPreapprovalVersion(preapproval, existing),
