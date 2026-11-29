@@ -11,6 +11,9 @@ AS $function$
 DECLARE
   v_url text;
   v_parts text[];
+  v_host text;
+  v_labels text[];
+  v_label text;
   v_port text;
 BEGIN
   IF p_url IS NULL THEN
@@ -34,6 +37,18 @@ BEGIN
   IF v_parts IS NULL THEN
     RETURN false;
   END IF;
+
+  v_host := v_parts[1];
+  IF LENGTH(v_host) > 253 THEN
+    RETURN false;
+  END IF;
+
+  v_labels := regexp_split_to_array(v_host, '\\.');
+  FOREACH v_label IN ARRAY v_labels LOOP
+    IF LENGTH(v_label) > 63 THEN
+      RETURN false;
+    END IF;
+  END LOOP;
 
   v_port := v_parts[2];
   IF v_port IS NOT NULL THEN
