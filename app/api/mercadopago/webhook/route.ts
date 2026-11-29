@@ -182,16 +182,17 @@ async function processPaymentNotification(
   // subscription invoice through Mercado Pago and then use the same strict
   // preapproval, amount, currency and approved-payment checks as the invoice
   // notification path.
-  const payment = await mercadoPagoRequest<MercadoPagoPayment>(
-    `/v1/payments/${encodeURIComponent(paymentId)}`,
-    { method: "GET" },
-  );
+  const [payment, search] = await Promise.all([
+    mercadoPagoRequest<MercadoPagoPayment>(
+      `/v1/payments/${encodeURIComponent(paymentId)}`,
+      { method: "GET" },
+    ),
+    mercadoPagoRequest<AuthorizedPaymentSearch>(
+      `/authorized_payments/search?payment_id=${encodeURIComponent(paymentId)}`,
+      { method: "GET" },
+    ),
+  ]);
   if (String(payment.id) !== paymentId) return;
-
-  const search = await mercadoPagoRequest<AuthorizedPaymentSearch>(
-    `/authorized_payments/search?payment_id=${encodeURIComponent(paymentId)}`,
-    { method: "GET" },
-  );
   const invoice = (search.results || []).find(
     (item) => String(item.payment?.id) === paymentId,
   );
