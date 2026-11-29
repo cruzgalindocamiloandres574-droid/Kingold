@@ -20,6 +20,13 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   };
 }
 
+export class MercadoPagoApiError extends Error {
+  constructor(public readonly status: number) {
+    super(`Mercado Pago API request failed with status ${status}.`);
+    this.name = "MercadoPagoApiError";
+  }
+}
+
 export async function mercadoPagoRequest<T>(
   path: string,
   init: RequestInit = {},
@@ -43,7 +50,7 @@ export async function mercadoPagoRequest<T>(
 
   const payload = await response.json().catch(() => null) as T | null;
   if (!response.ok || payload === null) {
-    throw new Error(`Mercado Pago API request failed with status ${response.status}.`);
+    throw new MercadoPagoApiError(response.status);
   }
   return payload;
 }
