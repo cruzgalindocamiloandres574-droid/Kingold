@@ -52,10 +52,9 @@ function hasPaidCurrentPeriod(value: unknown): boolean {
 
 function getEventDataId(request: NextRequest, body: Record<string, unknown>): string | null {
   const queryValue = request.nextUrl.searchParams.get("data.id");
-  const bodyData = body.data && typeof body.data === "object"
-    ? (body.data as Record<string, unknown>).id
-    : null;
-  const value = queryValue || bodyData;
+  // Mercado Pago signs the data.id query parameter specifically. Do not
+  // substitute the body value when it is absent; the validator must verify
+  // exactly the identifier that was included in the signed URL.
   if (typeof value !== "string" && typeof value !== "number") return null;
   const normalized = String(value).trim();
   return /^[a-zA-Z0-9_-]{1,100}$/.test(normalized) ? normalized : null;
