@@ -20,7 +20,7 @@ export default async function Account() {
   if (!user) redirect("/login");
   const {data:profile} = await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();
   const {data:subscription} = await supabase.from("subscriptions")
-    .select("status,current_period_end,stripe_customer_id,cancel_at_period_end,cancel_at,canceled_at").eq("user_id",user.id)
+    .select("status,current_period_end,stripe_customer_id,cancel_at_period_end,cancel_at,canceled_at,payment_provider,mercadopago_preapproval_id").eq("user_id",user.id)
     .order("created_at",{ascending:false}).limit(1).maybeSingle();
 
   const {data:progressRows} = await supabase.from("watch_progress")
@@ -66,6 +66,13 @@ export default async function Account() {
       {!subscription && <p>Elige un plan para acceder al catálogo premium cuando el servicio esté habilitado.</p>}
       <a className="btn" href="/planes">{subscription ? "VER PLANES" : "ELEGIR PLAN"}</a>
       {subscription?.stripe_customer_id && <form action="/api/portal" method="post" style={{marginTop:12}}><button className="btn" type="submit">GESTIONAR MI SUSCRIPCIÓN</button></form>}
+      {subscription?.payment_provider === "mercadopago" && subscription.mercadopago_preapproval_id && !subscription.cancel_at_period_end && subscription.status !== "canceled" && (
+        <form action="/api/mercadopago/cancel" method="post" style={{marginTop:12}}>
+          <button className="btn" type="submit">CANCELAR SUSCRIPCIÓN DE MERCADO PAGO</button>
+        </form>
+      )}
+      {subscription?.payment_provider === "mercadopago" && <p><small>Proveedor de facturación: Mercado Pago</small></p>}
+      {subscription?.payment_provider === "stripe" && <p><small>Proveedor de facturación: Stripe</small></p>}
     </section>
     <section style={{maxWidth:760,marginTop:28,padding:24,border:"1px solid #39332a",borderRadius:12}}>
       <small>MI ACTIVIDAD</small>
