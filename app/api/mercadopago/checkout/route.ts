@@ -47,7 +47,7 @@ async function cancelUnexposedPreapproval(preapprovalId: string): Promise<boolea
   }
 }
 
-async function expireAbandonedPendingPreapproval(
+async function reconcileAbandonedPreapprovalIfProviderCanceled(
   subscription: {
     status: string;
     payment_provider: string;
@@ -89,17 +89,11 @@ async function expireAbandonedPendingPreapproval(
       return false;
     }
 
-    let providerCanceled = current.status === "canceled" || current.status === "cancelled";
-    if (current.status === "pending") {
-      const updated = await mercadoPagoRequest<{ status?: string }>(
-        `/preapproval/${encodeURIComponent(preapprovalId)}`,
-        { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
-      );
-      providerCanceled = updated.status === "canceled" || updated.status === "cancelled";
-    }
-
-    // Do not unblock checkout unless Mercado Pago itself confirms the
-    // unapproved preapproval is canceled. Authorized/paused states are kept.
+    // The provider API exposes an unconditional status PUT, not a compare-and-swap
+    // transition. A pending checkout can become authorized after this GET, so
+    // never cancel a buyer-visible pending preapproval automatically. Only
+    // reconcile rows that Mercado Pago already reports as canceled.
+    const providerCanceled = current.status === "canceled" || current.status === "cancelled";
     if (!providerCanceled) return false;
 
     const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -149,8 +143,8 @@ async function getPremiumCatalogReadiness() {
     .neq("content_metadata->>commercial_reuse_basis", "")
     .not("content_metadata->>license_basis", "is", null)
     .neq("content_metadata->>license_basis", "")
-    .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
-    .or("video_url.ilike.https://%,fallback_video_url.ilike.https://%,audio_url.ilike.https://%,audio_tracks->0->>url.ilike.https://%,content_metadata->>external_embed_url.ilike.https://%");
+    .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
+    .or("video_url.imatch.^https://[a-z0-9],fallback_video_url.imatch.^https://[a-z0-9],audio_url.imatch.^https://[a-z0-9],audio_tracks->0->>url.imatch.^https://[a-z0-9],content_metadata->>external_embed_url.imatch.^https://[a-z0-9]");
 
   return { configured: true, count: count || 0, error };
 }
@@ -232,7 +226,7 @@ export async function POST() {
       return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
     }
 
-    const stalePending = (existingSubscriptions || []).find((item) =>
+    const staleIncomplete = (existingSubscriptions || []).find((item) =>
       item.status === "incomplete"
       && item.payment_provider === "mercadopago"
       && item.mercadopago_preapproval_id
@@ -242,7 +236,7 @@ export async function POST() {
       BILLING_IN_PROGRESS.has(item.status)
     );
 
-    if (stalePending && await expireAbandonedPendingPreapproval(stalePending, user.id)) {
+    if (staleIncomplete && await reconcileAbandonedPreapprovalIfProviderCanceled(staleIncomplete, user.id)) {
       const { data: refreshedSubscriptions, error: refreshError } = await supabase
         .from("subscriptions")
         .select("status")

@@ -91,7 +91,7 @@ export async function POST() {
     let synchronized = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const { data: latest, error: latestError } = await admin.from("subscriptions")
-        .select("status,current_period_end,cancel_at_period_end")
+        .select("status,current_period_end,cancel_at_period_end,cancel_at,canceled_at")
         .eq("user_id", user.id)
         .eq("mercadopago_preapproval_id", subscription.mercadopago_preapproval_id)
         .maybeSingle();
@@ -119,6 +119,12 @@ export async function POST() {
       updateQuery = latest.cancel_at_period_end === null
         ? updateQuery.is("cancel_at_period_end", null)
         : updateQuery.eq("cancel_at_period_end", Boolean(latest.cancel_at_period_end));
+      updateQuery = latest.cancel_at === null
+        ? updateQuery.is("cancel_at", null)
+        : updateQuery.eq("cancel_at", latest.cancel_at);
+      updateQuery = latest.canceled_at === null
+        ? updateQuery.is("canceled_at", null)
+        : updateQuery.eq("canceled_at", latest.canceled_at);
       const conditionalUpdate = periodEnd === null
         ? updateQuery.is("current_period_end", null)
         : updateQuery.eq("current_period_end", periodEnd);

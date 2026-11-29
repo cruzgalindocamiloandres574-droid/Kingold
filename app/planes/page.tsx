@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export default function Plans() {
   const [busy, setBusy] = useState(false);
@@ -11,6 +11,7 @@ export default function Plans() {
   const [providerConfigured, setProviderConfigured] = useState(false);
   const [checkingPremium, setCheckingPremium] = useState(true);
   const [readinessError, setReadinessError] = useState("");
+  const readinessRequestId = useRef(0);
 
   const checkout = useCallback(async () => {
     setBusy(true);
@@ -48,25 +49,33 @@ export default function Plans() {
   }, []);
 
   const checkReadiness = useCallback(async () => {
+    const requestId = ++readinessRequestId.current;
     setCheckingPremium(true);
     setReadinessError("");
     try {
       const response = await fetch("/api/mercadopago/checkout", { cache: "no-store" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
+      if (readinessRequestId.current !== requestId) return;
       setPremiumReady(data.catalogReady === true);
       setProviderConfigured(data.providerConfigured === true);
     } catch {
+      if (readinessRequestId.current !== requestId) return;
       setPremiumReady(false);
       setProviderConfigured(false);
       setReadinessError("No pudimos comprobar la conexión de pagos y el catálogo. Comprueba tu conexión e inténtalo de nuevo.");
     } finally {
-      setCheckingPremium(false);
+      if (readinessRequestId.current === requestId) {
+        setCheckingPremium(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void checkReadiness();
+    return () => {
+      readinessRequestId.current += 1;
+    };
   }, [checkReadiness]);
 
   return (

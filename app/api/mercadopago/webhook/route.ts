@@ -83,7 +83,7 @@ async function findUserForPreapproval(
 ) {
   const { data: existing, error: existingError } = await admin
     .from("subscriptions")
-    .select("user_id,status,current_period_end,cancel_at_period_end,mercadopago_external_reference")
+    .select("user_id,status,current_period_end,cancel_at_period_end,cancel_at,canceled_at,mercadopago_external_reference")
     .eq("mercadopago_preapproval_id", preapprovalId)
     .maybeSingle();
   if (existingError) throw existingError;
@@ -130,6 +130,8 @@ type SubscriptionSnapshot = {
   status: string;
   current_period_end: string | null;
   cancel_at_period_end: boolean | null;
+  cancel_at: string | null;
+  canceled_at: string | null;
   mercadopago_external_reference?: string | null;
 };
 
@@ -159,6 +161,12 @@ async function writeSubscriptionIfUnchanged(
   baseQuery = snapshot.cancel_at_period_end === null
     ? baseQuery.is("cancel_at_period_end", null)
     : baseQuery.eq("cancel_at_period_end", Boolean(snapshot.cancel_at_period_end));
+  baseQuery = snapshot.cancel_at === null
+    ? baseQuery.is("cancel_at", null)
+    : baseQuery.eq("cancel_at", snapshot.cancel_at);
+  baseQuery = snapshot.canceled_at === null
+    ? baseQuery.is("canceled_at", null)
+    : baseQuery.eq("canceled_at", snapshot.canceled_at);
   const conditionalQuery = snapshot.current_period_end === null
     ? baseQuery.is("current_period_end", null)
     : baseQuery.eq("current_period_end", snapshot.current_period_end);
@@ -186,6 +194,7 @@ async function storePreapproval(
     const existing = owner.existing;
     const currentEnd = existing?.current_period_end || null;
     const paidPeriodStillOpen = hasPaidCurrentPeriod(currentEnd);
+    const cancellationRecorded = Boolean(existing?.cancel_at_period_end) || existing?.status === "canceled";
     let status = "incomplete";
     let cancelAtPeriodEnd = false;
     let cancelAt: string | null = null;
@@ -194,20 +203,34 @@ async function storePreapproval(
 
     switch (preapproval.status) {
       case "authorized":
-        status = existing?.status === "canceled"
-          ? "canceled"
-          : existing?.status === "active" && paidPeriodStillOpen
-            ? "active"
-            : "incomplete";
+      case "pending":
+      default:
+        if (paidPeriodStillOpen && (existing?.status === "active" || cancellationRecorded)) {
+          status = "active";
+          cancelAtPeriodEnd = cancellationRecorded;
+          cancelAt = cancellationRecorded ? currentEnd : null;
+          canceledAt = cancellationRecorded
+            ? existing?.canceled_at || new Date().toISOString()
+            : null;
+        } else if (cancellationRecorded) {
+          // A late status event must not reopen a locally confirmed cancellation.
+          status = "canceled";
+          periodEnd = null;
+          canceledAt = existing?.canceled_at || new Date().toISOString();
+        } else {
+          status = "incomplete";
+        }
         break;
       case "paused":
         if (paidPeriodStillOpen) {
           status = "active";
           cancelAtPeriodEnd = true;
           cancelAt = currentEnd;
+          canceledAt = existing?.canceled_at || null;
         } else {
-          status = "paused";
+          status = existing?.status === "canceled" ? "canceled" : "paused";
           periodEnd = null;
+          canceledAt = existing?.canceled_at || null;
         }
         break;
       case "canceled":
@@ -220,15 +243,7 @@ async function storePreapproval(
           status = "canceled";
           periodEnd = null;
         }
-        canceledAt = new Date().toISOString();
-        break;
-      case "pending":
-      default:
-        status = existing?.status === "canceled"
-          ? "canceled"
-          : existing?.status === "active" && paidPeriodStillOpen
-            ? "active"
-            : "incomplete";
+        canceledAt = existing?.canceled_at || new Date().toISOString();
         break;
     }
 
@@ -251,7 +266,7 @@ async function storePreapproval(
     if (persisted) break;
 
     // A concurrent invoice/cancellation webhook changed the row. Re-read and
-    // recompute rather than overwriting a newer paid period with stale state.
+    // recompute rather than overwriting a newer paid period or cancellation.
     owner = await findUserForPreapproval(admin, preapproval.id, preapproval.external_reference);
     if (!owner) return;
   }
@@ -341,13 +356,15 @@ async function processAuthorizedPayment(
   if (!approved || !correctAmount || !authorized) {
     let persisted = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
-      const existingEnd = owner.existing?.current_period_end || null;
+      const existing = owner.existing;
+      const existingEnd = existing?.current_period_end || null;
       const hasPaidPeriod = hasPaidCurrentPeriod(existingEnd);
       const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
       const providerPaused = preapproval.status === "paused";
+      const cancellationRecorded = Boolean(existing?.cancel_at_period_end) || existing?.status === "canceled";
 
-      // A failed renewal must not revoke a period already paid. A paused or
-      // canceled provider subscription keeps that period only until its end.
+      // A failed renewal must not revoke a period already paid when the
+      // provider still considers the subscription renewable.
       if (hasPaidPeriod && !providerCanceled && !providerPaused) return;
 
       const values = hasPaidPeriod
@@ -358,12 +375,12 @@ async function processAuthorizedPayment(
             mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
             mercadopago_external_reference: typeof preapproval.external_reference === "string"
               ? preapproval.external_reference
-              : owner.existing?.mercadopago_external_reference || null,
+              : existing?.mercadopago_external_reference || null,
             status: "active",
             current_period_end: existingEnd,
             cancel_at_period_end: true,
             cancel_at: existingEnd,
-            canceled_at: providerCanceled ? new Date().toISOString() : null,
+            canceled_at: existing?.canceled_at || (providerCanceled ? new Date().toISOString() : null),
           }
         : {
             user_id: owner.userId,
@@ -372,8 +389,8 @@ async function processAuthorizedPayment(
             mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
             mercadopago_external_reference: typeof preapproval.external_reference === "string"
               ? preapproval.external_reference
-              : owner.existing?.mercadopago_external_reference || null,
-            status: providerCanceled || owner.existing?.status === "canceled"
+              : existing?.mercadopago_external_reference || null,
+            status: providerCanceled || cancellationRecorded
               ? "canceled"
               : providerPaused
                 ? "paused"
@@ -381,7 +398,7 @@ async function processAuthorizedPayment(
             current_period_end: null,
             cancel_at_period_end: false,
             cancel_at: null,
-            canceled_at: providerCanceled ? new Date().toISOString() : null,
+            canceled_at: existing?.canceled_at || (providerCanceled || cancellationRecorded ? new Date().toISOString() : null),
           };
 
       persisted = await writeSubscriptionIfUnchanged(admin, owner, invoice.preapproval_id, values);
@@ -399,55 +416,29 @@ async function processAuthorizedPayment(
 
   const periodEnd = parseFutureDate(preapproval.next_payment_date);
   if (!periodEnd || Date.parse(periodEnd) <= Date.now()) {
-    // Never write an active entitlement without an authoritative future end.
-    // Preserve an already-paid current period; otherwise leave the subscription
-    // non-entitled and eligible for a later, valid reconciliation notification.
-    let persisted = false;
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      const existingEnd = owner.existing?.current_period_end || null;
-      if (hasPaidCurrentPeriod(existingEnd)) return;
-
-      const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
-      const values = {
-        user_id: owner.userId,
-        payment_provider: "mercadopago",
-        mercadopago_preapproval_id: invoice.preapproval_id,
-        mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-        mercadopago_external_reference: typeof preapproval.external_reference === "string"
-          ? preapproval.external_reference
-          : owner.existing?.mercadopago_external_reference || null,
-        status: providerCanceled || owner.existing?.status === "canceled"
-          ? "canceled"
-          : preapproval.status === "paused"
-            ? "paused"
-            : "incomplete",
-        current_period_end: null,
-        cancel_at_period_end: false,
-        cancel_at: null,
-        canceled_at: providerCanceled ? new Date().toISOString() : null,
-      };
-
-      persisted = await writeSubscriptionIfUnchanged(admin, owner, invoice.preapproval_id, values);
-      if (persisted) break;
-
-      owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
-      if (!owner) return;
-    }
-
-    if (!persisted) {
-      throw new Error("Could not safely close an invoice with no valid future billing date.");
-    }
-    return;
+    // This is an approved invoice. Do not acknowledge it with HTTP 200 until
+    // Mercado Pago supplies an authoritative future billing end; the webhook
+    // delivery will be retried and reconciled instead of silently losing access.
+    throw new Error("Approved Mercado Pago invoice is missing a valid future billing end; retry webhook delivery.");
   }
 
   let persisted = false;
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const existingEnd = owner.existing?.current_period_end || null;
+    const existing = owner.existing;
+    const existingEnd = existing?.current_period_end || null;
     // Out-of-order duplicate invoices must never shorten a newer paid period.
     const safePeriodEnd = hasPaidCurrentPeriod(existingEnd)
       && Date.parse(existingEnd) > Date.parse(periodEnd)
         ? existingEnd
         : periodEnd;
+
+    // The CAS may retry after a concurrent write. Revalidate the selected end
+    // on every pass so an elapsed timestamp can never be written as active.
+    if (Date.parse(safePeriodEnd) <= Date.now()) {
+      throw new Error("Approved Mercado Pago billing end elapsed during synchronization; retry webhook delivery.");
+    }
+
+    const cancellationRecorded = Boolean(existing?.cancel_at_period_end) || existing?.status === "canceled";
     const values = {
       user_id: owner.userId,
       payment_provider: "mercadopago",
@@ -455,12 +446,14 @@ async function processAuthorizedPayment(
       mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
       mercadopago_external_reference: typeof preapproval.external_reference === "string"
         ? preapproval.external_reference
-        : owner.existing?.mercadopago_external_reference || null,
+        : existing?.mercadopago_external_reference || null,
       status: "active",
       current_period_end: safePeriodEnd,
-      cancel_at_period_end: false,
-      cancel_at: null,
-      canceled_at: null,
+      cancel_at_period_end: cancellationRecorded,
+      cancel_at: cancellationRecorded ? safePeriodEnd : null,
+      canceled_at: cancellationRecorded
+        ? existing?.canceled_at || new Date().toISOString()
+        : null,
     };
 
     persisted = await writeSubscriptionIfUnchanged(admin, owner, invoice.preapproval_id, values);
