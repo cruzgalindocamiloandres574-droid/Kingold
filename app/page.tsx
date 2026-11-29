@@ -892,7 +892,7 @@ export default function Home() {
         <p>Crea tu cuenta y acompaña el crecimiento de una biblioteca dedicada a las buenas historias.</p>
         <div className="membershipPrice"><strong>$20.000</strong><span>COP / MES</span></div>
         <a className="buttonPrimary membershipButton" href="/planes">VER MEMBRESÍA <span>↗</span></a>
-        <small>Stripe está conectado en modo de prueba. NOIR VAULT aún no realiza cobros reales; el lanzamiento comercial está pendiente de validar el recorrido de pago y la biblioteca con licencias de distribución.</small>
+        <small>Los pagos de NOIR VAULT aún están en preparación. Mercado Pago se integrará primero en modo de prueba; no se realizan cobros reales y la membresía depende de validar pagos, notificaciones y licencias comerciales.</small>
       </section>
 
       <footer className="siteFooter">
