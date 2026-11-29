@@ -13,11 +13,41 @@ export type MercadoPagoConfig = {
   checkoutEnabled: boolean;
 };
 
+const PRODUCTION_SUPABASE_PROJECT_REF = "ptnmewclkvgbzfrlvdow";
+
+function isIsolatedPreviewSupabaseDatabase(): boolean {
+  const expectedProjectRef = process.env.MERCADOPAGO_TEST_SUPABASE_PROJECT_REF?.trim();
+  const configuredSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+
+  if (
+    !expectedProjectRef
+    || !/^[a-z0-9]{20}$/.test(expectedProjectRef)
+    || expectedProjectRef === PRODUCTION_SUPABASE_PROJECT_REF
+    || !configuredSupabaseUrl
+  ) {
+    return false;
+  }
+
+  try {
+    const url = new URL(configuredSupabaseUrl);
+    return url.protocol === "https:" && url.hostname === `${expectedProjectRef}.supabase.co`;
+  } catch {
+    return false;
+  }
+}
+
 export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   // Test subscriptions must never be enabled on a production deployment,
   // even if Preview credentials are accidentally copied into Production.
   // Vercel exposes VERCEL_ENV at runtime ("preview", "production", etc.).
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") {
+    return null;
+  }
+
+  // Preview deployments must use an isolated Supabase project/database.
+  // Otherwise a test webhook could write a fake active subscription into the
+  // Production database and the live RLS policy would grant Premium access.
+  if (process.env.NODE_ENV === "production" && !isIsolatedPreviewSupabaseDatabase()) {
     return null;
   }
 
