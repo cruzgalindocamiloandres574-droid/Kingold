@@ -9,6 +9,7 @@ type PreapprovalUpdate = {
   id?: string;
   collector_id?: number | string;
   status?: string;
+  version?: number;
 };
 
 function getSafeSiteOrigin(): string | null {
@@ -74,6 +75,7 @@ export async function POST() {
       if (updated.status !== "canceled" && updated.status !== "cancelled") {
         return NextResponse.json({ error: "Mercado Pago no confirmó la cancelación." }, { status: 502 });
       }
+      currentPreapproval.version = updated.version ?? currentPreapproval.version;
     }
 
     const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -91,7 +93,7 @@ export async function POST() {
     let synchronized = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const { data: latest, error: latestError } = await admin.from("subscriptions")
-        .select("status,current_period_end,cancel_at_period_end,cancel_at,canceled_at")
+        .select("status,current_period_end,cancel_at_period_end,cancel_at,canceled_at,mercadopago_preapproval_version")
         .eq("user_id", user.id)
         .eq("mercadopago_preapproval_id", subscription.mercadopago_preapproval_id)
         .maybeSingle();
@@ -104,6 +106,30 @@ export async function POST() {
         return NextResponse.json({ error: "No encontramos la suscripción para sincronizar la cancelación." }, { status: 404 });
       }
 
+      const incomingVersion = typeof currentPreapproval.version === "number"
+        && Number.isSafeInteger(currentPreapproval.version)
+        && currentPreapproval.version >= 0
+          ? currentPreapproval.version
+          : null;
+      const storedVersion = typeof latest.mercadopago_preapproval_version === "number"
+        ? latest.mercadopago_preapproval_version
+        : latest.mercadopago_preapproval_version === null
+          ? null
+          : Number(latest.mercadopago_preapproval_version);
+      if (
+        Number.isFinite(storedVersion)
+        && storedVersion !== null
+        && (incomingVersion === null || incomingVersion < storedVersion)
+      ) {
+        // A later provider snapshot has already reached the database. Do not
+        // let this older cancellation response overwrite that newer state.
+        if (latest.status === "canceled" || Boolean(latest.canceled_at)) {
+          synchronized = true;
+          break;
+        }
+        return NextResponse.json({ error: "Mercado Pago cambió la suscripción después de la solicitud. El estado más reciente se sincronizará automáticamente." }, { status: 503 });
+      }
+
       const periodEnd = latest.current_period_end as string | null;
       const retainsAccess = typeof periodEnd === "string" && Date.parse(periodEnd) > Date.now();
       let updateQuery = admin.from("subscriptions")
@@ -111,7 +137,12 @@ export async function POST() {
           status: retainsAccess ? "active" : "canceled",
           cancel_at_period_end: retainsAccess,
           cancel_at: retainsAccess ? periodEnd : null,
-          canceled_at: new Date().toISOString(),
+          canceled_at: latest.canceled_at || new Date().toISOString(),
+          mercadopago_preapproval_version: incomingVersion === null
+            ? storedVersion
+            : storedVersion === null
+              ? incomingVersion
+              : Math.max(storedVersion, incomingVersion),
         })
         .eq("user_id", user.id)
         .eq("mercadopago_preapproval_id", subscription.mercadopago_preapproval_id)
@@ -125,6 +156,9 @@ export async function POST() {
       updateQuery = latest.canceled_at === null
         ? updateQuery.is("canceled_at", null)
         : updateQuery.eq("canceled_at", latest.canceled_at);
+      updateQuery = storedVersion === null
+        ? updateQuery.is("mercadopago_preapproval_version", null)
+        : updateQuery.eq("mercadopago_preapproval_version", storedVersion);
       const conditionalUpdate = periodEnd === null
         ? updateQuery.is("current_period_end", null)
         : updateQuery.eq("current_period_end", periodEnd);
