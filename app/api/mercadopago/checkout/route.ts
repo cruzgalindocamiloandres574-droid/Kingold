@@ -231,6 +231,10 @@ export async function POST() {
       && item.mercadopago_preapproval_id
       && Date.now() - Date.parse(item.created_at) >= 24 * 60 * 60 * 1000
     );
+    let hasBlockingSubscription = (existingSubscriptions || []).some((item) =>
+      BILLING_IN_PROGRESS.has(item.status)
+    );
+
     if (stalePending && await expireAbandonedPendingPreapproval(stalePending, user.id)) {
       const { data: refreshedSubscriptions, error: refreshError } = await supabase
         .from("subscriptions")
@@ -242,16 +246,12 @@ export async function POST() {
         console.error("NOIR subscription refresh after Mercado Pago cleanup failed:", refreshError);
         return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
       }
-      if ((refreshedSubscriptions || []).some((item) => BILLING_IN_PROGRESS.has(item.status))) {
-        return NextResponse.json({
-          error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
-          code: "SUBSCRIPTION_ALREADY_EXISTS",
-        }, { status: 409 });
-      }
+      hasBlockingSubscription = (refreshedSubscriptions || []).some((item) =>
+        BILLING_IN_PROGRESS.has(item.status)
+      );
     }
 
-    if ((existingSubscriptions || []).some((item) => BILLING_IN_PROGRESS.has(item.status))
-      && !stalePending) {
+    if (hasBlockingSubscription) {
       return NextResponse.json({
         error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
         code: "SUBSCRIPTION_ALREADY_EXISTS",
