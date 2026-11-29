@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/mercadopago-test-subscriptions]
 
 permissions:
   contents: read
