@@ -54,6 +54,7 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     payment_provider: string;
     mercadopago_preapproval_id: string | null;
     mercadopago_external_reference: string | null;
+    mercadopago_preapproval_version: number | string | null;
     created_at: string;
   },
   userId: string,
@@ -98,6 +99,22 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     const providerCanceled = current.status === "canceled" || current.status === "cancelled";
     if (!providerCanceled) return false;
 
+    const incomingVersion = typeof current.version === "number"
+      && Number.isSafeInteger(current.version)
+      && current.version >= 0
+        ? current.version
+        : null;
+    const storedVersion = subscription.mercadopago_preapproval_version === null
+      ? null
+      : Number(subscription.mercadopago_preapproval_version);
+    if (
+      storedVersion !== null
+      && Number.isFinite(storedVersion)
+      && (incomingVersion === null || incomingVersion < storedVersion)
+    ) {
+      return false;
+    }
+
     const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     if (!adminKey || !supabaseUrl || adminKey.startsWith("sb_publishable_")) return false;
@@ -105,21 +122,27 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     const admin = createSupabaseClient(supabaseUrl, adminKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    const { error } = await admin.from("subscriptions")
+    let updateQuery = admin.from("subscriptions")
       .update({
         status: "canceled",
         current_period_end: null,
         cancel_at_period_end: false,
         cancel_at: null,
         canceled_at: new Date().toISOString(),
-        ...(typeof current.version === "number" && Number.isSafeInteger(current.version)
-          ? { mercadopago_preapproval_version: current.version }
-          : {}),
+        mercadopago_preapproval_version: incomingVersion === null
+          ? storedVersion
+          : storedVersion === null
+            ? incomingVersion
+            : Math.max(storedVersion, incomingVersion),
       })
       .eq("user_id", userId)
       .eq("payment_provider", "mercadopago")
       .eq("mercadopago_preapproval_id", preapprovalId)
       .eq("status", "incomplete");
+    updateQuery = storedVersion === null
+      ? updateQuery.is("mercadopago_preapproval_version", null)
+      : updateQuery.eq("mercadopago_preapproval_version", storedVersion);
+    const { error } = await updateQuery;
     if (error) throw error;
     return true;
   } catch (error) {
@@ -215,7 +238,7 @@ export async function POST() {
 
     const { data: existingSubscriptions, error: subscriptionError } = await supabase
       .from("subscriptions")
-      .select("status,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,created_at")
+      .select("status,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
