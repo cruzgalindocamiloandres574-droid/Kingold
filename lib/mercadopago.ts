@@ -2,6 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const API_BASE = "https://api.mercadopago.com";
 
+export const MERCADOPAGO_MONTHLY_AMOUNT_COP = 20_000;
+export const MERCADOPAGO_CURRENCY = "COP";
+
 export type MercadoPagoConfig = {
   accessToken: string;
   webhookSecret: string;

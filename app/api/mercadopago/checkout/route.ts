@@ -5,11 +5,12 @@ import {
   getMercadoPagoConfig,
   getSafeMercadoPagoCheckoutUrl,
   mercadoPagoRequest,
+  MERCADOPAGO_MONTHLY_AMOUNT_COP,
+  MERCADOPAGO_CURRENCY,
 } from "@/lib/mercadopago";
 
 export const runtime = "nodejs";
 
-const MONTHLY_AMOUNT_COP = 20_000;
 const BILLING_IN_PROGRESS = new Set([
   "active",
   "trialing",
@@ -149,7 +150,7 @@ async function getPremiumCatalogReadiness() {
     .not("content_metadata->>license_basis", "is", null)
     .neq("content_metadata->>license_basis", "")
     .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
-    .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
+    .or("video_url.neq.,fallback_video_url.neq.,audio_url.neq.,reader_url.neq.,audio_tracks.neq.[],content_metadata->>external_embed_url.ilike.https://%");
 
   return { configured: true, count: count || 0, error };
 }
@@ -281,6 +282,37 @@ export async function POST() {
       }, { status: 409 });
     }
 
+    // A prior webhook can persist a subscription immediately before releasing
+    // its checkout lock. Recheck billing after acquiring this lock so a new
+    // attempt cannot slip through that hand-off window.
+    const { data: lockedSubscriptions, error: lockedSubscriptionError } = await supabase
+      .from("subscriptions")
+      .select("status")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(25);
+
+    if (lockedSubscriptionError || (lockedSubscriptions || []).some((item) =>
+      BILLING_IN_PROGRESS.has(item.status)
+    )) {
+      const { error: releaseError } = await supabase
+        .from("checkout_attempts")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("attempt_id", lockAttemptId);
+      if (releaseError) {
+        console.error("NOIR Mercado Pago lock release after billing recheck failed:", releaseError);
+      }
+      if (lockedSubscriptionError) {
+        console.error("NOIR Mercado Pago post-lock subscription lookup failed:", lockedSubscriptionError);
+        return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
+      }
+      return NextResponse.json({
+        error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
+        code: "SUBSCRIPTION_ALREADY_EXISTS",
+      }, { status: 409 });
+    }
+
     const externalReference = `noir-vault:${user.id}:${lockAttemptId}`;
 
     try {
@@ -295,8 +327,8 @@ export async function POST() {
             auto_recurring: {
               frequency: 1,
               frequency_type: "months",
-              transaction_amount: MONTHLY_AMOUNT_COP,
-              currency_id: "COP",
+              transaction_amount: MERCADOPAGO_MONTHLY_AMOUNT_COP,
+              currency_id: MERCADOPAGO_CURRENCY,
             },
             back_url: new URL("/cuenta?provider=mercadopago", origin).toString(),
             status: "pending",
@@ -316,8 +348,8 @@ export async function POST() {
       const termsMatch = preapproval.status === "pending"
         && preapproval.auto_recurring?.frequency === 1
         && preapproval.auto_recurring?.frequency_type === "months"
-        && Number(preapproval.auto_recurring?.transaction_amount) === MONTHLY_AMOUNT_COP
-        && preapproval.auto_recurring?.currency_id === "COP";
+        && Number(preapproval.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
+        && preapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
       const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.init_point);
 
       if (!sellerMatches || !externalReferenceMatches || !termsMatch || !checkoutUrl) {
@@ -325,7 +357,7 @@ export async function POST() {
         if (canceled) {
           throw Object.assign(
             new Error("Mercado Pago seller, external reference, pending status, amount, currency, or checkout URL did not match the required configuration."),
-            { statusCode: 400 },
+            { status: 400 },
           );
         }
         // A pending provider-side object may still exist, so retain the lock

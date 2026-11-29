@@ -65,16 +65,15 @@ export async function POST() {
     if (String(currentPreapproval.collector_id || "") !== config.testCollectorId) {
       return NextResponse.json({ error: "La suscripción no pertenece a la cuenta vendedora de prueba configurada." }, { status: 403 });
     }
-    if (currentPreapproval.status === "canceled" || currentPreapproval.status === "cancelled") {
-      return NextResponse.json({ error: "Mercado Pago ya registra esta suscripción como cancelada." }, { status: 409 });
-    }
-
-    const updated = await mercadoPagoRequest<PreapprovalUpdate>(
-      `/preapproval/${encodeURIComponent(subscription.mercadopago_preapproval_id)}`,
-      { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
-    );
-    if (updated.status !== "canceled" && updated.status !== "cancelled") {
-      return NextResponse.json({ error: "Mercado Pago no confirmó la cancelación." }, { status: 502 });
+    const providerAlreadyCanceled = currentPreapproval.status === "canceled" || currentPreapproval.status === "cancelled";
+    if (!providerAlreadyCanceled) {
+      const updated = await mercadoPagoRequest<PreapprovalUpdate>(
+        `/preapproval/${encodeURIComponent(subscription.mercadopago_preapproval_id)}`,
+        { method: "PUT", body: JSON.stringify({ status: "canceled" }) },
+      );
+      if (updated.status !== "canceled" && updated.status !== "cancelled") {
+        return NextResponse.json({ error: "Mercado Pago no confirmó la cancelación." }, { status: 502 });
+      }
     }
 
     const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -86,22 +85,59 @@ export async function POST() {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    const periodEnd = subscription.current_period_end;
-    const retainsAccess = typeof periodEnd === "string" && Date.parse(periodEnd) > Date.now();
-    const now = new Date().toISOString();
-    const { error: updateError } = await admin.from("subscriptions")
-      .update({
-        status: retainsAccess ? "active" : "canceled",
-        cancel_at_period_end: retainsAccess,
-        cancel_at: retainsAccess ? periodEnd : null,
-        canceled_at: now,
-      })
-      .eq("user_id", user.id)
-      .eq("mercadopago_preapproval_id", subscription.mercadopago_preapproval_id);
+    // The renewal webhook may have committed a newer paid period while the
+    // provider request was in flight. Re-read and use compare-and-swap so this
+    // cancellation never replaces that newer period with a stale one.
+    let synchronized = false;
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const { data: latest, error: latestError } = await admin.from("subscriptions")
+        .select("status,current_period_end,cancel_at_period_end")
+        .eq("user_id", user.id)
+        .eq("mercadopago_preapproval_id", subscription.mercadopago_preapproval_id)
+        .maybeSingle();
 
-    if (updateError) {
-      console.error("NOIR Mercado Pago cancellation sync failed:", updateError);
-      return NextResponse.json({ error: "Mercado Pago confirmó la cancelación, pero no pudimos actualizar tu cuenta. La notificación sincronizará el estado." }, { status: 503 });
+      if (latestError) {
+        console.error("NOIR Mercado Pago cancellation refresh failed:", latestError);
+        return NextResponse.json({ error: "No pudimos actualizar el estado de tu suscripción." }, { status: 503 });
+      }
+      if (!latest) {
+        return NextResponse.json({ error: "No encontramos la suscripción para sincronizar la cancelación." }, { status: 404 });
+      }
+
+      const periodEnd = latest.current_period_end as string | null;
+      const retainsAccess = typeof periodEnd === "string" && Date.parse(periodEnd) > Date.now();
+      let updateQuery = admin.from("subscriptions")
+        .update({
+          status: retainsAccess ? "active" : "canceled",
+          cancel_at_period_end: retainsAccess,
+          cancel_at: retainsAccess ? periodEnd : null,
+          canceled_at: new Date().toISOString(),
+        })
+        .eq("user_id", user.id)
+        .eq("mercadopago_preapproval_id", subscription.mercadopago_preapproval_id)
+        .eq("status", latest.status);
+      updateQuery = latest.cancel_at_period_end === null
+        ? updateQuery.is("cancel_at_period_end", null)
+        : updateQuery.eq("cancel_at_period_end", Boolean(latest.cancel_at_period_end));
+      const conditionalUpdate = periodEnd === null
+        ? updateQuery.is("current_period_end", null)
+        : updateQuery.eq("current_period_end", periodEnd);
+      const { data: updatedRow, error: updateError } = await conditionalUpdate
+        .select("user_id")
+        .maybeSingle();
+
+      if (updateError) {
+        console.error("NOIR Mercado Pago cancellation sync failed:", updateError);
+        return NextResponse.json({ error: "Mercado Pago confirmó la cancelación, pero no pudimos actualizar tu cuenta. La notificación sincronizará el estado." }, { status: 503 });
+      }
+      if (updatedRow) {
+        synchronized = true;
+        break;
+      }
+    }
+
+    if (!synchronized) {
+      return NextResponse.json({ error: "La suscripción cambió durante la cancelación. Vuelve a intentarlo para sincronizar el estado." }, { status: 503 });
     }
 
     return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", siteOrigin), 303);

@@ -10,6 +10,7 @@ export default function Plans() {
   const [premiumReady, setPremiumReady] = useState(false);
   const [providerConfigured, setProviderConfigured] = useState(false);
   const [checkingPremium, setCheckingPremium] = useState(true);
+  const [readinessError, setReadinessError] = useState("");
 
   const checkout = useCallback(async () => {
     setBusy(true);
@@ -46,21 +47,27 @@ export default function Plans() {
     setReturnedFromLogin(params.get("checkout") === "1");
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    void fetch("/api/mercadopago/checkout", { cache: "no-store" })
-      .then(async (response) => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
-        if (active) {
-          setPremiumReady(data.catalogReady === true);
-          setProviderConfigured(data.providerConfigured === true);
-        }
-      })
-      .catch(() => { if (active) setPremiumReady(false); })
-      .finally(() => { if (active) setCheckingPremium(false); });
-    return () => { active = false; };
+  const checkReadiness = useCallback(async () => {
+    setCheckingPremium(true);
+    setReadinessError("");
+    try {
+      const response = await fetch("/api/mercadopago/checkout", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
+      setPremiumReady(data.catalogReady === true);
+      setProviderConfigured(data.providerConfigured === true);
+    } catch {
+      setPremiumReady(false);
+      setProviderConfigured(false);
+      setReadinessError("No pudimos comprobar la conexión de pagos y el catálogo. Comprueba tu conexión e inténtalo de nuevo.");
+    } finally {
+      setCheckingPremium(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void checkReadiness();
+  }, [checkReadiness]);
 
   return (
     <main className="section">
@@ -78,12 +85,19 @@ export default function Plans() {
         </p>
       )}
       <p role="status" aria-live="polite" style={{ maxWidth: 560, marginTop: 18 }}>
-        {checkingPremium ? "Comprobando la conexión de pagos y el catálogo exclusivo…" : !providerConfigured
-          ? "Mercado Pago aún no está conectado con credenciales de prueba. No se acepta ningún cobro."
-          : premiumReady
-            ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. El pago seguirá en modo de prueba."
-            : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
+        {checkingPremium ? "Comprobando la conexión de pagos y el catálogo exclusivo…" : readinessError
+          ? readinessError
+          : !providerConfigured
+            ? "Mercado Pago aún no está conectado con credenciales de prueba. No se acepta ningún cobro."
+            : premiumReady
+              ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. El pago seguirá en modo de prueba."
+              : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
       </p>
+      {readinessError && (
+        <button className="btn" type="button" onClick={checkReadiness} disabled={checkingPremium}>
+          {checkingPremium ? "COMPROBANDO…" : "VOLVER A COMPROBAR"}
+        </button>
+      )}
       <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !providerConfigured || !premiumReady}>
         {busy ? "CONECTANDO CON MERCADO PAGO…" : checkingPremium ? "COMPROBANDO…" : !providerConfigured ? "PAGOS EN PREPARACIÓN" : premiumReady ? "SUSCRIBIRME CON MERCADO PAGO" : "MEMBRESÍA EN PREPARACIÓN"}
       </button>
