@@ -31,7 +31,7 @@ El importador de Wikidata crea fichas de metadatos, no importa películas ni con
 
 ## Requisitos
 
-- Node.js 20.9 o superior.
+- Node.js 22 o superior (CI usa Node 22; mantener una versión compatible con los SDK de Supabase).
 - npm.
 - Proyecto Supabase.
 - Cuenta de Mercado Pago Developers para credenciales de prueba. Stripe queda disponible como integración heredada de pruebas.
@@ -68,7 +68,7 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `MERCADOPAGO_WEBHOOK_SECRET`: firma secreta para validar las notificaciones de Mercado Pago.
 - `MERCADOPAGO_TEST_COLLECTOR_ID`: User ID numérico de la cuenta vendedora de prueba, que el backend compara con el `collector_id` devuelto por Mercado Pago antes de mostrar el checkout.
 - `MERCADOPAGO_TEST_PAYER_EMAIL`: correo de la cuenta compradora de prueba de Mercado Pago. No se usa el correo real de la cuenta NOIR VAULT para el checkout de pruebas.
-- `MERCADOPAGO_TEST_SUPABASE_PROJECT_REF`: identificador de un proyecto Supabase aislado para Preview. Configura también la URL, clave publicable y clave secreta/service-role de ese mismo proyecto en el entorno Preview; nunca reutilices las claves de la base de Production.
+- `MERCADOPAGO_TEST_SUPABASE_PROJECT_REF`: identificador de un proyecto Supabase aislado para pruebas. También en desarrollo local debe ser distinto del proyecto de Production. En Vercel, la integración de prueba solo se permite en Preview: configura allí la URL, clave publicable y clave secreta/service-role del mismo proyecto aislado; nunca reutilices las claves de Production.
 - `MERCADOPAGO_TEST_CHECKOUT_ENABLED`: debe permanecer `false` hasta completar la configuración y aprobar las pruebas.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
 - `CRON_SECRET`: secreto **obligatorio** en producción para autorizar las dos importaciones programadas de Vercel. Sin esta variable, las rutas de Cron responden `401`.
