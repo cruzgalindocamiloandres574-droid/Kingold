@@ -22,6 +22,7 @@ const BILLING_IN_PROGRESS = new Set([
 
 type PreapprovalCreation = {
   id?: string;
+  version?: number;
   status?: string;
   collector_id?: number | string;
   init_point?: string;
@@ -78,6 +79,7 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
       collector_id?: number | string;
       external_reference?: string;
       status?: string;
+      version?: number;
     }>(`/preapproval/${encodeURIComponent(preapprovalId)}`, { method: "GET" });
 
     if (
@@ -110,6 +112,9 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
         cancel_at_period_end: false,
         cancel_at: null,
         canceled_at: new Date().toISOString(),
+        ...(typeof current.version === "number" && Number.isSafeInteger(current.version)
+          ? { mercadopago_preapproval_version: current.version }
+          : {}),
       })
       .eq("user_id", userId)
       .eq("payment_provider", "mercadopago")
@@ -133,20 +138,14 @@ async function getPremiumCatalogReadiness() {
   const admin = createSupabaseClient(url, key, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
-  const { count, error } = await admin.from("movies")
-    .select("id", { count: "exact", head: true })
-    .eq("published", true)
-    .eq("status", "available")
-    .eq("requires_premium", true)
-    .eq("content_metadata->>commercial_reuse_permitted", "true")
-    .not("content_metadata->>commercial_reuse_basis", "is", null)
-    .neq("content_metadata->>commercial_reuse_basis", "")
-    .not("content_metadata->>license_basis", "is", null)
-    .neq("content_metadata->>license_basis", "")
-    .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
-    .or("video_url.imatch.^https://[a-z0-9],fallback_video_url.imatch.^https://[a-z0-9],audio_url.imatch.^https://[a-z0-9],audio_tracks->0->>url.imatch.^https://[a-z0-9],content_metadata->>external_embed_url.imatch.^https://[a-z0-9]");
+  const { data, error } = await admin.rpc("count_checkout_eligible_premium_content");
+  const parsedCount = Number(data);
 
-  return { configured: true, count: count || 0, error };
+  return {
+    configured: true,
+    count: Number.isFinite(parsedCount) ? Math.max(0, Math.trunc(parsedCount)) : 0,
+    error,
+  };
 }
 
 function getSiteOrigin(): string | null {
@@ -379,6 +378,9 @@ export async function POST() {
           status: "incomplete",
           current_period_end: null,
           cancel_at_period_end: false,
+          mercadopago_preapproval_version: typeof preapproval.version === "number" && Number.isSafeInteger(preapproval.version)
+            ? preapproval.version
+            : null,
         });
         if (persistError?.code === "23505") {
           // A webhook may have inserted the same preapproval first. Verify
@@ -387,15 +389,16 @@ export async function POST() {
             .select("user_id,mercadopago_external_reference")
             .eq("mercadopago_preapproval_id", preapproval.id)
             .maybeSingle();
+          if (existingError) {
+            throw new Error("Could not verify the owner and external reference of the existing Mercado Pago subscription.");
+          }
           if (
-            existingError
-            || existing?.user_id !== user.id
+            existing?.user_id !== user.id
             || existing?.mercadopago_external_reference !== externalReference
           ) {
-            console.error("NOIR Mercado Pago duplicate subscription could not be verified:", existingError || "Owner/reference mismatch.");
-          } else {
-            console.info("NOIR Mercado Pago subscription was already persisted by its webhook; newer state preserved.");
+            throw new Error("The existing Mercado Pago subscription is bound to a different owner or checkout attempt.");
           }
+          console.info("NOIR Mercado Pago subscription was already persisted by its webhook; newer state preserved.");
         } else if (persistError) {
           // The signed webhook can still reconcile the subscription later.
           console.error("NOIR Mercado Pago pending subscription could not be persisted:", persistError);
