@@ -1,6 +1,6 @@
 # NOIR VAULT
 
-Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, documentales, cortometrajes, podcasts y otros formatos. Construida con Next.js 15, React 19, TypeScript, Supabase y Stripe.
+Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, documentales, cortometrajes, podcasts y otros formatos. Construida con Next.js 15, React 19, TypeScript, Supabase, Stripe (pruebas heredadas) y Mercado Pago (integración de pruebas preparada).
 
 ## Funcionalidades implementadas
 
@@ -15,7 +15,8 @@ Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, 
 - Registro, inicio de sesión, recuperación de contraseña y página de cuenta.
 - Panel de administración protegido por rol, con altas de catálogo, contadores por sección e importaciones.
 - Importadores de metadatos desde Wikidata/Wikimedia Commons y fichas de audiolibros de LibriVox.
-- Integración de Stripe Checkout, portal de facturación y webhook de sincronización de suscripciones.
+- Integración heredada de Stripe Checkout, portal de facturación y webhook de sincronización de suscripciones.
+- Integración de suscripciones de Mercado Pago preparada para pruebas, con webhook firmado, sincronización de pagos recurrentes y cancelación desde Mi cuenta.
 - Bloqueo atómico por usuario para evitar sesiones de Checkout duplicadas; cada intento se identifica por UUID y se libera mediante webhooks firmados cuando termina o expira.
 
 ## Estado y límites importantes
@@ -33,7 +34,7 @@ El importador de Wikidata crea fichas de metadatos, no importa películas ni con
 - Node.js 20.9 o superior.
 - npm.
 - Proyecto Supabase.
-- Cuenta de Stripe para pruebas; las claves y el precio deben configurarse antes de usar checkout.
+- Cuenta de Mercado Pago Developers para credenciales de prueba. Stripe queda disponible como integración heredada de pruebas.
 - Proyecto Vercel para despliegue y tareas programadas.
 
 ## Desarrollo local
@@ -62,7 +63,10 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY`: credencial privada para tareas administrativas del servidor. Configura solo la que corresponda y nunca la expongas con prefijo `NEXT_PUBLIC_`.
 - `STRIPE_SECRET_KEY`: clave secreta de Stripe. Mantén una clave de prueba hasta completar validaciones y aprobar el lanzamiento. El backend conserva compatibilidad con el nombre heredado `stripe_secret_client`; para instalaciones nuevas usa `STRIPE_SECRET_KEY`.
 - `STRIPE_WEBHOOK_SECRET`: secreto de firma del webhook.
-- `STRIPE_PRICE_ID`: identificador del precio de suscripción.
+- `STRIPE_PRICE_ID`: identificador del precio de suscripción de Stripe.
+- `MERCADOPAGO_TEST_ACCESS_TOKEN`: Access Token del bloque Credenciales de prueba de la aplicación de Mercado Pago.
+- `MERCADOPAGO_WEBHOOK_SECRET`: firma secreta para validar las notificaciones de Mercado Pago.
+- `MERCADOPAGO_TEST_CHECKOUT_ENABLED`: debe permanecer `false` hasta completar la configuración y aprobar las pruebas.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
 - `CRON_SECRET`: secreto **obligatorio** en producción para autorizar las dos importaciones programadas de Vercel. Sin esta variable, las rutas de Cron responden `401`.
 
@@ -94,6 +98,22 @@ Las políticas de reproducción usan `20261128222319_require_commercial_reuse_ba
 - `/api/catalog/sync/librivox`: fichas de audiolibros de LibriVox.
 
 Las rutas de sincronización exigen una sesión administradora o un encabezado `Authorization: Bearer <CRON_SECRET>`. No publiques ni compartas ese secreto.
+
+## Mercado Pago (integración de pruebas)
+
+La integración de suscripciones de Mercado Pago está preparada en una rama de trabajo y permanece deshabilitada por defecto. No configura credenciales productivas ni activa cobros reales.
+
+Rutas:
+- `GET /api/mercadopago/checkout`: informa si las credenciales de prueba y el inventario Premium están listos.
+- `POST /api/mercadopago/checkout`: crea una suscripción mensual de prueba de $20.000 COP. Exige sesión autenticada, contenido Premium con evidencia de derechos y bloqueo de intento duplicado.
+- `POST /api/mercadopago/webhook`: valida la firma HMAC y consulta el recurso correspondiente en la API del proveedor antes de sincronizar la suscripción.
+- `POST /api/mercadopago/cancel`: cancela la suscripción de Mercado Pago asociada a la cuenta autenticada.
+
+El acceso Premium no se concede por regresar del checkout ni por crear una preaprobación. Solo se habilita después de comprobar una factura recurrente aprobada, moneda COP, importe de $20.000 y estado autorizado de la suscripción. Sin un periodo pagado futuro, el acceso permanece cerrado. Una cancelación conserva el acceso hasta el final del periodo ya pagado cuando este sigue vigente.
+
+Para suscripciones, Mercado Pago indica configurar las notificaciones durante la creación de la operación; la configuración general en Tus integraciones no aplica a este producto. El endpoint de checkout envía `notification_url`. El webhook procesa `subscription_preapproval` y `subscription_authorized_payment`, valida `x-signature` y `x-request-id`, y consulta el recurso completo antes de actualizar la cuenta. Consulta la documentación oficial de [Webhooks de Mercado Pago](https://www.mercadopago.com.co/developers/es/docs/subscriptions/additional-content/your-integrations/notifications/webhooks).
+
+Guarda Access Tokens y firmas únicamente como variables privadas del servidor en Vercel. No los agregues al repositorio, al código cliente, a mensajes ni a capturas. Mantén la bandera de checkout desactivada hasta probar el endpoint, las notificaciones y el flujo completo con credenciales de prueba.
 
 ## Stripe
 
