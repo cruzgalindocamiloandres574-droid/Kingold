@@ -7,6 +7,7 @@ export const runtime = "nodejs";
 
 type PreapprovalUpdate = {
   id?: string;
+  collector_id?: number | string;
   status?: string;
 };
 
@@ -39,6 +40,17 @@ export async function POST(request: Request) {
     }
     if (subscription.cancel_at_period_end || subscription.status === "canceled") {
       return NextResponse.json({ error: "La suscripción ya está cancelada o tiene la cancelación programada." }, { status: 409 });
+    }
+
+    const currentPreapproval = await mercadoPagoRequest<PreapprovalUpdate>(
+      `/preapproval/${encodeURIComponent(subscription.mercadopago_preapproval_id)}`,
+      { method: "GET" },
+    );
+    if (String(currentPreapproval.collector_id || "") !== config.testCollectorId) {
+      return NextResponse.json({ error: "La suscripción no pertenece a la cuenta vendedora de prueba configurada." }, { status: 403 });
+    }
+    if (currentPreapproval.status === "canceled" || currentPreapproval.status === "cancelled") {
+      return NextResponse.json({ error: "Mercado Pago ya registra esta suscripción como cancelada." }, { status: 409 });
     }
 
     const updated = await mercadoPagoRequest<PreapprovalUpdate>(
