@@ -40,7 +40,7 @@ export async function POST() {
     if (authError || !user) return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
 
     const { data: subscription, error: lookupError } = await supabase.from("subscriptions")
-      .select("mercadopago_preapproval_id,current_period_end,status,cancel_at_period_end")
+      .select("mercadopago_preapproval_id,current_period_end,status,cancel_at_period_end,canceled_at")
       .eq("user_id", user.id)
       .eq("payment_provider", "mercadopago")
       .not("mercadopago_preapproval_id", "is", null)
@@ -55,7 +55,7 @@ export async function POST() {
     if (!subscription?.mercadopago_preapproval_id) {
       return NextResponse.json({ error: "No encontramos una suscripción de Mercado Pago para tu cuenta." }, { status: 404 });
     }
-    if (subscription.cancel_at_period_end || subscription.status === "canceled") {
+    if (subscription.canceled_at || subscription.status === "canceled") {
       return NextResponse.json({ error: "La suscripción ya está cancelada o tiene la cancelación programada." }, { status: 409 });
     }
 
