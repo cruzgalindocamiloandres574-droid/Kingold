@@ -178,9 +178,8 @@ export async function POST() {
         lockAttemptId,
       );
 
-      const checkoutUrl = getSafeMercadoPagoCheckoutUrl(
-        preapproval.sandbox_init_point || preapproval.init_point,
-      );
+      // Never fall back to init_point: only a sandbox URL may be returned.
+      const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.sandbox_init_point);
       if (!preapproval.id || !checkoutUrl) {
         // The provider may have created a pending subscription; keep the lock
         // until the TTL rather than risk opening a duplicate checkout.
