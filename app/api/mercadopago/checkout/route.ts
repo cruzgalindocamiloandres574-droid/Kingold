@@ -238,9 +238,16 @@ export async function POST() {
     }
 
     // Verify the token resolves to the configured test seller before creating
-    // any provider-side preapproval. Test and production tokens can share a
-    // textual prefix, so bind the API identity to the expected test account.
-    if (!await verifyMercadoPagoTestCollector()) {
+    // any provider-side preapproval. Keep an API outage distinct from a
+    // confirmed identity mismatch so users can retry transient failures.
+    const sellerVerification = await verifyMercadoPagoTestCollector();
+    if (sellerVerification === "unavailable") {
+      return NextResponse.json({
+        error: "No pudimos verificar el vendedor de Mercado Pago. Inténtalo de nuevo en unos minutos.",
+        code: "MERCADOPAGO_IDENTITY_SERVICE_UNAVAILABLE",
+      }, { status: 503 });
+    }
+    if (sellerVerification === "mismatch") {
       return NextResponse.json({
         error: "Las credenciales de Mercado Pago no corresponden al vendedor de prueba configurado.",
         code: "MERCADOPAGO_TEST_SELLER_MISMATCH",
