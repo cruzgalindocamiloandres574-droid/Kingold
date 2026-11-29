@@ -8,13 +8,14 @@ export default function Plans() {
   const [message, setMessage] = useState("");
   const [returnedFromLogin, setReturnedFromLogin] = useState(false);
   const [premiumReady, setPremiumReady] = useState(false);
+  const [providerConfigured, setProviderConfigured] = useState(false);
   const [checkingPremium, setCheckingPremium] = useState(true);
 
   const checkout = useCallback(async () => {
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch("/api/checkout", { method: "POST" });
+      const response = await fetch("/api/mercadopago/checkout", { method: "POST" });
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) {
         setMessage("Para continuar, inicia sesión o crea tu cuenta. Te devolveremos automáticamente al pago.");
@@ -47,11 +48,14 @@ export default function Plans() {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/checkout", { cache: "no-store" })
+    void fetch("/api/mercadopago/checkout", { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
-        if (active) setPremiumReady(data.ready === true);
+        if (active) {
+          setPremiumReady(data.catalogReady === true);
+          setProviderConfigured(data.providerConfigured === true);
+        }
       })
       .catch(() => { if (active) setPremiumReady(false); })
       .finally(() => { if (active) setCheckingPremium(false); });
@@ -74,12 +78,14 @@ export default function Plans() {
         </p>
       )}
       <p role="status" aria-live="polite" style={{ maxWidth: 560, marginTop: 18 }}>
-        {checkingPremium ? "Comprobando el catálogo exclusivo…" : premiumReady
-          ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. La compra sigue en modo de prueba."
-          : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
+        {checkingPremium ? "Comprobando la conexión de pagos y el catálogo exclusivo…" : !providerConfigured
+          ? "Mercado Pago aún no está conectado con credenciales de prueba. No se acepta ningún cobro."
+          : premiumReady
+            ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. El pago seguirá en modo de prueba."
+            : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
       </p>
-      <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !premiumReady}>
-        {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : premiumReady ? "SUSCRIBIRME" : "MEMBRESÍA EN PREPARACIÓN"}
+      <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !providerConfigured || !premiumReady}>
+        {busy ? "CONECTANDO CON MERCADO PAGO…" : checkingPremium ? "COMPROBANDO…" : !providerConfigured ? "PAGOS EN PREPARACIÓN" : premiumReady ? "SUSCRIBIRME CON MERCADO PAGO" : "MEMBRESÍA EN PREPARACIÓN"}
       </button>
       {message && (
         <p role="alert" aria-live="polite" style={{ maxWidth: 520, marginTop: 18 }}>
@@ -92,7 +98,7 @@ export default function Plans() {
         <Link href={"/login?next=" + encodeURIComponent("/planes?checkout=1")}>Iniciar sesión</Link>
       </p>
       <p className="note">
-        Stripe está conectado en modo de prueba. No se realizan cobros reales mientras se completan las pruebas de compra y la preparación del catálogo comercial con licencias de distribución.
+        Mercado Pago está previsto en modo de prueba. No se permiten cobros reales desde NOIR VAULT. La membresía solo se habilitará cuando se configuren credenciales de prueba, se validen las notificaciones y exista contenido con derechos comerciales verificados.
       </p>
     </main>
   );
