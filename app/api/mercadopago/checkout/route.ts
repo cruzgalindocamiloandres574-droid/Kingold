@@ -51,6 +51,7 @@ async function expireAbandonedPendingPreapproval(
     status: string;
     payment_provider: string;
     mercadopago_preapproval_id: string | null;
+    mercadopago_external_reference: string | null;
     created_at: string;
   },
   userId: string,
@@ -74,11 +75,16 @@ async function expireAbandonedPendingPreapproval(
   try {
     const current = await mercadoPagoRequest<{
       collector_id?: number | string;
+      external_reference?: string;
       status?: string;
     }>(`/preapproval/${encodeURIComponent(preapprovalId)}`, { method: "GET" });
 
-    if (String(current.collector_id || "") !== config.testCollectorId) {
-      console.warn("NOIR did not clean up a Mercado Pago preapproval from an unexpected seller.");
+    if (
+      String(current.collector_id || "") !== config.testCollectorId
+      || !subscription.mercadopago_external_reference
+      || current.external_reference !== subscription.mercadopago_external_reference
+    ) {
+      console.warn("NOIR did not clean up a Mercado Pago preapproval with a mismatched seller or external reference.");
       return false;
     }
 
@@ -215,7 +221,7 @@ export async function POST() {
 
     const { data: existingSubscriptions, error: subscriptionError } = await supabase
       .from("subscriptions")
-      .select("status,payment_provider,mercadopago_preapproval_id,created_at")
+      .select("status,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
