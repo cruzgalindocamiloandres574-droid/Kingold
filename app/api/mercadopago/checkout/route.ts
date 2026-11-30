@@ -305,7 +305,7 @@ export async function POST() {
         return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
       }
       hasBlockingSubscription = (refreshedSubscriptions || []).some((item) =>
-        BILLING_IN_PROGRESS.has(item.status)
+        isBlockingSubscription(item)
       );
     }
 
@@ -344,7 +344,7 @@ export async function POST() {
       .limit(25);
 
     if (lockedSubscriptionError || (lockedSubscriptions || []).some((item) =>
-      BILLING_IN_PROGRESS.has(item.status)
+      isBlockingSubscription(item)
     )) {
       const { error: releaseError } = await supabase
         .from("checkout_attempts")
