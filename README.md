@@ -70,6 +70,7 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: clave pública/publishable para navegador y sesiones.
 - `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY`: credencial privada para tareas administrativas del servidor. Configura solo la que corresponda y nunca la expongas con prefijo `NEXT_PUBLIC_`.
 - `STRIPE_SECRET_KEY`: clave secreta de Stripe. Mantén una clave de prueba hasta completar validaciones y aprobar el lanzamiento. El backend conserva compatibilidad con el nombre heredado `stripe_secret_client`; para instalaciones nuevas usa `STRIPE_SECRET_KEY`.
+- `STRIPE_TEST_SUPABASE_PROJECT_REF`: referencia de una base Supabase aislada donde se permiten los webhooks y checkout de Stripe en modo de prueba. Debe coincidir con `NEXT_PUBLIC_SUPABASE_URL` y ser distinta de Production.
 - `STRIPE_WEBHOOK_SECRET`: secreto de firma del webhook.
 - `STRIPE_PRICE_ID`: identificador del precio de suscripción de Stripe.
 - `MERCADOPAGO_TEST_ACCESS_TOKEN`: Access Token del bloque Credenciales de prueba de la aplicación de Mercado Pago.
@@ -129,6 +130,8 @@ Cuando exista un Preview aislado y habilitado, configura en la aplicación de pr
 Guarda Access Tokens y firmas únicamente como variables privadas del servidor en Vercel. No los agregues al repositorio, al código cliente, a mensajes ni a capturas. Mantén la bandera desactivada por defecto. Solo durante la prueba E2E aprobada, actívala temporalmente en un Preview de Vercel o Netlify con Supabase aislado y credenciales verificadas; al terminar, desactívala de nuevo. Production debe permanecer siempre desactivado mientras no exista aprobación expresa del lanzamiento.
 
 ## Stripe
+
+El checkout y webhook de Stripe conservan **solo modo de prueba**. Como un evento de prueba también puede crear una fila de suscripción, ambos extremos quedan bloqueados en Vercel/Netlify Production. Para probarlos se exige `STRIPE_TEST_SUPABASE_PROJECT_REF`, coincidente con `NEXT_PUBLIC_SUPABASE_URL` y distinto de la base pública de Production; Vercel Preview, Netlify deploy-preview/branch-deploy y desarrollo local con esa base aislada son los únicos contextos permitidos. Nunca apuntes un webhook de prueba a la base real. Las claves Live y los eventos `livemode` se rechazan.
 
 Rutas implementadas:
 
