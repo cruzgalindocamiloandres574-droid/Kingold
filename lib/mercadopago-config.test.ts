@@ -36,7 +36,7 @@ async function withTestEnvironment<T>(overrides: Record<string, string | undefin
     MERCADOPAGO_TEST_ACCESS_TOKEN: "test-access-token",
     MERCADOPAGO_WEBHOOK_SECRET: "test-webhook-secret",
     MERCADOPAGO_TEST_COLLECTOR_ID: "123456789",
-    MERCADOPAGO_TEST_PAYER_EMAIL: "test-buyer@example.test",
+    MERCADOPAGO_TEST_PAYER_EMAIL: "testuser123456789@testuser.com",
     MERCADOPAGO_TEST_CHECKOUT_ENABLED: "true",
     ...overrides,
   });
@@ -51,6 +51,18 @@ async function withTestEnvironment<T>(overrides: Record<string, string | undefin
     }
   }
 }
+
+test("enables checkout only for a Mercado Pago test-buyer email", async () => {
+  await withTestEnvironment({}, () => {
+    assert.equal(getMercadoPagoConfig()?.checkoutEnabled, true);
+  });
+  await withTestEnvironment({ MERCADOPAGO_TEST_PAYER_EMAIL: "real-customer@example.com" }, () => {
+    assert.equal(getMercadoPagoConfig()?.checkoutEnabled, false);
+  });
+  await withTestEnvironment({ MERCADOPAGO_TEST_PAYER_EMAIL: "testuser123456789@testuser.co" }, () => {
+    assert.equal(getMercadoPagoConfig()?.checkoutEnabled, false);
+  });
+});
 
 test("blocks Mercado Pago tests on Vercel Production", async () => {
   await withTestEnvironment({ VERCEL_ENV: "production" }, () => {
