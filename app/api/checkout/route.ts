@@ -27,8 +27,11 @@ export async function GET() {
   if (!readiness.configured || readiness.error) {
     return NextResponse.json({ ready: false, error: "No se pudo verificar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
+  const stripeSecret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
+  const stripeConfigured = typeof stripeSecret === "string" && /^(?:sk|rk)_test_/.test(stripeSecret);
   return NextResponse.json({
     ready: readiness.count > 0,
+    stripeConfigured,
     premiumContentCount: readiness.count,
     message: readiness.count > 0 ? "El catálogo Premium tiene contenido listo." : "No hay contenido Premium con fuente y derechos comerciales verificados.",
   }, { headers: { "Cache-Control": "no-store" } });
