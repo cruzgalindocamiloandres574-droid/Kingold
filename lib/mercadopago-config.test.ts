@@ -123,6 +123,14 @@ test("verifies the exact test seller ID and Mercado Libre test_user tag", async 
       );
       assert.equal(await verifyMercadoPagoTestCollector(), "match");
 
+      // A test_user tag alone is insufficient: it must be the exact seller
+      // configured for this isolated checkout environment.
+      globalThis.fetch = async () => new Response(
+        JSON.stringify({ id: 987654321, nickname: "ANY_NICKNAME", tags: ["test_user"] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+      assert.equal(await verifyMercadoPagoTestCollector(), "mismatch");
+
       globalThis.fetch = async () => new Response(
         JSON.stringify({ id: 123456789, nickname: "TEST_LOOKING_NAME", tags: ["user_info_verified"] }),
         { status: 200, headers: { "Content-Type": "application/json" } },
