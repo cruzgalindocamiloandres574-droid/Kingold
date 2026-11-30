@@ -357,13 +357,18 @@ export async function POST() {
       return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
     }
 
-    const staleIncomplete = (existingSubscriptions || []).find((item) =>
+    // Keep one refreshed view of the account's subscriptions throughout
+    // reconciliation. The first query may contain a stale "incomplete" row
+    // that the cleanup below has just changed to "canceled"; using that old
+    // snapshot later would incorrectly block a fresh checkout.
+    let accountSubscriptions = existingSubscriptions || [];
+    const staleIncomplete = accountSubscriptions.find((item) =>
       item.status === "incomplete"
       && item.payment_provider === "mercadopago"
       && item.mercadopago_preapproval_id
       && Date.now() - Date.parse(item.created_at) >= 24 * 60 * 60 * 1000
     );
-    let hasBlockingSubscription = (existingSubscriptions || []).some((item) =>
+    let hasBlockingSubscription = accountSubscriptions.some((item) =>
       isBlockingSubscription(item)
       && !(item.status === "incomplete"
         && item.payment_provider === "mercadopago"
@@ -373,7 +378,7 @@ export async function POST() {
     if (staleIncomplete && await reconcileAbandonedPreapprovalIfProviderCanceled(staleIncomplete, user.id)) {
       const { data: refreshedSubscriptions, error: refreshError } = await supabase
         .from("subscriptions")
-        .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id")
+        .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(25);
@@ -381,7 +386,8 @@ export async function POST() {
         console.error("NOIR subscription refresh after Mercado Pago cleanup failed:", refreshError);
         return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
       }
-      hasBlockingSubscription = (refreshedSubscriptions || []).some((item) =>
+      accountSubscriptions = refreshedSubscriptions || [];
+      hasBlockingSubscription = accountSubscriptions.some((item) =>
         isBlockingSubscription(item)
         && !(item.status === "incomplete"
           && item.payment_provider === "mercadopago"
@@ -399,7 +405,7 @@ export async function POST() {
     // Prefer the exact preapproval already stored for this account. Provider
     // search is eventually consistent, so relying on search alone can leave a
     // buyer unable to resume a pending checkout after a lost HTTP response.
-    const storedPending = (existingSubscriptions || []).find((item) =>
+    const storedPending = accountSubscriptions.find((item) =>
       item.status === "incomplete"
       && item.payment_provider === "mercadopago"
       && typeof item.mercadopago_preapproval_id === "string"
@@ -585,7 +591,7 @@ export async function POST() {
     // only when the provider search returned its matching pending object.
     // If it was not found, keep the account blocked rather than creating a
     // second subscription against an unverified local record.
-    const unresolvedLocalPreapproval = (existingSubscriptions || []).some((item) =>
+    const unresolvedLocalPreapproval = accountSubscriptions.some((item) =>
       item.status === "incomplete"
       && item.payment_provider === "mercadopago"
       && Boolean(item.mercadopago_preapproval_id)
