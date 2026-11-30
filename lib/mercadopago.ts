@@ -116,9 +116,12 @@ export async function verifyMercadoPagoTestCollector(): Promise<MercadoPagoTestC
 }
 
 export class MercadoPagoApiError extends Error {
-  constructor(public readonly status: number) {
+  readonly status: number;
+
+  constructor(status: number) {
     super(`Mercado Pago API request failed with status ${status}.`);
     this.name = "MercadoPagoApiError";
+    this.status = status;
   }
 }
 
