@@ -8,6 +8,7 @@ import {
   verifyMercadoPagoTestCollector,
   MERCADOPAGO_MONTHLY_AMOUNT_COP,
   MERCADOPAGO_CURRENCY,
+  parseNOIRExternalReference,
 } from "@/lib/mercadopago";
 
 export const runtime = "nodejs";
@@ -37,6 +38,7 @@ type PreapprovalCreation = {
   collector_id?: number | string;
   init_point?: string;
   external_reference?: string;
+  payer_email?: string;
   auto_recurring?: {
     frequency?: number;
     frequency_type?: string;
@@ -314,6 +316,78 @@ export async function POST() {
         error: "Ya existe una suscripción activa o pendiente en tu cuenta. Revísala desde Mi cuenta antes de iniciar otra.",
         code: "SUBSCRIPTION_ALREADY_EXISTS",
       }, { status: 409 });
+    }
+
+    // Recover a provider preapproval when Mercado Pago created it but the
+    // response was lost before its ID could be persisted locally. Search by
+    // the stable user UUID embedded in external_reference, then verify every
+    // field before reusing it. Never create a second pending preapproval.
+    const providerSearch = await mercadoPagoRequest<{
+      results?: PreapprovalCreation[];
+      paging?: { total?: number };
+    }>(`/preapproval/search?q=${encodeURIComponent(user.id)}&limit=100&offset=0`, { method: "GET" });
+    const providerResults = Array.isArray(providerSearch.results) ? providerSearch.results : [];
+    const matchingPreapprovals = providerResults.filter((item) => {
+      const parsed = parseNOIRExternalReference(item.external_reference);
+      return parsed?.userId === user.id && item.status !== "canceled" && item.status !== "cancelled";
+    });
+    if ((providerSearch.paging?.total ?? providerResults.length) > providerResults.length) {
+      return NextResponse.json({ error: "Hay más suscripciones del proveedor por reconciliar; no iniciaremos otro cobro hasta completar la revisión.", code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED" }, { status: 503 });
+    }
+    if (matchingPreapprovals.length > 1) {
+      return NextResponse.json({ error: "Encontramos varios intentos de suscripción pendientes de reconciliar. No crearemos otro cobro.", code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED" }, { status: 409 });
+    }
+    if (matchingPreapprovals.length === 1) {
+      const orphan = matchingPreapprovals[0];
+      const parsedReference = parseNOIRExternalReference(orphan.external_reference);
+      const validOrphan = Boolean(
+        orphan.id
+        && parsedReference?.userId === user.id
+        && String(orphan.collector_id || "") === config.testCollectorId
+        && orphan.status === "pending"
+        && orphan.payer_email?.toLowerCase() === config.testPayerEmail?.toLowerCase()
+        && orphan.auto_recurring?.frequency === 1
+        && orphan.auto_recurring?.frequency_type === "months"
+        && Number(orphan.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
+        && orphan.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY
+        && getSafeMercadoPagoCheckoutUrl(orphan.init_point)
+      );
+      if (!validOrphan || !parsedReference || !orphan.id) {
+        return NextResponse.json({ error: "Existe una suscripción previa del proveedor que no se puede verificar de forma segura. No iniciaremos otro cobro.", code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED" }, { status: 409 });
+      }
+      const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (!adminKey || !supabaseUrl || adminKey.startsWith("sb_publishable_")) {
+        return NextResponse.json({ error: "No pudimos guardar la suscripción previa para reconciliarla." }, { status: 503 });
+      }
+      const admin = createSupabaseClient(supabaseUrl, adminKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { error: persistError } = await admin.from("subscriptions").insert({
+        user_id: user.id,
+        payment_provider: "mercadopago",
+        mercadopago_preapproval_id: orphan.id,
+        mercadopago_external_reference: orphan.external_reference,
+        status: "incomplete",
+        current_period_end: null,
+        cancel_at_period_end: false,
+        mercadopago_preapproval_version: typeof orphan.version === "number" && Number.isSafeInteger(orphan.version)
+          ? orphan.version
+          : null,
+      });
+      if (persistError?.code === "23505") {
+        const { data: existing, error: existingError } = await admin.from("subscriptions")
+          .select("user_id,mercadopago_external_reference")
+          .eq("mercadopago_preapproval_id", orphan.id)
+          .maybeSingle();
+        if (existingError || existing?.user_id !== user.id || existing?.mercadopago_external_reference !== orphan.external_reference) {
+          return NextResponse.json({ error: "La suscripción previa no coincide con la cuenta autenticada." }, { status: 409 });
+        }
+      } else if (persistError) {
+        console.error("NOIR could not persist recovered Mercado Pago preapproval:", persistError);
+        return NextResponse.json({ error: "No pudimos reconciliar la suscripción previa. Inténtalo de nuevo." }, { status: 503 });
+      }
+      return NextResponse.json({ url: getSafeMercadoPagoCheckoutUrl(orphan.init_point), provider: "mercadopago", mode: "test", recovered: true });
     }
 
     const origin = getSiteOrigin();
