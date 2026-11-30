@@ -98,18 +98,18 @@ test("allows local development only with the explicitly isolated Supabase projec
   });
 });
 
-test("verifies the exact test seller ID and TEST account nickname", async () => {
+test("verifies the exact test seller ID and Mercado Libre test_user tag", async () => {
   await withTestEnvironment({ VERCEL_ENV: "preview" }, async () => {
     const originalFetch = globalThis.fetch;
     try {
       globalThis.fetch = async () => new Response(
-        JSON.stringify({ id: 123456789, nickname: "TEST45I5GYIH" }),
+        JSON.stringify({ id: 123456789, nickname: "ANY_NICKNAME", tags: ["test_user"] }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
       assert.equal(await verifyMercadoPagoTestCollector(), "match");
 
       globalThis.fetch = async () => new Response(
-        JSON.stringify({ id: 123456789, nickname: "SELLER_REAL_ACCOUNT" }),
+        JSON.stringify({ id: 123456789, nickname: "TEST_LOOKING_NAME", tags: ["user_info_verified"] }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
       assert.equal(await verifyMercadoPagoTestCollector(), "mismatch");
