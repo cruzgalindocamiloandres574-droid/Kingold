@@ -1085,7 +1085,7 @@ export default function Home() {
                     <label>PISTA DE AUDIO
                       <select value={String(selectedAudioIndex)} onChange={(event) => { setSelectedAudioIndex(Number(event.target.value)); setSourceIndex(0); setVideoState("loading"); }}>
                         <option value="0">{selected.audioLanguages?.includes("es-AR") ? "Audio original · Español rioplatense" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio original · Español" : selected.audioLanguages?.[0] ? "Audio original · " + selected.audioLanguages[0].toUpperCase() : "Audio de la fuente (idioma por verificar)"}</option>
-                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {track.language.toUpperCase()}</option>)}
+                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {typeof track.language === "string" ? track.language.toUpperCase() : "idioma por verificar"}</option>)}
                       </select>
                     </label>
                     <div className="playerLanguageNote">{selected.audioLanguages?.includes("es-AR") ? "Audio latino original (rioplatense); no es doblaje." : selected.hasLatinSpanish ? "Audio latino verificado" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio en español disponible" : "No hay una pista de español verificada para este título."}</div>
