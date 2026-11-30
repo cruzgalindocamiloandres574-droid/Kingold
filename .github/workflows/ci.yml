@@ -130,7 +130,20 @@ jobs:
           BEGIN
             SELECT COUNT(*) INTO v_member_count FROM public.movies
             WHERE published IS TRUE AND status = 'available' AND requires_premium IS TRUE;
-            RAISE NOTICE 'member-role diagnostic: current_user=%, is_admin=%, visible_premium_count=%', current_user, private.is_admin(), v_member_count;
+            RAISE NOTICE 'member-role diagnostic: current_user=%, is_admin=%, visible_premium_count=%, invalid_fallback_valid=%, invalid_fallback_eligible=%, bypassrls=%',
+              current_user,
+              private.is_admin(),
+              v_member_count,
+              private.is_valid_https_url('https://cdn.example:bad/fallback.mp4'),
+              private.premium_media_is_eligible(
+                'https://cdn.example/primary.mp4',
+                'https://cdn.example:bad/fallback.mp4',
+                NULL,
+                NULL,
+                NULL,
+                jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')
+              ),
+              (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user);
             IF v_member_count <> 1 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 1 valid title', v_member_count; END IF;
           END
           \$\$;
