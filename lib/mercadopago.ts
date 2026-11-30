@@ -99,14 +99,14 @@ export async function verifyMercadoPagoTestCollector(): Promise<MercadoPagoTestC
     });
     if (response.status === 401 || response.status === 403) return "invalid_credentials";
     if (!response.ok) return "unavailable";
-    const account = await response.json() as { id?: number | string; nickname?: string };
+    const account = await response.json() as { id?: number | string; tags?: string[] };
     if (account.id === undefined || account.id === null || String(account.id) === "") {
       return "unavailable";
     }
-    // Mercado Pago's test users are generated with a TEST-prefixed nickname.
-    // Require both the configured seller ID and this independent test-account
-    // marker; APP_USR alone cannot distinguish test from production tokens.
-    if (typeof account.nickname !== "string" || !/^TEST/i.test(account.nickname)) {
+    // Mercado Libre identifies generated test accounts with the explicit
+    // "test_user" tag in /users/me. A TEST-looking nickname alone is not a
+    // reliable environment signal, and APP_USR is shared by both token modes.
+    if (!Array.isArray(account.tags) || !account.tags.includes("test_user")) {
       return "mismatch";
     }
     return String(account.id) === config.testCollectorId ? "match" : "mismatch";
