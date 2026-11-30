@@ -51,6 +51,12 @@ BEGIN
     END IF;
   END LOOP;
 
+  -- This catalogue intentionally supports ASCII DNS names only. Reject
+  -- Punycode labels until IDNA validation is implemented end-to-end.
+  IF EXISTS (SELECT 1 FROM unnest(v_labels) AS label WHERE label ~* '^xn--') THEN
+    RETURN false;
+  END IF;
+
   -- WHATWG URL parsing treats a hostname whose final label parses as an IPv4
   -- number as an IPv4 candidate (including abbreviated forms such as 127.1).
   -- Reject candidates under this DNS-only policy, but allow digits in earlier
@@ -155,16 +161,7 @@ AS $function$
       OR private.is_valid_https_url(p_fallback_video_url)
       OR private.is_valid_https_url(p_audio_url)
       OR private.is_valid_https_url(p_external_embed_url)
-      OR EXISTS (
-        SELECT 1
-        FROM jsonb_array_elements(
-          CASE
-            WHEN jsonb_typeof(p_audio_tracks) = 'array' THEN p_audio_tracks
-            ELSE '[]'::jsonb
-          END
-        ) AS audio_track(value)
-        WHERE private.is_valid_https_url(audio_track.value->>'url')
-      )
+      OR (jsonb_typeof(p_audio_tracks) = 'array' AND private.is_valid_https_url(p_audio_tracks->0->>'url'))
     ),
     false
   );
