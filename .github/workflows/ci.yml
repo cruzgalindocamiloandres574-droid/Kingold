@@ -18,10 +18,12 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Check TypeScript and build
         run: npm run build
       - name: Lint
         run: npm run lint
+      - name: Test Stripe test-environment guard
+        run: npm run test:stripe-test-config
