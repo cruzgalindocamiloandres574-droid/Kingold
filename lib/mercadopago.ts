@@ -41,10 +41,15 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   // even if Preview credentials are accidentally copied into Production.
   // Support both Vercel Preview and Netlify deploy-preview/branch-deploy
   // contexts; local development remains guarded by isolated Supabase below.
+  const isExplicitProduction = process.env.VERCEL_ENV === "production"
+    || process.env.CONTEXT === "production";
   const isVercelPreview = process.env.VERCEL_ENV === "preview";
   const isNetlifyPreview = process.env.CONTEXT === "deploy-preview"
     || process.env.CONTEXT === "branch-deploy";
-  if (process.env.NODE_ENV === "production" && !isVercelPreview && !isNetlifyPreview) {
+  if (
+    process.env.NODE_ENV === "production"
+    && (isExplicitProduction || (!isVercelPreview && !isNetlifyPreview))
+  ) {
     return null;
   }
 
