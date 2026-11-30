@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { isStripeTestRuntimeAllowed } from "@/lib/stripe-test-guard";
 import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
 
@@ -100,6 +101,11 @@ async function syncLatestSubscription(stripe:Stripe, subscriptionId:string) {
 }
 
 export async function POST(request:Request) {
+  if (!isStripeTestRuntimeAllowed()) {
+    return NextResponse.json({
+      error: "El webhook de Stripe de prueba solo está disponible en un Preview con Supabase aislada.",
+    }, { status: 503 });
+  }
   const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!secret || !webhookSecret || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
