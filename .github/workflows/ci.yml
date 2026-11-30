@@ -130,7 +130,8 @@ jobs:
           BEGIN
             SELECT COUNT(*) INTO v_member_count FROM public.movies
             WHERE published IS TRUE AND status = 'available' AND requires_premium IS TRUE;
-            IF v_member_count <> 2 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 2', v_member_count; END IF;
+            RAISE NOTICE 'member-role diagnostic: current_user=%, is_admin=%, visible_premium_count=%', current_user, private.is_admin(), v_member_count;
+            IF v_member_count <> 1 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 1 valid title', v_member_count; END IF;
           END
           \$\$;
           RESET ROLE;
@@ -139,7 +140,8 @@ jobs:
           DECLARE v_checkout_count integer;
           BEGIN
             SELECT public.count_checkout_eligible_premium_content() INTO v_checkout_count;
-            IF v_checkout_count <> 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2', v_checkout_count; END IF;
+            RAISE NOTICE 'service-role diagnostic: current_user=%, checkout_eligible_count=%', current_user, v_checkout_count;
+            IF v_checkout_count <> 1 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 1 valid title', v_checkout_count; END IF;
           END
           \$\$;
           RESET ROLE;
@@ -152,6 +154,8 @@ jobs:
             v_metadata jsonb := '{\"commercial_reuse_permitted\":true,\"commercial_reuse_basis\":\"Commercial reuse permission and supporting evidence have been verified.\",\"license_basis\":\"Verified public-domain source\",\"license_url\":\"https://rights.example/license\"}'::jsonb;
           BEGIN
             IF private.is_valid_https_url('https://cdn.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid HTTPS URL rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/primary.mp4', 'https://cdn.example:bad/fallback.mp4', NULL, NULL, NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'Premium title with invalid fallback URL accepted by shared eligibility predicate'; END IF;
             IF private.is_valid_https_url('https://xn--a.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid Punycode host accepted'; END IF;
             IF private.is_valid_https_url('https://user@cdn.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'userinfo URL accepted'; END IF;
             IF private.is_valid_https_url('https://127.1/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'abbreviated IPv4 host accepted'; END IF;
