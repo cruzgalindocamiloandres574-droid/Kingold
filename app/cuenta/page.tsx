@@ -20,7 +20,7 @@ export default async function Account() {
   if (!user) redirect("/login");
   const {data:profile} = await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();
   const {data:subscription} = await supabase.from("subscriptions")
-    .select("status,current_period_end,stripe_customer_id,cancel_at_period_end,cancel_at,canceled_at,payment_provider,mercadopago_preapproval_id").eq("user_id",user.id)
+    .select("id,status,current_period_end,stripe_customer_id,cancel_at_period_end,cancel_at,canceled_at,payment_provider,mercadopago_preapproval_id").eq("user_id",user.id)
     .order("created_at",{ascending:false}).limit(1).maybeSingle();
 
   const {data:progressRows} = await supabase.from("watch_progress")
