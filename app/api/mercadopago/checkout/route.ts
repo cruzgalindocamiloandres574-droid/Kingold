@@ -345,7 +345,6 @@ export async function POST() {
         && parsedReference?.userId === user.id
         && String(orphan.collector_id || "") === config.testCollectorId
         && orphan.status === "pending"
-        && orphan.payer_email?.toLowerCase() === config.testPayerEmail?.toLowerCase()
         && orphan.auto_recurring?.frequency === 1
         && orphan.auto_recurring?.frequency_type === "months"
         && Number(orphan.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
