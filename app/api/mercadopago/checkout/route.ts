@@ -25,8 +25,9 @@ const BILLING_IN_PROGRESS = new Set([
 function isBlockingSubscription(subscription: { status: string; current_period_end?: string | null; canceled_at?: string | null }): boolean {
   if (!BILLING_IN_PROGRESS.has(subscription.status)) return false;
   if (subscription.status === "active" && subscription.canceled_at) {
-    return typeof subscription.current_period_end === "string"
-      && Date.parse(subscription.current_period_end) > Date.now();
+    if (typeof subscription.current_period_end !== "string") return false;
+    const periodEnd = Date.parse(subscription.current_period_end);
+    return !Number.isFinite(periodEnd) || periodEnd > Date.now();
   }
   return true;
 }
