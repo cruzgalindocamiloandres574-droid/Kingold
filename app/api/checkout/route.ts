@@ -8,18 +8,21 @@ export const runtime = "nodejs";
 async function getPremiumCatalogReadiness() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !key || key.startsWith("sb_publishable_")) return { configured: false, count: 0, error: null as unknown };
-  const admin = createSupabaseClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { count, error } = await admin.from("movies").select("id", { count: "exact", head: true })
-    .eq("published", true).eq("status", "available").eq("requires_premium", true)
-    .eq("content_metadata->>commercial_reuse_permitted", "true")
-    .not("content_metadata->>commercial_reuse_basis", "is", null)
-    .neq("content_metadata->>commercial_reuse_basis", "")
-    .not("content_metadata->>license_basis", "is", null)
-    .neq("content_metadata->>license_basis", "")
-    .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
-    .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
-  return { configured: true, count: count || 0, error };
+  if (!url || !key || key.startsWith("sb_publishable_")) {
+    return { configured: false, count: 0, error: null as unknown };
+  }
+
+  const admin = createSupabaseClient(url, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data, error } = await admin.rpc("count_checkout_eligible_premium_content");
+  const parsedCount = Number(data);
+
+  return {
+    configured: true,
+    count: Number.isFinite(parsedCount) ? Math.max(0, Math.trunc(parsedCount)) : 0,
+    error,
+  };
 }
 
 export async function GET() {
