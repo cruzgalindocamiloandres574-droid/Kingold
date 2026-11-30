@@ -95,9 +95,15 @@ export async function verifyMercadoPagoTestCollector(): Promise<MercadoPagoTestC
     });
     if (response.status === 401 || response.status === 403) return "invalid_credentials";
     if (!response.ok) return "unavailable";
-    const account = await response.json() as { id?: number | string };
+    const account = await response.json() as { id?: number | string; nickname?: string };
     if (account.id === undefined || account.id === null || String(account.id) === "") {
       return "unavailable";
+    }
+    // Mercado Pago's test users are generated with a TEST-prefixed nickname.
+    // Require both the configured seller ID and this independent test-account
+    // marker; APP_USR alone cannot distinguish test from production tokens.
+    if (typeof account.nickname !== "string" || !/^TEST/i.test(account.nickname)) {
+      return "mismatch";
     }
     return String(account.id) === config.testCollectorId ? "match" : "mismatch";
   } catch {
