@@ -39,7 +39,7 @@ Referencias: [Términos de Vercel — Hobby](https://vercel.com/legal/terms), [N
 
 ## Requisitos
 
-- Node.js 22 o superior (CI usa Node 22; mantener una versión compatible con los SDK de Supabase).
+- Node.js 22.6 o superior (los scripts de prueba usan `--experimental-strip-types`; CI usa Node 22).
 - npm.
 - Proyecto Supabase.
 - Cuenta de Mercado Pago Developers para credenciales de prueba. Stripe queda disponible como integración heredada de pruebas.
