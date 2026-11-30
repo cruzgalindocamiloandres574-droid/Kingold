@@ -87,8 +87,8 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
           INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
           VALUES
-            ('https://cdn.example/eligible.mp4',NULL,'{\\"commercial_reuse_permitted\\":true,\\"commercial_reuse_basis\\":\\"Commercial reuse permission and supporting evidence have been verified.\\",\\"license_basis\\":\\"Verified public-domain source\\",\\"license_url\\":\\"https://rights.example/license\\"}'::jsonb,true,true,'available'),
-            ('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4','{\\"commercial_reuse_permitted\\":true,\\"commercial_reuse_basis\\":\\"Commercial reuse permission and supporting evidence have been verified.\\",\\"license_basis\\":\\"Verified public-domain source\\",\\"license_url\\":\\"https://rights.example/license\\"}'::jsonb,true,true,'available');
+            ('https://cdn.example/eligible.mp4',NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license'),true,true,'available'),
+            ('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license'),true,true,'available');
           "
       - name: Verify service-role readiness count matches entitled member catalogue
         run: |
@@ -117,6 +117,7 @@ jobs:
       - name: Verify admin Premium write policy
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          SET app.is_admin = 'true';
           SET ROLE authenticated;
           DO \$\$
           DECLARE
