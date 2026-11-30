@@ -82,6 +82,34 @@ jobs:
         run: |
           docker cp supabase/migrations/20261129050000_align_admin_premium_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/admin-premium-policy.sql"
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/admin-premium-policy.sql
+      - name: Verify admin Premium write policy
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          SET app.is_admin = 'true';
+          SET ROLE authenticated;
+          DO \$\$
+          DECLARE
+            v_metadata jsonb := '{\"commercial_reuse_permitted\":true,\"commercial_reuse_basis\":\"Commercial reuse permission and supporting evidence have been verified.\",\"license_basis\":\"Verified public-domain source\",\"license_url\":\"https://rights.example/license\"}'::jsonb;
+          BEGIN
+            BEGIN
+              INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
+              VALUES ('https://cdn.example/video.mp4','https://cdn.example:bad/fallback.mp4',v_metadata,true,true,'available');
+              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin insert policy';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+            INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
+            VALUES ('https://cdn.example/video.mp4',v_metadata,true,true,'available');
+            BEGIN
+              UPDATE public.movies SET fallback_video_url = 'https://cdn.example:bad/fallback.mp4';
+              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin update policy';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+          END
+          \$\$;
+          RESET ROLE;
+          "
       - name: Seed Premium member-visibility fixture
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
@@ -110,34 +138,6 @@ jobs:
           BEGIN
             SELECT public.count_checkout_eligible_premium_content() INTO v_checkout_count;
             IF v_checkout_count <> 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2', v_checkout_count; END IF;
-          END
-          \$\$;
-          RESET ROLE;
-          "
-      - name: Verify admin Premium write policy
-        run: |
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
-          SET app.is_admin = 'true';
-          SET ROLE authenticated;
-          DO \$\$
-          DECLARE
-            v_metadata jsonb := '{\"commercial_reuse_permitted\":true,\"commercial_reuse_basis\":\"Commercial reuse permission and supporting evidence have been verified.\",\"license_basis\":\"Verified public-domain source\",\"license_url\":\"https://rights.example/license\"}'::jsonb;
-          BEGIN
-            BEGIN
-              INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
-              VALUES ('https://cdn.example/video.mp4','https://cdn.example:bad/fallback.mp4',v_metadata,true,true,'available');
-              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin insert policy';
-            EXCEPTION WHEN insufficient_privilege THEN
-              NULL;
-            END;
-            INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
-            VALUES ('https://cdn.example/video.mp4',v_metadata,true,true,'available');
-            BEGIN
-              UPDATE public.movies SET fallback_video_url = 'https://cdn.example:bad/fallback.mp4';
-              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin update policy';
-            EXCEPTION WHEN insufficient_privilege THEN
-              NULL;
-            END;
           END
           \$\$;
           RESET ROLE;
