@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { getMercadoPagoConfig, mercadoPagoRequest } from "@/lib/mercadopago";
+import { getMercadoPagoConfig, mercadoPagoRequest, parseNOIRExternalReference } from "@/lib/mercadopago";
 
 export const runtime = "nodejs";
 
@@ -40,7 +40,7 @@ export async function POST() {
     if (authError || !user) return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
 
     const { data: subscription, error: lookupError } = await supabase.from("subscriptions")
-      .select("mercadopago_preapproval_id,current_period_end,status,cancel_at_period_end,canceled_at")
+      .select("mercadopago_preapproval_id,mercadopago_external_reference,current_period_end,status,cancel_at_period_end,canceled_at")
       .eq("user_id", user.id)
       .eq("payment_provider", "mercadopago")
       .not("mercadopago_preapproval_id", "is", null)
@@ -178,6 +178,18 @@ export async function POST() {
 
     if (!synchronized) {
       return NextResponse.json({ error: "La suscripción cambió durante la cancelación. Vuelve a intentarlo para sincronizar el estado." }, { status: 503 });
+    }
+
+    const parsedReference = parseNOIRExternalReference(subscription.mercadopago_external_reference);
+    if (parsedReference) {
+      const { error: releaseError } = await admin.from("checkout_attempts")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("attempt_id", parsedReference.attemptId);
+      if (releaseError) {
+        console.error("NOIR Mercado Pago checkout lock release after cancellation failed:", releaseError);
+        return NextResponse.json({ error: "La cancelación se confirmó, pero no pudimos liberar el intento de pago. Vuelve a intentarlo." }, { status: 503 });
+      }
     }
 
     return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", siteOrigin), 303);
