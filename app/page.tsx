@@ -239,8 +239,8 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     duration: movie.duration ? String(movie.duration) : movie.runtime_minutes ? String(movie.runtime_minutes) + " min" : "—",
     synopsis: String(movie.synopsis || ""),
     posterUrl: String(movie.poster_url || ""),
-    videoUrl: movie.video_url ? String(movie.video_url) : undefined,
-    fallbackVideoUrl: movie.fallback_video_url ? String(movie.fallback_video_url) : undefined,
+    videoUrl: String(movie.video_url ?? "").trim() || undefined,
+    fallbackVideoUrl: String(movie.fallback_video_url ?? "").trim() || undefined,
     audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
     readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
     externalEmbedUrl: metadata && typeof metadata.external_embed_url === "string" ? metadata.external_embed_url : undefined,
@@ -261,7 +261,19 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     license: String(movie.license || "Licencia por confirmar"),
     credit: String(movie.credit || ""),
     sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
-    audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks as Film["audioTracks"] : [],
+    audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks.map((value, index) => {
+      const track = value && typeof value === "object"
+        ? value as Record<string, unknown>
+        : {};
+      return {
+        label: typeof track.label === "string" && track.label.trim()
+          ? track.label.trim()
+          : "Pista " + (index + 1),
+        language: typeof track.language === "string" ? track.language : "",
+        url: typeof track.url === "string" ? track.url.trim() : "",
+        verified: track.verified === true,
+      };
+    }) : [],
     subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
     audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
     audioChapters: parseAudioChapters(metadata),
