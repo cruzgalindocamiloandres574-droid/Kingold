@@ -63,6 +63,7 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `STRIPE_SECRET_KEY`: clave secreta de Stripe. Mantén una clave de prueba hasta completar validaciones y aprobar el lanzamiento. El backend conserva compatibilidad con el nombre heredado `stripe_secret_client`; para instalaciones nuevas usa `STRIPE_SECRET_KEY`.
 - `STRIPE_WEBHOOK_SECRET`: secreto de firma del webhook.
 - `STRIPE_PRICE_ID`: identificador del precio de suscripción.
+- `STRIPE_TEST_SUPABASE_PROJECT_REF`: ref de un proyecto Supabase separado, cuyo dominio debe coincidir exactamente con `NEXT_PUBLIC_SUPABASE_URL`; nunca uses la ref de Producción.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
 - `CRON_SECRET`: secreto **obligatorio** en producción para autorizar las dos importaciones programadas de Vercel. Sin esta variable, las rutas de Cron responden `401`.
 
@@ -116,7 +117,7 @@ El webhook debe escuchar estos eventos:
 - `invoice.paid`
 - `invoice.payment_failed`
 
-Prueba el flujo completo en modo test antes de activar cobros reales. El bloqueo de Checkout expira automáticamente; no borres manualmente registros de intentos para resolver una sesión todavía abierta.
+Stripe Checkout, el portal y el webhook de prueba se deshabilitan en Vercel/Netlify Production. Para probarlos, configura `STRIPE_TEST_SUPABASE_PROJECT_REF` con una ref distinta de la base pública y apunta `NEXT_PUBLIC_SUPABASE_URL`, la clave publicable y la clave secreta/service-role a ese mismo proyecto aislado. En Vercel solo se permite `VERCEL_ENV=preview`; en Netlify, `CONTEXT=deploy-preview` o `branch-deploy`. Las claves deben ser de prueba (`sk_test_` o `rk_test_`), y también se exige el secreto de firma del webhook y un precio de prueba. Aun cuando las claves de Stripe sean de prueba, no deben procesar suscripciones contra Supabase Production: el webhook escribe el estado de facturación y podría conceder acceso Premium en la base real.\n\nPrueba el flujo completo en modo test antes de activar cobros reales. El bloqueo de Checkout expira automáticamente; no borres manualmente registros de intentos para resolver una sesión todavía abierta.
 
 ## Repositorio
 
