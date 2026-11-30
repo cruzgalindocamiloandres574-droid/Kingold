@@ -1,4 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { addOneMonthPreservingLocalTime } from "@/lib/billing-period";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getMercadoPagoConfig,
@@ -102,7 +103,8 @@ function getInvoicePeriodEnd(
 ): string | null {
   // Anchor entitlement to this specific invoice's debit date, not the
   // subscription-wide next_payment_date (which can belong to a later cycle).
-  // NOIR currently sells only a one-month recurring period.
+  // Preserve the provider's local calendar date/time and offset when adding
+  // one month; converting to UTC first can shift the billing day at midnight.
   if (
     preapproval.auto_recurring?.frequency !== 1
     || preapproval.auto_recurring?.frequency_type !== "months"
@@ -111,20 +113,7 @@ function getInvoicePeriodEnd(
     return null;
   }
 
-  const debitTimestamp = Date.parse(invoice.debit_date);
-  if (!Number.isFinite(debitTimestamp)) return null;
-
-  const periodEnd = new Date(debitTimestamp);
-  const originalDay = periodEnd.getUTCDate();
-  periodEnd.setUTCDate(1);
-  periodEnd.setUTCMonth(periodEnd.getUTCMonth() + 1);
-  const lastDayOfTargetMonth = new Date(Date.UTC(
-    periodEnd.getUTCFullYear(),
-    periodEnd.getUTCMonth() + 1,
-    0,
-  )).getUTCDate();
-  periodEnd.setUTCDate(Math.min(originalDay, lastDayOfTargetMonth));
-  return periodEnd.toISOString();
+  return addOneMonthPreservingLocalTime(invoice.debit_date);
 }
 
 function getEventDataId(request: NextRequest): string | null {
