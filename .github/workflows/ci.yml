@@ -25,6 +25,8 @@ jobs:
         run: npm run build
       - name: Lint
         run: npm run lint
+      - name: Test billing period timezone arithmetic
+        run: npm run test:billing-period
 
   validate-supabase-migration:
     runs-on: ubuntu-latest
