@@ -129,7 +129,12 @@ jobs:
           SET ROLE authenticated;
           DO \$\$
           DECLARE
-            v_metadata jsonb := '{"commercial_reuse_permitted":true,"commercial_reuse_basis":"Commercial reuse permission and supporting evidence have been verified.","license_basis":"Verified public-domain source","license_url":"https://rights.example/license"}'::jsonb;
+            v_metadata jsonb := jsonb_build_object(
+              'commercial_reuse_permitted', 'true',
+              'commercial_reuse_basis', 'Commercial reuse permission and supporting evidence have been verified.',
+              'license_basis', 'Verified public-domain source',
+              'license_url', 'https://rights.example/license'
+            );
             v_member_count integer;
             v_valid_visible_count integer;
             v_invalid_visible_count integer;
