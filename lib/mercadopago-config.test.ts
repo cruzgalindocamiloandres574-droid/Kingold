@@ -79,6 +79,15 @@ test("blocks Mercado Pago tests on Netlify Production", async () => {
   });
 });
 
+test("blocks mixed platform contexts when either platform explicitly reports Production", async () => {
+  await withTestEnvironment({ VERCEL_ENV: "production", CONTEXT: "branch-deploy" }, () => {
+    assert.equal(getMercadoPagoConfig(), null);
+  });
+  await withTestEnvironment({ VERCEL_ENV: "preview", CONTEXT: "production" }, () => {
+    assert.equal(getMercadoPagoConfig(), null);
+  });
+});
+
 test("allows local development only with the explicitly isolated Supabase project", async () => {
   await withTestEnvironment({ NODE_ENV: "development" }, () => {
     assert.equal(getMercadoPagoConfig()?.testCollectorId, "123456789");
