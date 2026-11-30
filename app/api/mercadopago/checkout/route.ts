@@ -452,6 +452,10 @@ export async function POST() {
           || latestStoredPreapproval.status !== "pending"
           || latestStoredPreapproval.external_reference !== storedReference
           || String(latestStoredPreapproval.collector_id || "") !== config.testCollectorId
+          || latestStoredPreapproval.auto_recurring?.frequency !== 1
+          || latestStoredPreapproval.auto_recurring?.frequency_type !== "months"
+          || Number(latestStoredPreapproval.auto_recurring?.transaction_amount) !== MERCADOPAGO_MONTHLY_AMOUNT_COP
+          || latestStoredPreapproval.auto_recurring?.currency_id !== MERCADOPAGO_CURRENCY
           || !latestCheckoutUrl
         ) {
           return NextResponse.json({
@@ -560,6 +564,10 @@ export async function POST() {
         || latestOrphan.status !== "pending"
         || String(latestOrphan.collector_id || "") !== config.testCollectorId
         || latestOrphan.external_reference !== orphan.external_reference
+        || latestOrphan.auto_recurring?.frequency !== 1
+        || latestOrphan.auto_recurring?.frequency_type !== "months"
+        || Number(latestOrphan.auto_recurring?.transaction_amount) !== MERCADOPAGO_MONTHLY_AMOUNT_COP
+        || latestOrphan.auto_recurring?.currency_id !== MERCADOPAGO_CURRENCY
         || !latestCheckoutUrl
       ) {
         return NextResponse.json({
