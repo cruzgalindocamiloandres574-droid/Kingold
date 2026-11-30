@@ -20,7 +20,7 @@ const ENV_KEYS = [
 
 const projectRef = "aaaaaaaaaaaaaaaaaaaa";
 
-function withTestEnvironment<T>(overrides: Record<string, string | undefined>, run: () => T): T {
+async function withTestEnvironment<T>(overrides: Record<string, string | undefined>, run: () => T | Promise<T>): Promise<T> {
   const previous = new Map<string, string | undefined>();
   for (const key of ENV_KEYS) {
     previous.set(key, process.env[key]);
@@ -42,7 +42,7 @@ function withTestEnvironment<T>(overrides: Record<string, string | undefined>, r
   });
 
   try {
-    return run();
+    return await run();
   } finally {
     for (const key of ENV_KEYS) {
       const value = previous.get(key);
@@ -52,45 +52,45 @@ function withTestEnvironment<T>(overrides: Record<string, string | undefined>, r
   }
 }
 
-test("blocks Mercado Pago tests on Vercel Production", () => {
-  withTestEnvironment({ VERCEL_ENV: "production" }, () => {
+test("blocks Mercado Pago tests on Vercel Production", async () => {
+  await withTestEnvironment({ VERCEL_ENV: "production" }, () => {
     assert.equal(getMercadoPagoConfig(), null);
   });
 });
 
-test("allows Mercado Pago tests on Vercel Preview with a separate Supabase project", () => {
-  withTestEnvironment({ VERCEL_ENV: "preview" }, () => {
+test("allows Mercado Pago tests on Vercel Preview with a separate Supabase project", async () => {
+  await withTestEnvironment({ VERCEL_ENV: "preview" }, () => {
     assert.equal(getMercadoPagoConfig()?.testCollectorId, "123456789");
   });
 });
 
-test("allows Mercado Pago tests on Netlify deploy previews and branch deploys", () => {
-  withTestEnvironment({ CONTEXT: "deploy-preview" }, () => {
+test("allows Mercado Pago tests on Netlify deploy previews and branch deploys", async () => {
+  await withTestEnvironment({ CONTEXT: "deploy-preview" }, () => {
     assert.equal(getMercadoPagoConfig()?.testCollectorId, "123456789");
   });
-  withTestEnvironment({ CONTEXT: "branch-deploy" }, () => {
+  await withTestEnvironment({ CONTEXT: "branch-deploy" }, () => {
     assert.equal(getMercadoPagoConfig()?.testCollectorId, "123456789");
   });
 });
 
-test("blocks Mercado Pago tests on Netlify Production", () => {
-  withTestEnvironment({ CONTEXT: "production" }, () => {
+test("blocks Mercado Pago tests on Netlify Production", async () => {
+  await withTestEnvironment({ CONTEXT: "production" }, () => {
     assert.equal(getMercadoPagoConfig(), null);
   });
 });
 
-test("allows local development only with the explicitly isolated Supabase project", () => {
-  withTestEnvironment({ NODE_ENV: "development" }, () => {
+test("allows local development only with the explicitly isolated Supabase project", async () => {
+  await withTestEnvironment({ NODE_ENV: "development" }, () => {
     assert.equal(getMercadoPagoConfig()?.testCollectorId, "123456789");
   });
-  withTestEnvironment({
+  await withTestEnvironment({
     NODE_ENV: "development",
     MERCADOPAGO_TEST_SUPABASE_PROJECT_REF: "ptnmewclkvgbzfrlvdow",
     NEXT_PUBLIC_SUPABASE_URL: "https://ptnmewclkvgbzfrlvdow.supabase.co",
   }, () => {
     assert.equal(getMercadoPagoConfig(), null);
   });
-  withTestEnvironment({
+  await withTestEnvironment({
     NODE_ENV: "development",
     MERCADOPAGO_TEST_SUPABASE_PROJECT_REF: "",
   }, () => {
