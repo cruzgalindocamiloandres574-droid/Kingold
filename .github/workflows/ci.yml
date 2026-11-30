@@ -144,7 +144,9 @@ jobs:
                 jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')
               ),
               (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user);
-            IF v_member_count <> 1 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 1 valid title', v_member_count; END IF;
+            IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4',NULL,NULL,NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')) IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback media accepted by Premium predicate'; END IF;
+            IF v_member_count <> 2 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 2 valid titles', v_member_count; END IF;
           END
           \$\$;
           RESET ROLE;
@@ -154,7 +156,7 @@ jobs:
           BEGIN
             SELECT public.count_checkout_eligible_premium_content() INTO v_checkout_count;
             RAISE NOTICE 'service-role diagnostic: current_user=%, checkout_eligible_count=%', current_user, v_checkout_count;
-            IF v_checkout_count <> 1 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 1 valid title', v_checkout_count; END IF;
+            IF v_checkout_count <> 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2 valid titles', v_checkout_count; END IF;
           END
           \$\$;
           RESET ROLE;
