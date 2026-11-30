@@ -326,7 +326,7 @@ export async function POST() {
     const providerSearch = await mercadoPagoRequest<{
       results?: PreapprovalCreation[];
       paging?: { total?: number };
-    }>(`/preapproval/search?q=${encodeURIComponent(user.id)}&limit=100&offset=0`, { method: "GET" });
+    }>(`/preapproval/search?payer_email=${encodeURIComponent(config.testPayerEmail)}&limit=100&offset=0`, { method: "GET" });
     const providerResults = Array.isArray(providerSearch.results) ? providerSearch.results : [];
     const matchingPreapprovals = providerResults.filter((item) => {
       const parsed = parseNOIRExternalReference(item.external_reference);
