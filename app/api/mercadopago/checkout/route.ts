@@ -373,7 +373,7 @@ export async function POST() {
     if (staleIncomplete && await reconcileAbandonedPreapprovalIfProviderCanceled(staleIncomplete, user.id)) {
       const { data: refreshedSubscriptions, error: refreshError } = await supabase
         .from("subscriptions")
-        .select("status,current_period_end,canceled_at")
+        .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(25);
