@@ -162,7 +162,7 @@ export default function Plans() {
         <Link href={"/login?next=" + encodeURIComponent("/planes?checkout=1")}>Iniciar sesión</Link>
       </p>
       <p className="note">
-        Mercado Pago está previsto en modo de prueba. No se permiten cobros reales desde NOIR VAULT. La membresía solo se habilitará cuando se configuren credenciales de prueba, se validen las notificaciones y exista contenido con derechos comerciales verificados.
+        Mercado Pago y Stripe solo pueden iniciar pagos con credenciales de prueba desde NOIR VAULT. No se permiten cobros reales. La membresía solo se habilitará cuando se configuren y validen las notificaciones del proveedor correspondiente y exista contenido con derechos comerciales verificados.
       </p>
     </main>
   );
