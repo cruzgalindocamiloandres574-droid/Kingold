@@ -75,7 +75,7 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `MERCADOPAGO_TEST_ACCESS_TOKEN`: Access Token del bloque Credenciales de prueba de la aplicación de Mercado Pago.
 - `MERCADOPAGO_WEBHOOK_SECRET`: firma secreta para validar las notificaciones de Mercado Pago.
 - `MERCADOPAGO_TEST_COLLECTOR_ID`: User ID numérico de la cuenta vendedora de prueba, que el backend compara con el `collector_id` devuelto por Mercado Pago antes de mostrar el checkout.
-- `MERCADOPAGO_TEST_PAYER_EMAIL`: correo de la cuenta compradora de prueba de Mercado Pago. No se usa el correo real de la cuenta NOIR VAULT para el checkout de pruebas.
+- `MERCADOPAGO_TEST_PAYER_EMAIL`: correo de una cuenta compradora de prueba de Mercado Pago, con dominio `@testuser.com` (por ejemplo, `testuser123456789@testuser.com`). El backend deshabilita el checkout si el correo no pertenece a ese dominio; nunca uses el correo personal del usuario de NOIR VAULT.
 - `MERCADOPAGO_TEST_SUPABASE_PROJECT_REF`: identificador de un proyecto Supabase aislado para pruebas. También en desarrollo local debe ser distinto del proyecto de Production. En Vercel, la integración de prueba solo se permite en Preview; en Netlify, únicamente en `deploy-preview` o `branch-deploy`. En cualquiera de esos entornos configura la URL, clave publicable y clave secreta/service-role del mismo proyecto aislado; nunca reutilices las claves de Production.
 - `MERCADOPAGO_TEST_CHECKOUT_ENABLED`: debe permanecer `false` hasta completar la configuración y aprobar las pruebas.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
