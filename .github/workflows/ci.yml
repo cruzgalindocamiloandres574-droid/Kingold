@@ -59,12 +59,14 @@ jobs:
             v_metadata jsonb := '{\"commercial_reuse_permitted\":true,\"commercial_reuse_basis\":\"Commercial reuse permission and supporting evidence have been verified.\",\"license_basis\":\"Verified public-domain source\",\"license_url\":\"https://rights.example/license\"}'::jsonb;
           BEGIN
             IF private.is_valid_https_url('https://cdn.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid HTTPS URL rejected'; END IF;
+            IF private.is_valid_https_url('https://xn--a.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid Punycode host accepted'; END IF;
             IF private.is_valid_https_url('https://user@cdn.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'userinfo URL accepted'; END IF;
             IF private.is_valid_https_url('https://127.1/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'abbreviated IPv4 host accepted'; END IF;
             IF private.is_valid_https_url('https://' || repeat('a',64) || '.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'overlong DNS label accepted'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, '{\"url\":\"http://insecure.example/audio.mp3\"}'::jsonb, NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'non-array audio_tracks accepted'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, '[\"http://insecure.example/audio.mp3\"]'::jsonb, NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'non-object audio track accepted'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, '[{\"url\":\"https://cdn.example/audio.mp3\"}]'::jsonb, NULL, v_metadata) IS NOT TRUE THEN RAISE EXCEPTION 'valid Premium media rejected'; END IF;
+            IF private.premium_media_is_eligible(NULL, NULL, NULL, '[{\"label\":\"Intro\"},{\"url\":\"https://cdn.example/audio.mp3\"}]'::jsonb, NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'track-only title without a first playable track accepted'; END IF;
           END
           \$\$;
           "
