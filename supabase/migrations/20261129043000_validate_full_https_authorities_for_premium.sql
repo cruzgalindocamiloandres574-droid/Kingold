@@ -62,9 +62,225 @@ BEGIN
   -- Reject candidates under this DNS-only policy, but allow digits in earlier
   -- labels and ordinary names such as cdn123.example.
   v_last_label := v_labels[array_length(v_labels, 1)];
-  IF v_last_label ~ '^[1-9][0-9]*$'
-    OR v_last_label ~ '^0[0-7]*$'
-    OR v_last_label ~* '^0x[0-9a-f]*$'
+  IF v_last_label ~ '^[0-9]+
+    RETURN false;
+  END IF;
+
+  v_port := v_parts[2];
+  IF v_port IS NOT NULL THEN
+    v_port := LTRIM(v_port, '0');
+    IF v_port = '' THEN
+      v_port := '0';
+    END IF;
+    IF LENGTH(v_port) > 5 OR v_port::integer > 65535 THEN
+      RETURN false;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_valid_https_url(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_valid_https_url(text)
+  TO anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.premium_media_is_eligible(
+  p_video_url text,
+  p_fallback_video_url text,
+  p_audio_url text,
+  p_audio_tracks jsonb,
+  p_external_embed_url text,
+  p_content_metadata jsonb
+)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+SET search_path = ''
+AS $function$
+  SELECT COALESCE(
+    p_content_metadata->>'commercial_reuse_permitted' = 'true'
+    AND length(BTRIM(COALESCE(p_content_metadata->>'commercial_reuse_basis', ''))) >= 40
+    AND NULLIF(BTRIM(p_content_metadata->>'license_basis'), '') IS NOT NULL
+
+    AND (
+      private.is_valid_https_url(p_content_metadata->>'license_url')
+      OR private.is_valid_https_url(p_content_metadata->>'rights_evidence_url')
+      OR private.is_valid_https_url(p_content_metadata->>'source_page_url')
+    )
+
+    AND (
+      NULLIF(BTRIM(p_content_metadata->>'license_url'), '') IS NULL
+      OR private.is_valid_https_url(p_content_metadata->>'license_url')
+    )
+    AND (
+      NULLIF(BTRIM(p_content_metadata->>'rights_evidence_url'), '') IS NULL
+      OR private.is_valid_https_url(p_content_metadata->>'rights_evidence_url')
+    )
+    AND (
+      NULLIF(BTRIM(p_content_metadata->>'source_page_url'), '') IS NULL
+      OR private.is_valid_https_url(p_content_metadata->>'source_page_url')
+    )
+
+    AND (
+      NULLIF(BTRIM(p_video_url), '') IS NULL
+      OR private.is_valid_https_url(p_video_url)
+    )
+    AND (
+      NULLIF(BTRIM(p_fallback_video_url), '') IS NULL
+      OR private.is_valid_https_url(p_fallback_video_url)
+    )
+    AND (
+      NULLIF(BTRIM(p_audio_url), '') IS NULL
+      OR private.is_valid_https_url(p_audio_url)
+    )
+    AND (
+      NULLIF(BTRIM(p_external_embed_url), '') IS NULL
+      OR private.is_valid_https_url(p_external_embed_url)
+    )
+    AND (p_audio_tracks IS NULL OR jsonb_typeof(p_audio_tracks) = 'array')
+    AND NOT EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(
+        CASE
+          WHEN jsonb_typeof(p_audio_tracks) = 'array' THEN p_audio_tracks
+          ELSE '[]'::jsonb
+        END
+      ) AS audio_track(value)
+      WHERE jsonb_typeof(audio_track.value) <> 'object'
+        OR NOT private.is_valid_https_url(audio_track.value->>'url')
+    )
+
+    AND (
+      private.is_valid_https_url(p_video_url)
+      OR private.is_valid_https_url(p_fallback_video_url)
+      OR private.is_valid_https_url(p_audio_url)
+      OR private.is_valid_https_url(p_external_embed_url)
+      OR (jsonb_typeof(p_audio_tracks) = 'array' AND private.is_valid_https_url(p_audio_tracks->0->>'url'))
+    ),
+    false
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.premium_media_is_eligible(
+  text, text, text, jsonb, text, jsonb
+) FROM PUBLIC;
+GRANT USAGE ON SCHEMA private TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.premium_media_is_eligible(
+  text, text, text, jsonb, text, jsonb
+) TO anon, authenticated, service_role;
+
+    OR v_last_label ~* '^0x[0-9a-f]*
+    RETURN false;
+  END IF;
+
+  v_port := v_parts[2];
+  IF v_port IS NOT NULL THEN
+    v_port := LTRIM(v_port, '0');
+    IF v_port = '' THEN
+      v_port := '0';
+    END IF;
+    IF LENGTH(v_port) > 5 OR v_port::integer > 65535 THEN
+      RETURN false;
+    END IF;
+  END IF;
+
+  RETURN true;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.is_valid_https_url(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION private.is_valid_https_url(text)
+  TO anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION private.premium_media_is_eligible(
+  p_video_url text,
+  p_fallback_video_url text,
+  p_audio_url text,
+  p_audio_tracks jsonb,
+  p_external_embed_url text,
+  p_content_metadata jsonb
+)
+RETURNS boolean
+LANGUAGE sql
+IMMUTABLE
+PARALLEL SAFE
+SET search_path = ''
+AS $function$
+  SELECT COALESCE(
+    p_content_metadata->>'commercial_reuse_permitted' = 'true'
+    AND length(BTRIM(COALESCE(p_content_metadata->>'commercial_reuse_basis', ''))) >= 40
+    AND NULLIF(BTRIM(p_content_metadata->>'license_basis'), '') IS NOT NULL
+
+    AND (
+      private.is_valid_https_url(p_content_metadata->>'license_url')
+      OR private.is_valid_https_url(p_content_metadata->>'rights_evidence_url')
+      OR private.is_valid_https_url(p_content_metadata->>'source_page_url')
+    )
+
+    AND (
+      NULLIF(BTRIM(p_content_metadata->>'license_url'), '') IS NULL
+      OR private.is_valid_https_url(p_content_metadata->>'license_url')
+    )
+    AND (
+      NULLIF(BTRIM(p_content_metadata->>'rights_evidence_url'), '') IS NULL
+      OR private.is_valid_https_url(p_content_metadata->>'rights_evidence_url')
+    )
+    AND (
+      NULLIF(BTRIM(p_content_metadata->>'source_page_url'), '') IS NULL
+      OR private.is_valid_https_url(p_content_metadata->>'source_page_url')
+    )
+
+    AND (
+      NULLIF(BTRIM(p_video_url), '') IS NULL
+      OR private.is_valid_https_url(p_video_url)
+    )
+    AND (
+      NULLIF(BTRIM(p_fallback_video_url), '') IS NULL
+      OR private.is_valid_https_url(p_fallback_video_url)
+    )
+    AND (
+      NULLIF(BTRIM(p_audio_url), '') IS NULL
+      OR private.is_valid_https_url(p_audio_url)
+    )
+    AND (
+      NULLIF(BTRIM(p_external_embed_url), '') IS NULL
+      OR private.is_valid_https_url(p_external_embed_url)
+    )
+    AND (p_audio_tracks IS NULL OR jsonb_typeof(p_audio_tracks) = 'array')
+    AND NOT EXISTS (
+      SELECT 1
+      FROM jsonb_array_elements(
+        CASE
+          WHEN jsonb_typeof(p_audio_tracks) = 'array' THEN p_audio_tracks
+          ELSE '[]'::jsonb
+        END
+      ) AS audio_track(value)
+      WHERE jsonb_typeof(audio_track.value) <> 'object'
+        OR (NULLIF(BTRIM(audio_track.value->>'url'), '') IS NOT NULL
+          AND NOT private.is_valid_https_url(audio_track.value->>'url'))
+    )
+
+    AND (
+      private.is_valid_https_url(p_video_url)
+      OR private.is_valid_https_url(p_fallback_video_url)
+      OR private.is_valid_https_url(p_audio_url)
+      OR private.is_valid_https_url(p_external_embed_url)
+      OR (jsonb_typeof(p_audio_tracks) = 'array' AND private.is_valid_https_url(p_audio_tracks->0->>'url'))
+    ),
+    false
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.premium_media_is_eligible(
+  text, text, text, jsonb, text, jsonb
+) FROM PUBLIC;
+GRANT USAGE ON SCHEMA private TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION private.premium_media_is_eligible(
+  text, text, text, jsonb, text, jsonb
+) TO anon, authenticated, service_role;
+
   THEN
     RETURN false;
   END IF;
