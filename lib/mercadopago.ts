@@ -39,8 +39,12 @@ function isIsolatedMercadoPagoTestDatabase(): boolean {
 export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   // Test subscriptions must never be enabled on a production deployment,
   // even if Preview credentials are accidentally copied into Production.
-  // Vercel exposes VERCEL_ENV at runtime ("preview", "production", etc.).
-  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") {
+  // Support both Vercel Preview and Netlify deploy-preview/branch-deploy
+  // contexts; local development remains guarded by isolated Supabase below.
+  const isVercelPreview = process.env.VERCEL_ENV === "preview";
+  const isNetlifyPreview = process.env.CONTEXT === "deploy-preview"
+    || process.env.CONTEXT === "branch-deploy";
+  if (process.env.NODE_ENV === "production" && !isVercelPreview && !isNetlifyPreview) {
     return null;
   }
 
