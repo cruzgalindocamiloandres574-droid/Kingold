@@ -21,6 +21,15 @@ const BILLING_IN_PROGRESS = new Set([
   "incomplete",
 ]);
 
+function isBlockingSubscription(subscription: { status: string; current_period_end?: string | null; canceled_at?: string | null }): boolean {
+  if (!BILLING_IN_PROGRESS.has(subscription.status)) return false;
+  if (subscription.status === "active" && subscription.canceled_at) {
+    return typeof subscription.current_period_end === "string"
+      && Date.parse(subscription.current_period_end) > Date.now();
+  }
+  return true;
+}
+
 type PreapprovalCreation = {
   id?: string;
   version?: number;
@@ -189,7 +198,10 @@ function getSiteOrigin(): string | null {
 export async function GET() {
   const config = getMercadoPagoConfig();
   const readiness = await getPremiumCatalogReadiness();
-  const catalogReady = readiness.configured && !readiness.error && readiness.count > 0;
+  if (readiness.error) {
+    return NextResponse.json({ error: "No pudimos comprobar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  const catalogReady = readiness.configured && readiness.count > 0;
   const providerConfigured = Boolean(config?.checkoutEnabled && config.testPayerEmail);
 
   return NextResponse.json({
@@ -198,12 +210,11 @@ export async function GET() {
     providerConfigured,
     catalogReady,
     ready: providerConfigured && catalogReady,
-    premiumContentCount: readiness.count,
     message: !providerConfigured
       ? "El proveedor de pagos de prueba todavía no está configurado."
       : !catalogReady
         ? "La membresía sigue cerrada hasta verificar contenido Premium y sus derechos comerciales."
-        : "Mercado Pago está preparado para una prueba de suscripción.",
+        : "La configuración está presente; la identidad del vendedor se verifica al iniciar el checkout.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
 
@@ -241,6 +252,12 @@ export async function POST() {
     // any provider-side preapproval. Keep an API outage distinct from a
     // confirmed identity mismatch so users can retry transient failures.
     const sellerVerification = await verifyMercadoPagoTestCollector();
+    if (sellerVerification === "invalid_credentials") {
+      return NextResponse.json({
+        error: "El Access Token configurado fue rechazado por Mercado Pago. Revisa las credenciales de prueba en el entorno aislado.",
+        code: "MERCADOPAGO_TEST_CREDENTIALS_REJECTED",
+      }, { status: 503 });
+    }
     if (sellerVerification === "unavailable") {
       return NextResponse.json({
         error: "No pudimos verificar el vendedor de Mercado Pago. Inténtalo de nuevo en unos minutos.",
@@ -256,7 +273,7 @@ export async function POST() {
 
     const { data: existingSubscriptions, error: subscriptionError } = await supabase
       .from("subscriptions")
-      .select("status,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
+      .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
@@ -273,13 +290,13 @@ export async function POST() {
       && Date.now() - Date.parse(item.created_at) >= 24 * 60 * 60 * 1000
     );
     let hasBlockingSubscription = (existingSubscriptions || []).some((item) =>
-      BILLING_IN_PROGRESS.has(item.status)
+      isBlockingSubscription(item)
     );
 
     if (staleIncomplete && await reconcileAbandonedPreapprovalIfProviderCanceled(staleIncomplete, user.id)) {
       const { data: refreshedSubscriptions, error: refreshError } = await supabase
         .from("subscriptions")
-        .select("status")
+        .select("status,current_period_end,canceled_at")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false })
         .limit(25);
