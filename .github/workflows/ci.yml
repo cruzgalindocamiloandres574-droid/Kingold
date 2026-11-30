@@ -44,17 +44,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Prepare isolated PostgreSQL roles and schema
-        run: |
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA private;"
-      - name: Apply complete Premium media migration
-        run: |
-          docker cp supabase/migrations/20261129043000_validate_full_https_authorities_for_premium.sql "${{ job.services.postgres.id }}:/tmp/premium-media-migration.sql"
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/premium-media-migration.sql
-      - name: Prepare isolated admin-policy fixture
+      - name: Prepare isolated PostgreSQL roles, schema, and catalogue fixture
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE ROLE service_role BYPASSRLS;
+          CREATE SCHEMA private;
+          CREATE TABLE public.subscriptions (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY);
           CREATE TABLE public.movies (
+            id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             video_url text,
             fallback_video_url text,
             audio_url text,
@@ -66,13 +65,55 @@ jobs:
           );
           ALTER TABLE public.movies ENABLE ROW LEVEL SECURITY;
           CREATE FUNCTION private.is_admin() RETURNS boolean
-            LANGUAGE sql STABLE SET search_path = '' AS \$\$ SELECT current_user = 'authenticated' \$\$;
-          GRANT INSERT, UPDATE ON public.movies TO authenticated;
+            LANGUAGE sql STABLE SET search_path = '' AS \$\$ SELECT COALESCE(current_setting('app.is_admin', true), 'false') = 'true' \$\$;
+          CREATE POLICY \"Published movies visible\" ON public.movies FOR SELECT USING (published IS TRUE);
+          GRANT SELECT, INSERT, UPDATE ON public.movies TO authenticated;
+          GRANT SELECT ON public.movies TO service_role;
           "
+      - name: Apply shared Premium eligibility and strict URL migrations
+        run: |
+          docker cp supabase/migrations/20261129040500_shared_premium_catalog_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/shared-premium-eligibility.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/shared-premium-eligibility.sql
+          docker cp supabase/migrations/20261129043000_validate_full_https_authorities_for_premium.sql "${{ job.services.postgres.id }}:/tmp/premium-media-migration.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/premium-media-migration.sql
+      - name: Prepare isolated admin-policy fixture
+        run: echo "Base catalogue table, RLS, and role grants were prepared before applying shared policies."
       - name: Apply strict admin Premium write migration
         run: |
           docker cp supabase/migrations/20261129050000_align_admin_premium_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/admin-premium-policy.sql"
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/admin-premium-policy.sql
+      - name: Seed Premium member-visibility fixture
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
+          VALUES
+            ('https://cdn.example/eligible.mp4',NULL,'{\\"commercial_reuse_permitted\\":true,\\"commercial_reuse_basis\\":\\"Commercial reuse permission and supporting evidence have been verified.\\",\\"license_basis\\":\\"Verified public-domain source\\",\\"license_url\\":\\"https://rights.example/license\\"}'::jsonb,true,true,'available'),
+            ('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4','{\\"commercial_reuse_permitted\\":true,\\"commercial_reuse_basis\\":\\"Commercial reuse permission and supporting evidence have been verified.\\",\\"license_basis\\":\\"Verified public-domain source\\",\\"license_url\\":\\"https://rights.example/license\\"}'::jsonb,true,true,'available');
+          "
+      - name: Verify service-role readiness count matches entitled member catalogue
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          SET app.is_admin = 'false';
+          SET ROLE authenticated;
+          DO \$\$
+          DECLARE v_member_count integer;
+          BEGIN
+            SELECT COUNT(*) INTO v_member_count FROM public.movies
+            WHERE published IS TRUE AND status = 'available' AND requires_premium IS TRUE;
+            IF v_member_count <> 2 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 2', v_member_count; END IF;
+          END
+          \$\$;
+          RESET ROLE;
+          SET ROLE service_role;
+          DO \$\$
+          DECLARE v_checkout_count integer;
+          BEGIN
+            SELECT public.count_checkout_eligible_premium_content() INTO v_checkout_count;
+            IF v_checkout_count <> 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2', v_checkout_count; END IF;
+          END
+          \$\$;
+          RESET ROLE;
+          "
       - name: Verify admin Premium write policy
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
