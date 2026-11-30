@@ -64,13 +64,17 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   const testCollectorId = process.env.MERCADOPAGO_TEST_COLLECTOR_ID?.trim();
   const testPayerEmail = process.env.MERCADOPAGO_TEST_PAYER_EMAIL?.trim() || null;
   if (!accessToken || !webhookSecret || !testCollectorId || !/^\d+$/.test(testCollectorId)) return null;
+  // Test subscriptions must use a provider test account as payer. A normal
+  // customer email could otherwise turn a supposedly test checkout into a
+  // request involving a real buyer account.
+  const isTestPayerEmail = Boolean(testPayerEmail && /^[^\s@]+@testuser\.com$/i.test(testPayerEmail));
 
   return {
     accessToken,
     webhookSecret,
     testCollectorId,
     testPayerEmail,
-    checkoutEnabled: process.env.MERCADOPAGO_TEST_CHECKOUT_ENABLED === "true",
+    checkoutEnabled: process.env.MERCADOPAGO_TEST_CHECKOUT_ENABLED === "true" && isTestPayerEmail,
   };
 }
 
