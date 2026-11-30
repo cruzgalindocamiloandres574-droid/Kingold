@@ -157,6 +157,7 @@ jobs:
               (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user);
             IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4',NULL,NULL,NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')) IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback media accepted by Premium predicate'; END IF;
+            IF private.premium_media_is_eligible(NULL,NULL,NULL,'[{"label":"Valid first track","url":"https://cdn.example/first.mp3"},{"label":"Missing second URL"}]'::jsonb,NULL,v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'audio track without a playable URL accepted by Premium predicate'; END IF;
             IF v_member_count <> 2 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 2', v_member_count; END IF;
             IF v_valid_visible_count <> 2 THEN RAISE EXCEPTION 'member role saw % of 2 expected valid titles', v_valid_visible_count; END IF;
             IF v_invalid_visible_count <> 0 THEN RAISE EXCEPTION 'member role exposed % title(s) with an invalid fallback', v_invalid_visible_count; END IF;
@@ -183,6 +184,8 @@ jobs:
           BEGIN
             IF private.is_valid_https_url('https://cdn.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid HTTPS URL rejected'; END IF;
             IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
+            IF private.is_valid_https_url('https://cdn.09/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'all-digit final DNS label accepted'; END IF;
+            IF private.is_valid_https_url('https://cdn09.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'ordinary numeric DNS label rejected'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/primary.mp4', 'https://cdn.example:bad/fallback.mp4', NULL, NULL, NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'Premium title with invalid fallback URL accepted by shared eligibility predicate'; END IF;
             IF private.is_valid_https_url('https://xn--a.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid Punycode host accepted'; END IF;
             IF private.is_valid_https_url('https://user@cdn.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'userinfo URL accepted'; END IF;
