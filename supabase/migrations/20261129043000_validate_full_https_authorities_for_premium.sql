@@ -62,8 +62,7 @@ BEGIN
   -- Reject candidates under this DNS-only policy, but allow digits in earlier
   -- labels and ordinary names such as cdn123.example.
   v_last_label := v_labels[array_length(v_labels, 1)];
-  IF v_last_label ~ '^[1-9][0-9]*$'
-    OR v_last_label ~ '^0[0-7]*$'
+  IF v_last_label ~ '^[0-9]+$'
     OR v_last_label ~* '^0x[0-9a-f]*$'
   THEN
     RETURN false;
