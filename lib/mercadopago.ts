@@ -73,7 +73,7 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
  * Mercado Pago test and production access tokens may share the APP_USR prefix,
  * so the account identity is the useful binding here.
  */
-export type MercadoPagoTestCollectorVerification = "match" | "mismatch" | "unavailable";
+export type MercadoPagoTestCollectorVerification = "match" | "mismatch" | "invalid_credentials" | "unavailable";
 
 /**
  * Verify the authenticated token's seller identity before creating a preapproval.
@@ -93,6 +93,7 @@ export async function verifyMercadoPagoTestCollector(): Promise<MercadoPagoTestC
       cache: "no-store",
       signal: AbortSignal.timeout(6_000),
     });
+    if (response.status === 401 || response.status === 403) return "invalid_credentials";
     if (!response.ok) return "unavailable";
     const account = await response.json() as { id?: number | string };
     if (account.id === undefined || account.id === null || String(account.id) === "") {
