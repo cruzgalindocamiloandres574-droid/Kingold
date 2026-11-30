@@ -26,7 +26,7 @@ function getSafeSiteOrigin(): string | null {
   }
 }
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
     const config = getMercadoPagoConfig();
     if (!config) {
@@ -39,13 +39,18 @@ export async function POST() {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError || !user) return NextResponse.json({ error: "Debes iniciar sesión." }, { status: 401 });
 
+    const formData = await request.formData();
+    const subscriptionId = String(formData.get("subscription_id") || "").trim();
+    if (!subscriptionId) {
+      return NextResponse.json({ error: "La solicitud no identifica la suscripción que deseas cancelar." }, { status: 400 });
+    }
+
     const { data: subscription, error: lookupError } = await supabase.from("subscriptions")
-      .select("mercadopago_preapproval_id,mercadopago_external_reference,current_period_end,status,cancel_at_period_end,canceled_at")
+      .select("id,mercadopago_preapproval_id,mercadopago_external_reference,current_period_end,status,cancel_at_period_end,canceled_at")
+      .eq("id", subscriptionId)
       .eq("user_id", user.id)
       .eq("payment_provider", "mercadopago")
       .not("mercadopago_preapproval_id", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
       .maybeSingle();
 
     if (lookupError) {
