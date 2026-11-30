@@ -36,7 +36,7 @@ async function withTestEnvironment<T>(overrides: Record<string, string | undefin
     MERCADOPAGO_TEST_ACCESS_TOKEN: "test-access-token",
     MERCADOPAGO_WEBHOOK_SECRET: "test-webhook-secret",
     MERCADOPAGO_TEST_COLLECTOR_ID: "123456789",
-    MERCADOPAGO_TEST_PAYER_EMAIL: "testuser123456789@testuser.com",
+    MERCADOPAGO_TEST_PAYER_EMAIL: "test@testuser.com",
     MERCADOPAGO_TEST_CHECKOUT_ENABLED: "true",
     ...overrides,
   });
