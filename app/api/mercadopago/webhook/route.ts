@@ -487,6 +487,8 @@ async function processAuthorizedPayment(
     throw new Error("Approved renewal period is not yet recorded for the stored pending preapproval; retry webhook delivery.");
   }
 
+  const approvedCanceledPeriodUnknown = approved && correctAmount && providerCanceled && !invoicePeriodEnd;
+
   if (!approved || !correctAmount || (!authorized && !providerPaused && !providerCanceled) || (providerCanceled && !invoicePeriodEnd)) {
     let persisted = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -547,6 +549,17 @@ async function processAuthorizedPayment(
 
     if (!persisted) {
       throw new Error("Could not safely synchronize unsuccessful invoice after concurrent subscription updates.");
+    }
+
+    if (providerCanceled && !hasPaidCurrentPeriod(owner.existing?.current_period_end || null) && owner.parsed) {
+      const { error: releaseError } = await admin.from("checkout_attempts")
+        .delete()
+        .eq("user_id", owner.userId)
+        .eq("attempt_id", owner.parsed.attemptId);
+      if (releaseError) throw releaseError;
+    }
+    if (approvedCanceledPeriodUnknown) {
+      throw new Error("Approved Mercado Pago invoice period is still unknown; retry webhook delivery without granting access.");
     }
     return;
   }
