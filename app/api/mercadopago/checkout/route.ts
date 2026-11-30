@@ -377,11 +377,16 @@ export async function POST() {
       });
       if (persistError?.code === "23505") {
         const { data: existing, error: existingError } = await admin.from("subscriptions")
-          .select("user_id,mercadopago_external_reference")
+          .select("user_id,mercadopago_external_reference,status")
           .eq("mercadopago_preapproval_id", orphan.id)
           .maybeSingle();
-        if (existingError || existing?.user_id !== user.id || existing?.mercadopago_external_reference !== orphan.external_reference) {
-          return NextResponse.json({ error: "La suscripción previa no coincide con la cuenta autenticada." }, { status: 409 });
+        if (
+          existingError
+          || existing?.user_id !== user.id
+          || existing?.mercadopago_external_reference !== orphan.external_reference
+          || existing?.status !== "incomplete"
+        ) {
+          return NextResponse.json({ error: "La suscripción previa no coincide con un intento pendiente de esta cuenta." }, { status: 409 });
         }
       } else if (persistError) {
         console.error("NOIR could not persist recovered Mercado Pago preapproval:", persistError);
