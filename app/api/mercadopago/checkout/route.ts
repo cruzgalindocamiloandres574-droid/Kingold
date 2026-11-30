@@ -383,6 +383,9 @@ export async function POST() {
       }
       hasBlockingSubscription = (refreshedSubscriptions || []).some((item) =>
         isBlockingSubscription(item)
+        && !(item.status === "incomplete"
+          && item.payment_provider === "mercadopago"
+          && Boolean(item.mercadopago_preapproval_id))
       );
     }
 
