@@ -29,6 +29,14 @@ Stripe y el estado de suscripción están conectados a nivel de checkout/webhook
 
 El importador de Wikidata crea fichas de metadatos, no importa películas ni concede derechos de exhibición. Las imágenes de Commons solo se usan cuando la licencia identificada es reutilizable. Cada fuente audiovisual debe revisarse por separado antes de activarse.
 
+## Alojamiento y lanzamiento comercial
+
+El despliegue actual de NOIR VAULT está en Vercel Hobby y se conserva únicamente para desarrollo y validación no comercial. Las condiciones vigentes de Vercel restringen Hobby al uso personal o no comercial; una plataforma que cobre membresías debe migrarse antes de iniciar operaciones comerciales o utilizar un plan que permita ese uso. No se debe activar la facturación real ni presentar el sitio como servicio comercial mientras siga en Hobby.
+
+Para mantener el objetivo de no generar gastos iniciales, se ha identificado Netlify Free como alternativa candidata: su documentación indica que permite proyectos comerciales, con un límite de 300 créditos al mes y sin SLA. La compatibilidad de esta aplicación Next.js 15, las funciones Node.js, las rutas API, las tareas programadas, las variables privadas y los webhooks debe probarse en una rama y un sitio aislados antes de cambiar DNS o producción. No se ha creado un sitio Netlify ni se ha movido el dominio. Si el consumo supera los créditos gratuitos, se debe detener el servicio o pedir autorización antes de incurrir en cargos.
+
+Referencias: [Términos de Vercel — Hobby](https://vercel.com/legal/terms), [Netlify — planes y créditos](https://www.netlify.com/pricing/), [Netlify — soporte Next.js](https://www.netlify.com/platform/).
+
 ## Requisitos
 
 - Node.js 22 o superior (CI usa Node 22; mantener una versión compatible con los SDK de Supabase).
