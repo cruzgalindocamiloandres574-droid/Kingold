@@ -417,7 +417,7 @@ export async function POST() {
     // attempt cannot slip through that hand-off window.
     const { data: lockedSubscriptions, error: lockedSubscriptionError } = await supabase
       .from("subscriptions")
-      .select("status")
+      .select("status,current_period_end,canceled_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
