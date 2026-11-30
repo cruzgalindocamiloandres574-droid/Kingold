@@ -61,6 +61,7 @@ async function searchAllPreapprovalsByPayerEmail(payerEmail: string): Promise<Pr
   const pageSize = 100;
   const maximumPages = 20;
   const results: PreapprovalCreation[] = [];
+  const seenPreapprovalIds = new Set<string>();
   let offset = 0;
   let expectedTotal: number | null = null;
 
@@ -69,9 +70,17 @@ async function searchAllPreapprovalsByPayerEmail(payerEmail: string): Promise<Pr
       `/preapproval/search?payer_email=${encodeURIComponent(payerEmail)}&limit=${pageSize}&offset=${offset}`,
       { method: "GET" },
     );
-    const pageResults = Array.isArray(response.results) ? response.results : [];
-    const pageOffset = Number(response.paging?.offset);
-    const pageTotal = Number(response.paging?.total);
+    if (
+      !Array.isArray(response.results)
+      || !response.paging
+      || typeof response.paging.offset !== "number"
+      || typeof response.paging.total !== "number"
+    ) {
+      return null;
+    }
+    const pageResults = response.results;
+    const pageOffset = response.paging.offset;
+    const pageTotal = response.paging.total;
 
     // Require explicit paging metadata and a stable total across pages. A
     // partial or changing result set is not enough to authorize another charge.
@@ -84,6 +93,18 @@ async function searchAllPreapprovalsByPayerEmail(payerEmail: string): Promise<Pr
       || (pageResults.length === 0 && results.length < pageTotal)
     ) {
       return null;
+    }
+
+    for (const item of pageResults) {
+      if (
+        !item
+        || typeof item.id !== "string"
+        || !item.id.trim()
+        || seenPreapprovalIds.has(item.id)
+      ) {
+        return null;
+      }
+      seenPreapprovalIds.add(item.id);
     }
 
     expectedTotal = pageTotal;
