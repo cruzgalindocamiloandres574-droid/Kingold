@@ -86,6 +86,12 @@ test("blocks mixed platform contexts when either platform explicitly reports Pro
   await withTestEnvironment({ VERCEL_ENV: "preview", CONTEXT: "production" }, () => {
     assert.equal(getMercadoPagoConfig(), null);
   });
+  await withTestEnvironment({ NODE_ENV: "development", VERCEL_ENV: "production", CONTEXT: "branch-deploy" }, () => {
+    assert.equal(getMercadoPagoConfig(), null);
+  });
+  await withTestEnvironment({ NODE_ENV: "development", VERCEL_ENV: "preview", CONTEXT: "production" }, () => {
+    assert.equal(getMercadoPagoConfig(), null);
+  });
 });
 
 test("allows local development only with the explicitly isolated Supabase project", async () => {
