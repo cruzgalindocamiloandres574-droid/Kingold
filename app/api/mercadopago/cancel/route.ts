@@ -60,8 +60,28 @@ export async function POST(request: Request) {
     if (!subscription?.mercadopago_preapproval_id) {
       return NextResponse.json({ error: "No encontramos una suscripción de Mercado Pago para tu cuenta." }, { status: 404 });
     }
+    const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!adminKey || !supabaseUrl || adminKey.startsWith("sb_publishable_")) {
+      return NextResponse.json({ error: "La gestión de facturación no está configurada en el servidor." }, { status: 503 });
+    }
+    const admin = createSupabaseClient(supabaseUrl, adminKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
     if (subscription.canceled_at || subscription.status === "canceled") {
-      return NextResponse.json({ error: "La suscripción ya está cancelada o tiene la cancelación programada." }, { status: 409 });
+      const parsedReference = parseNOIRExternalReference(subscription.mercadopago_external_reference);
+      if (parsedReference) {
+        const { error: releaseError } = await admin.from("checkout_attempts")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("attempt_id", parsedReference.attemptId);
+        if (releaseError) {
+          console.error("NOIR Mercado Pago retry checkout lock cleanup failed:", releaseError);
+          return NextResponse.json({ error: "La suscripción ya está cancelada, pero no pudimos liberar el intento de pago. Vuelve a intentarlo." }, { status: 503 });
+        }
+      }
+      return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", siteOrigin), 303);
     }
 
     const currentPreapproval = await mercadoPagoRequest<PreapprovalUpdate>(
@@ -82,15 +102,6 @@ export async function POST(request: Request) {
       }
       currentPreapproval.version = updated.version ?? currentPreapproval.version;
     }
-
-    const adminKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (!adminKey || !supabaseUrl || adminKey.startsWith("sb_publishable_")) {
-      return NextResponse.json({ error: "La gestión de facturación no está configurada en el servidor." }, { status: 503 });
-    }
-    const admin = createSupabaseClient(supabaseUrl, adminKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
 
     // The renewal webhook may have committed a newer paid period while the
     // provider request was in flight. Re-read and use compare-and-swap so this
