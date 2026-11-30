@@ -332,10 +332,8 @@ async function storePreapproval(
       payment_provider: "mercadopago",
       mercadopago_preapproval_id: preapproval.id,
       mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-      mercadopago_external_reference: typeof externalReference === "string"
-
-        ? externalReference
-
+      mercadopago_external_reference: typeof preapproval.external_reference === "string"
+        ? preapproval.external_reference
         : existing?.mercadopago_external_reference || null,
       status,
       current_period_end: periodEnd,
