@@ -9,9 +9,32 @@ export default function Plans() {
   const [returnedFromLogin, setReturnedFromLogin] = useState(false);
   const [premiumReady, setPremiumReady] = useState(false);
   const [providerConfigured, setProviderConfigured] = useState(false);
+  const [stripeConfigured, setStripeConfigured] = useState(false);
   const [checkingPremium, setCheckingPremium] = useState(true);
   const [readinessError, setReadinessError] = useState("");
   const readinessRequestId = useRef(0);
+
+  const checkoutStripe = useCallback(async () => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/checkout", { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        setMessage("Para continuar con Stripe, inicia sesión o crea tu cuenta. Te devolveremos a los planes.");
+        return;
+      }
+      if (!response.ok || !data.url) {
+        setMessage(data.error || "No se pudo iniciar el pago con Stripe. Inténtalo de nuevo más tarde.");
+        return;
+      }
+      window.location.assign(data.url);
+    } catch {
+      setMessage("No pudimos conectar con Stripe. Comprueba tu conexión e inténtalo de nuevo.");
+    } finally {
+      setBusy(false);
+    }
+  }, []);
 
   const checkout = useCallback(async () => {
     setBusy(true);
@@ -53,12 +76,24 @@ export default function Plans() {
     setCheckingPremium(true);
     setReadinessError("");
     try {
-      const response = await fetch("/api/mercadopago/checkout", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
+      const [mercadoPagoResponse, stripeResponse] = await Promise.all([
+        fetch("/api/mercadopago/checkout", { cache: "no-store" }),
+        fetch("/api/checkout", { cache: "no-store" }),
+      ]);
+      const [mercadoPagoData, stripeData] = await Promise.all([
+        mercadoPagoResponse.json().catch(() => ({})),
+        stripeResponse.json().catch(() => ({})),
+      ]);
+      if (!mercadoPagoResponse.ok && !stripeResponse.ok) {
+        throw new Error(mercadoPagoData.error || stripeData.error || "No se pudo comprobar la membresía.");
+      }
       if (readinessRequestId.current !== requestId) return;
-      setPremiumReady(data.catalogReady === true);
-      setProviderConfigured(data.providerConfigured === true);
+      setPremiumReady(
+        (mercadoPagoResponse.ok && mercadoPagoData.catalogReady === true)
+        || (stripeResponse.ok && stripeData.ready === true)
+      );
+      setProviderConfigured(mercadoPagoResponse.ok && mercadoPagoData.providerConfigured === true);
+      setStripeConfigured(stripeResponse.ok && stripeData.stripeConfigured === true);
     } catch {
       if (readinessRequestId.current !== requestId) return;
       setPremiumReady(false);
@@ -96,8 +131,8 @@ export default function Plans() {
       <p role="status" aria-live="polite" style={{ maxWidth: 560, marginTop: 18 }}>
         {checkingPremium ? "Comprobando la conexión de pagos y el catálogo exclusivo…" : readinessError
           ? readinessError
-          : !providerConfigured
-            ? "Mercado Pago aún no está conectado con credenciales de prueba. No se acepta ningún cobro."
+          : !providerConfigured && !stripeConfigured
+            ? "Los proveedores de pago todavía no están conectados con credenciales de prueba. No se acepta ningún cobro."
             : premiumReady
               ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. El pago seguirá en modo de prueba."
               : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
@@ -108,8 +143,13 @@ export default function Plans() {
         </button>
       )}
       <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !providerConfigured || !premiumReady}>
-        {busy ? "CONECTANDO CON MERCADO PAGO…" : checkingPremium ? "COMPROBANDO…" : !providerConfigured ? "PAGOS EN PREPARACIÓN" : premiumReady ? "SUSCRIBIRME CON MERCADO PAGO" : "MEMBRESÍA EN PREPARACIÓN"}
+        {busy ? "CONECTANDO CON MERCADO PAGO…" : checkingPremium ? "COMPROBANDO…" : !providerConfigured ? "MERCADO PAGO NO DISPONIBLE" : premiumReady ? "SUSCRIBIRME CON MERCADO PAGO" : "MEMBRESÍA EN PREPARACIÓN"}
       </button>
+      {stripeConfigured && (
+        <button className="btn" onClick={checkoutStripe} disabled={busy || checkingPremium || !premiumReady} style={{ marginTop: 12 }}>
+          {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : premiumReady ? "SUSCRIBIRME CON STRIPE (PRUEBA)" : "MEMBRESÍA EN PREPARACIÓN"}
+        </button>
+      )}
       {message && (
         <p role="alert" aria-live="polite" style={{ maxWidth: 520, marginTop: 18 }}>
           {message}
