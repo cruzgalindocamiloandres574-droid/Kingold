@@ -51,6 +51,55 @@ jobs:
         run: |
           docker cp supabase/migrations/20261129043000_validate_full_https_authorities_for_premium.sql "${{ job.services.postgres.id }}:/tmp/premium-media-migration.sql"
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/premium-media-migration.sql
+      - name: Prepare isolated admin-policy fixture
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          CREATE TABLE public.movies (
+            video_url text,
+            fallback_video_url text,
+            audio_url text,
+            audio_tracks jsonb,
+            content_metadata jsonb,
+            requires_premium boolean,
+            published boolean,
+            status text
+          );
+          ALTER TABLE public.movies ENABLE ROW LEVEL SECURITY;
+          CREATE FUNCTION private.is_admin() RETURNS boolean
+            LANGUAGE sql STABLE SET search_path = '' AS \$\$ SELECT current_user = 'authenticated' \$\$;
+          GRANT INSERT, UPDATE ON public.movies TO authenticated;
+          "
+      - name: Apply strict admin Premium write migration
+        run: |
+          docker cp supabase/migrations/20261129050000_align_admin_premium_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/admin-premium-policy.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/admin-premium-policy.sql
+      - name: Verify admin Premium write policy
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          SET ROLE authenticated;
+          DO \$\$
+          DECLARE
+            v_metadata jsonb := '{\"commercial_reuse_permitted\":true,\"commercial_reuse_basis\":\"Commercial reuse permission and supporting evidence have been verified.\",\"license_basis\":\"Verified public-domain source\",\"license_url\":\"https://rights.example/license\"}'::jsonb;
+          BEGIN
+            BEGIN
+              INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
+              VALUES ('https://cdn.example/video.mp4','https://cdn.example:bad/fallback.mp4',v_metadata,true,true,'available');
+              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin insert policy';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+            INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
+            VALUES ('https://cdn.example/video.mp4',v_metadata,true,true,'available');
+            BEGIN
+              UPDATE public.movies SET fallback_video_url = 'https://cdn.example:bad/fallback.mp4';
+              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin update policy';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+          END
+          \$\$;
+          RESET ROLE;
+          "
       - name: Verify URL policy and audio-track validation
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
