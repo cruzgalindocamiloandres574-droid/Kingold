@@ -82,6 +82,7 @@ export default async function Account() {
       {subscription?.stripe_customer_id && <form action="/api/portal" method="post" style={{marginTop:12}}><button className="btn" type="submit">GESTIONAR MI SUSCRIPCIÓN</button></form>}
       {subscription?.payment_provider === "mercadopago" && subscription.mercadopago_preapproval_id && !subscription.canceled_at && subscription.status !== "canceled" && (
         <form action="/api/mercadopago/cancel" method="post" style={{marginTop:12}}>
+          <input type="hidden" name="subscription_id" value={subscription.id} />
           <button className="btn" type="submit">CANCELAR SUSCRIPCIÓN DE MERCADO PAGO</button>
         </form>
       )}
