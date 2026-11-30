@@ -226,9 +226,15 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     ? movie.content_metadata as Record<string, unknown>
     : null;
   const hasPlayableMedia = Boolean(
-    movie.video_url || movie.fallback_video_url || movie.audio_url || movie.reader_url ||
-    hasPlayableExternalEmbed(metadata) ||
-    (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0)
+    String(movie.video_url ?? "").trim()
+    || String(movie.fallback_video_url ?? "").trim()
+    || String(movie.audio_url ?? "").trim()
+    || String(movie.reader_url ?? "").trim()
+    || hasPlayableExternalEmbed(metadata)
+    || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((value) =>
+      Boolean(value && typeof value === "object" && typeof (value as Record<string, unknown>).url === "string"
+        && ((value as Record<string, unknown>).url as string).trim())
+    ))
   );
   return {
     id: String(movie.id),
