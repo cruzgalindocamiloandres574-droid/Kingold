@@ -98,6 +98,7 @@ export default function Plans() {
       if (readinessRequestId.current !== requestId) return;
       setPremiumReady(false);
       setProviderConfigured(false);
+      setStripeConfigured(false);
       setReadinessError("No pudimos comprobar la conexión de pagos y el catálogo. Comprueba tu conexión e inténtalo de nuevo.");
     } finally {
       if (readinessRequestId.current === requestId) {
