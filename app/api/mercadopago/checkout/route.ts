@@ -438,7 +438,27 @@ export async function POST() {
         console.error("NOIR could not persist recovered Mercado Pago preapproval:", persistError);
         return NextResponse.json({ error: "No pudimos reconciliar la suscripción previa. Inténtalo de nuevo." }, { status: 503 });
       }
-      return NextResponse.json({ url: getSafeMercadoPagoCheckoutUrl(orphan.init_point), provider: "mercadopago", mode: "test", recovered: true });
+      // The search result may have changed while it was being persisted.
+      // Re-read the canonical provider object immediately before exposing its
+      // checkout URL; only a still-pending preapproval may be resumed.
+      const latestOrphan = await mercadoPagoRequest<PreapprovalCreation>(
+        `/preapproval/${encodeURIComponent(orphan.id)}`,
+        { method: "GET" },
+      );
+      const latestCheckoutUrl = getSafeMercadoPagoCheckoutUrl(latestOrphan.init_point);
+      if (
+        latestOrphan.id !== orphan.id
+        || latestOrphan.status !== "pending"
+        || String(latestOrphan.collector_id || "") !== config.testCollectorId
+        || latestOrphan.external_reference !== orphan.external_reference
+        || !latestCheckoutUrl
+      ) {
+        return NextResponse.json({
+          error: "La suscripción previa cambió de estado y no se puede reanudar. Actualiza la página antes de continuar.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 409 });
+      }
+      return NextResponse.json({ url: latestCheckoutUrl, provider: "mercadopago", mode: "test", recovered: true });
     }
 
     const origin = getSiteOrigin();
