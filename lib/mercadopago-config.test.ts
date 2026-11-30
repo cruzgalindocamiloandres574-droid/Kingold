@@ -53,13 +53,19 @@ async function withTestEnvironment<T>(overrides: Record<string, string | undefin
 }
 
 test("enables checkout only for a Mercado Pago test-buyer email", async () => {
-  await withTestEnvironment({}, () => {
+  await withTestEnvironment({ VERCEL_ENV: "preview" }, () => {
     assert.equal(getMercadoPagoConfig()?.checkoutEnabled, true);
   });
-  await withTestEnvironment({ MERCADOPAGO_TEST_PAYER_EMAIL: "real-customer@example.com" }, () => {
+  await withTestEnvironment({
+    VERCEL_ENV: "preview",
+    MERCADOPAGO_TEST_PAYER_EMAIL: "real-customer@example.com",
+  }, () => {
     assert.equal(getMercadoPagoConfig()?.checkoutEnabled, false);
   });
-  await withTestEnvironment({ MERCADOPAGO_TEST_PAYER_EMAIL: "testuser123456789@testuser.co" }, () => {
+  await withTestEnvironment({
+    VERCEL_ENV: "preview",
+    MERCADOPAGO_TEST_PAYER_EMAIL: "testuser123456789@testuser.co",
+  }, () => {
     assert.equal(getMercadoPagoConfig()?.checkoutEnabled, false);
   });
 });
