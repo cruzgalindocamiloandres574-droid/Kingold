@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { isStripeTestRuntimeAllowed } from "@/lib/stripe-test-guard";
 import {createClient} from "@/lib/supabase/server";
 import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
@@ -26,6 +27,13 @@ async function getPremiumCatalogReadiness() {
 }
 
 export async function GET() {
+  if (!isStripeTestRuntimeAllowed()) {
+    return NextResponse.json({
+      ready: false,
+      stripeConfigured: false,
+      message: "El checkout de prueba de Stripe solo está disponible en un entorno Preview con Supabase aislada.",
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
   const readiness = await getPremiumCatalogReadiness();
   if (!readiness.configured || readiness.error) {
     return NextResponse.json({ ready: false, error: "No se pudo verificar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -51,6 +59,12 @@ const BILLING_IN_PROGRESS = new Set([
 
 export async function POST() {
   try {
+    if (!isStripeTestRuntimeAllowed()) {
+      return NextResponse.json({
+        error: "Stripe de prueba está deshabilitado fuera de un Preview con una base Supabase aislada.",
+        code: "STRIPE_TEST_RUNTIME_NOT_ISOLATED",
+      }, { status: 503 });
+    }
     const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
     if (!secret) return NextResponse.json({error:"Stripe no está configurado."},{status:503});
     if (!/^(?:sk|rk)_test_/.test(secret)) {
