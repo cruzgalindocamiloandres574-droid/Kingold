@@ -48,6 +48,56 @@ type PreapprovalCreation = {
   };
 };
 
+type PreapprovalSearchResponse = {
+  results?: PreapprovalCreation[];
+  paging?: {
+    offset?: number;
+    limit?: number;
+    total?: number;
+  };
+};
+
+async function searchAllPreapprovalsByPayerEmail(payerEmail: string): Promise<PreapprovalCreation[] | null> {
+  const pageSize = 100;
+  const maximumPages = 20;
+  const results: PreapprovalCreation[] = [];
+  let offset = 0;
+  let expectedTotal: number | null = null;
+
+  for (let pageNumber = 0; pageNumber < maximumPages; pageNumber += 1) {
+    const response = await mercadoPagoRequest<PreapprovalSearchResponse>(
+      `/preapproval/search?payer_email=${encodeURIComponent(payerEmail)}&limit=${pageSize}&offset=${offset}`,
+      { method: "GET" },
+    );
+    const pageResults = Array.isArray(response.results) ? response.results : [];
+    const pageOffset = Number(response.paging?.offset);
+    const pageTotal = Number(response.paging?.total);
+
+    // Require explicit paging metadata and a stable total across pages. A
+    // partial or changing result set is not enough to authorize another charge.
+    if (
+      !Number.isSafeInteger(pageOffset)
+      || pageOffset !== offset
+      || !Number.isSafeInteger(pageTotal)
+      || pageTotal < 0
+      || (expectedTotal !== null && pageTotal !== expectedTotal)
+      || (pageResults.length === 0 && results.length < pageTotal)
+    ) {
+      return null;
+    }
+
+    expectedTotal = pageTotal;
+    results.push(...pageResults);
+    if (results.length > pageTotal) return null;
+    if (results.length === pageTotal) return results;
+
+    offset = pageOffset + pageResults.length;
+  }
+
+  // Fail closed rather than overlook a pending preapproval beyond the scan cap.
+  return null;
+}
+
 async function cancelUnexposedPreapproval(preapprovalId: string): Promise<boolean> {
   try {
     const canceled = await mercadoPagoRequest<{ status?: string }>(
@@ -320,21 +370,17 @@ export async function POST() {
     }
 
     // Recover a provider preapproval when Mercado Pago created it but the
-    // response was lost before its ID could be persisted locally. Search by
-    // the stable user UUID embedded in external_reference, then verify every
-    // field before reusing it. Never create a second pending preapproval.
-    const providerSearch = await mercadoPagoRequest<{
-      results?: PreapprovalCreation[];
-      paging?: { total?: number };
-    }>(`/preapproval/search?payer_email=${encodeURIComponent(config.testPayerEmail)}&limit=100&offset=0`, { method: "GET" });
-    const providerResults = Array.isArray(providerSearch.results) ? providerSearch.results : [];
+    // response was lost before its ID could be persisted locally. Search all
+    // result pages for this configured test payer, then match the authenticated
+    // user's UUID in external_reference. Incomplete scans fail closed.
+    const providerResults = await searchAllPreapprovalsByPayerEmail(config.testPayerEmail);
+    if (!providerResults) {
+      return NextResponse.json({ error: "No pudimos revisar todas las suscripciones previas del proveedor. No iniciaremos otro cobro hasta completar la reconciliación.", code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED" }, { status: 503 });
+    }
     const matchingPreapprovals = providerResults.filter((item) => {
       const parsed = parseNOIRExternalReference(item.external_reference);
       return parsed?.userId === user.id && item.status !== "canceled" && item.status !== "cancelled";
     });
-    if ((providerSearch.paging?.total ?? providerResults.length) > providerResults.length) {
-      return NextResponse.json({ error: "Hay más suscripciones del proveedor por reconciliar; no iniciaremos otro cobro hasta completar la revisión.", code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED" }, { status: 503 });
-    }
     if (matchingPreapprovals.length > 1) {
       return NextResponse.json({ error: "Encontramos varios intentos de suscripción pendientes de reconciliar. No crearemos otro cobro.", code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED" }, { status: 409 });
     }
