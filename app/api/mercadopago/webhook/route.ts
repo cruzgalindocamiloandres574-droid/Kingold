@@ -332,8 +332,10 @@ async function storePreapproval(
       payment_provider: "mercadopago",
       mercadopago_preapproval_id: preapproval.id,
       mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-      mercadopago_external_reference: typeof preapproval.external_reference === "string"
-        ? preapproval.external_reference
+      mercadopago_external_reference: typeof externalReference === "string"
+
+        ? externalReference
+
         : existing?.mercadopago_external_reference || null,
       status,
       current_period_end: periodEnd,
@@ -431,7 +433,18 @@ async function processAuthorizedPayment(
     return;
   }
 
-  const externalReference = invoice.external_reference || preapproval.external_reference;
+  if (
+    typeof invoice.external_reference === "string"
+    && typeof preapproval.external_reference === "string"
+    && invoice.external_reference !== preapproval.external_reference
+  ) {
+    throw new Error("Mercado Pago invoice external reference does not match its canonical preapproval reference; retry reconciliation.");
+  }
+  // The preapproval is the canonical subscription object. Use its external
+  // reference consistently for owner lookup and every subsequent write.
+  const externalReference = typeof preapproval.external_reference === "string"
+    ? preapproval.external_reference
+    : invoice.external_reference;
   let owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
   if (!owner) return;
 
@@ -499,8 +512,10 @@ async function processAuthorizedPayment(
             payment_provider: "mercadopago",
             mercadopago_preapproval_id: invoice.preapproval_id,
             mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-            mercadopago_external_reference: typeof preapproval.external_reference === "string"
-              ? preapproval.external_reference
+            mercadopago_external_reference: typeof externalReference === "string"
+
+              ? externalReference
+
               : existing?.mercadopago_external_reference || null,
             status: "active",
             current_period_end: existingEnd,
@@ -514,8 +529,10 @@ async function processAuthorizedPayment(
             payment_provider: "mercadopago",
             mercadopago_preapproval_id: invoice.preapproval_id,
             mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-            mercadopago_external_reference: typeof preapproval.external_reference === "string"
-              ? preapproval.external_reference
+            mercadopago_external_reference: typeof externalReference === "string"
+
+              ? externalReference
+
               : existing?.mercadopago_external_reference || null,
             status: providerCanceled || cancellationRecorded
               ? "canceled"
@@ -582,8 +599,10 @@ async function processAuthorizedPayment(
         payment_provider: "mercadopago",
         mercadopago_preapproval_id: invoice.preapproval_id,
         mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-        mercadopago_external_reference: typeof preapproval.external_reference === "string"
-          ? preapproval.external_reference
+        mercadopago_external_reference: typeof externalReference === "string"
+
+          ? externalReference
+
           : existing?.mercadopago_external_reference || null,
         status: retainsExistingAccess ? "active" : "canceled",
         current_period_end: existingEnd,
@@ -646,8 +665,10 @@ async function processAuthorizedPayment(
         payment_provider: "mercadopago",
         mercadopago_preapproval_id: invoice.preapproval_id,
         mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-        mercadopago_external_reference: typeof preapproval.external_reference === "string"
-          ? preapproval.external_reference
+        mercadopago_external_reference: typeof externalReference === "string"
+
+          ? externalReference
+
           : existing?.mercadopago_external_reference || null,
         status: "canceled",
         current_period_end: existingEnd,
@@ -681,8 +702,10 @@ async function processAuthorizedPayment(
       payment_provider: "mercadopago",
       mercadopago_preapproval_id: invoice.preapproval_id,
       mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
-      mercadopago_external_reference: typeof preapproval.external_reference === "string"
-        ? preapproval.external_reference
+      mercadopago_external_reference: typeof externalReference === "string"
+
+        ? externalReference
+
         : existing?.mercadopago_external_reference || null,
       status: "active",
       current_period_end: safePeriodEnd,
