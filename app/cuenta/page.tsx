@@ -61,9 +61,11 @@ export default async function Account() {
       {mercadoPagoPaused ? (
         <p role="status">
           Tu suscripción está pausada en Mercado Pago y no se renovará automáticamente. Puedes cancelarla definitivamente desde aquí.
-          {subscription?.current_period_end
+          {subscription?.current_period_end && Date.parse(subscription.current_period_end) > Date.now()
             ? <> Conservas el acceso NOIR PREMIUM hasta {new Date(subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long"})}.</>
-            : null}
+            : subscription?.current_period_end
+              ? " Tu periodo de acceso ya terminó."
+              : null}
         </p>
       ) : subscription?.cancel_at_period_end && ["active","trialing"].includes(subscription.status) ? (
         <p role="status">
