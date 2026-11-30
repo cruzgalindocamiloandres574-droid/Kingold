@@ -29,6 +29,8 @@ jobs:
         run: npm run test:billing-period
       - name: Test Mercado Pago environment and seller guards
         run: npm run test:mercadopago-config
+      - name: Test Stripe test-mode environment and Supabase isolation
+        run: npm run test:stripe-config
 
   validate-supabase-migration:
     runs-on: ubuntu-latest
