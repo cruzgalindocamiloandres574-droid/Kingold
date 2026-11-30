@@ -393,6 +393,91 @@ export async function POST() {
       }, { status: 409 });
     }
 
+    // Prefer the exact preapproval already stored for this account. Provider
+    // search is eventually consistent, so relying on search alone can leave a
+    // buyer unable to resume a pending checkout after a lost HTTP response.
+    const storedPending = (existingSubscriptions || []).find((item) =>
+      item.status === "incomplete"
+      && item.payment_provider === "mercadopago"
+      && typeof item.mercadopago_preapproval_id === "string"
+      && item.mercadopago_preapproval_id
+    );
+    if (storedPending?.mercadopago_preapproval_id) {
+      const storedReference = storedPending.mercadopago_external_reference;
+      const parsedStoredReference = parseNOIRExternalReference(storedReference);
+      if (!parsedStoredReference || parsedStoredReference.userId !== user.id) {
+        return NextResponse.json({
+          error: "La suscripción pendiente no coincide con esta cuenta. No iniciaremos otro cobro.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 409 });
+      }
+
+      const currentStoredPreapproval = await mercadoPagoRequest<PreapprovalCreation>(
+        `/preapproval/${encodeURIComponent(storedPending.mercadopago_preapproval_id)}`,
+        { method: "GET" },
+      );
+      if (
+        currentStoredPreapproval.id !== storedPending.mercadopago_preapproval_id
+        || String(currentStoredPreapproval.collector_id || "") !== config.testCollectorId
+        || currentStoredPreapproval.external_reference !== storedReference
+      ) {
+        return NextResponse.json({
+          error: "No pudimos verificar la suscripción pendiente con Mercado Pago. No iniciaremos otro cobro.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 409 });
+      }
+
+      if (currentStoredPreapproval.status === "pending") {
+        const firstCheckoutUrl = getSafeMercadoPagoCheckoutUrl(currentStoredPreapproval.init_point);
+        const recurringIsValid = currentStoredPreapproval.auto_recurring?.frequency === 1
+          && currentStoredPreapproval.auto_recurring?.frequency_type === "months"
+          && Number(currentStoredPreapproval.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
+          && currentStoredPreapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
+        if (!firstCheckoutUrl || !recurringIsValid) {
+          return NextResponse.json({
+            error: "La suscripción pendiente no cumple las condiciones de prueba esperadas. No iniciaremos otro cobro.",
+            code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+          }, { status: 409 });
+        }
+
+        // Re-read immediately before returning so a payment completed in
+        // another tab cannot receive a stale pending checkout URL.
+        const latestStoredPreapproval = await mercadoPagoRequest<PreapprovalCreation>(
+          `/preapproval/${encodeURIComponent(storedPending.mercadopago_preapproval_id)}`,
+          { method: "GET" },
+        );
+        const latestCheckoutUrl = getSafeMercadoPagoCheckoutUrl(latestStoredPreapproval.init_point);
+        if (
+          latestStoredPreapproval.id !== storedPending.mercadopago_preapproval_id
+          || latestStoredPreapproval.status !== "pending"
+          || latestStoredPreapproval.external_reference !== storedReference
+          || String(latestStoredPreapproval.collector_id || "") !== config.testCollectorId
+          || !latestCheckoutUrl
+        ) {
+          return NextResponse.json({
+            error: "La suscripción cambió de estado y no se puede reanudar. Actualiza la página antes de continuar.",
+            code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+          }, { status: 409 });
+        }
+        return NextResponse.json({
+          url: latestCheckoutUrl,
+          provider: "mercadopago",
+          mode: "test",
+          recovered: true,
+        });
+      }
+
+      // A confirmed cancellation is safe to replace. All other provider
+      // states are treated as an existing subscription until the webhook
+      // synchronizes them; never create a second preapproval in that window.
+      if (currentStoredPreapproval.status !== "canceled" && currentStoredPreapproval.status !== "cancelled") {
+        return NextResponse.json({
+          error: "La suscripción ya fue enviada al proveedor y está pendiente de sincronización. No iniciaremos otro cobro.",
+          code: "SUBSCRIPTION_ALREADY_EXISTS",
+        }, { status: 409 });
+      }
+    }
+
     // Recover a provider preapproval when Mercado Pago created it but the
     // response was lost before its ID could be persisted locally. Search all
     // result pages for this configured test payer, then match the authenticated
