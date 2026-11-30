@@ -649,8 +649,38 @@ async function processAuthorizedPayment(
     // on every pass so an elapsed timestamp can never be written as active.
     if (Date.parse(safePeriodEnd) <= Date.now()) {
       // The invoice's paid interval has elapsed during a concurrent update.
-      // Do not write an active entitlement from an expired billing period.
-      return;
+      // Never grant access from it; persist a confirmed provider cancellation
+      // through the same compare-and-swap guard before acknowledging delivery.
+      if (!providerCanceled) return;
+      const canceledValues = {
+        user_id: owner.userId,
+        payment_provider: "mercadopago",
+        mercadopago_preapproval_id: invoice.preapproval_id,
+        mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
+        mercadopago_external_reference: typeof preapproval.external_reference === "string"
+          ? preapproval.external_reference
+          : existing?.mercadopago_external_reference || null,
+        status: "canceled",
+        current_period_end: existingEnd,
+        cancel_at_period_end: false,
+        cancel_at: null,
+        canceled_at: existing?.canceled_at || new Date().toISOString(),
+        mercadopago_preapproval_version: nextPreapprovalVersion(preapproval, existing),
+      };
+      persisted = await writeSubscriptionIfUnchanged(admin, owner, invoice.preapproval_id, canceledValues);
+      if (persisted) {
+        if (owner.parsed) {
+          const { error: releaseError } = await admin.from("checkout_attempts")
+            .delete()
+            .eq("user_id", owner.userId)
+            .eq("attempt_id", owner.parsed.attemptId);
+          if (releaseError) throw releaseError;
+        }
+        return;
+      }
+      owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
+      if (!owner) return;
+      continue;
     }
 
     const cancellationRecorded = providerCanceled || Boolean(existing?.canceled_at) || existing?.status === "canceled";
