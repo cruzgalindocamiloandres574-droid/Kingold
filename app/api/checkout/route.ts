@@ -114,6 +114,30 @@ export async function POST() {
       },{status:409});
     }
 
+    // Mercado Pago can finish a pending preapproval while this Stripe request
+    // is waiting for the shared lock. Recheck after acquiring it so both
+    // providers cannot open concurrent subscriptions for the same user.
+    const { data: lockedSubscriptions, error: lockedSubscriptionError } = await supabase
+      .from("subscriptions")
+      .select("status")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(25);
+    if (lockedSubscriptionError || (lockedSubscriptions || []).some((item) =>
+      BILLING_IN_PROGRESS.has(item.status)
+    )) {
+      const { error: releaseError } = await supabase
+        .from("checkout_attempts")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("attempt_id", lockAttemptId);
+      if (releaseError) console.error("NOIR Stripe checkout lock release after subscription recheck failed:", releaseError);
+      return NextResponse.json({
+        error: "Ya existe una suscripción activa o pendiente. Revísala desde Mi cuenta antes de iniciar otra.",
+        code: lockedSubscriptionError ? "SUBSCRIPTION_CHECK_UNAVAILABLE" : "SUBSCRIPTION_ALREADY_EXISTS",
+      }, { status: lockedSubscriptionError ? 503 : 409 });
+    }
+
     const stripe = new Stripe(secret);
     try {
       const session = await stripe.checkout.sessions.create({
