@@ -365,6 +365,9 @@ export async function POST() {
     );
     let hasBlockingSubscription = (existingSubscriptions || []).some((item) =>
       isBlockingSubscription(item)
+      && !(item.status === "incomplete"
+        && item.payment_provider === "mercadopago"
+        && Boolean(item.mercadopago_preapproval_id))
     );
 
     if (staleIncomplete && await reconcileAbandonedPreapprovalIfProviderCanceled(staleIncomplete, user.id)) {
@@ -480,6 +483,22 @@ export async function POST() {
         }, { status: 409 });
       }
       return NextResponse.json({ url: latestCheckoutUrl, provider: "mercadopago", mode: "test", recovered: true });
+    }
+
+    // A locally stored incomplete Mercado Pago attempt may be resumed
+    // only when the provider search returned its matching pending object.
+    // If it was not found, keep the account blocked rather than creating a
+    // second subscription against an unverified local record.
+    const unresolvedLocalPreapproval = (existingSubscriptions || []).some((item) =>
+      item.status === "incomplete"
+      && item.payment_provider === "mercadopago"
+      && Boolean(item.mercadopago_preapproval_id)
+    );
+    if (unresolvedLocalPreapproval) {
+      return NextResponse.json({
+        error: "Hay una suscripción pendiente que no pudimos reconciliar con Mercado Pago. No iniciaremos otro cobro.",
+        code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+      }, { status: 409 });
     }
 
     const origin = getSiteOrigin();
