@@ -193,3 +193,10 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Los archivos de esas migraciones están presentes en `main`. No se volvió a ejecutar ninguna migración ni se modificó la base de datos durante esta revisión.
 - La segunda validación de Checkout quedó aprobada por GitHub Actions **#715**: instalación, build, lint y pruebas de aislamiento Stripe terminaron `success`.
 - Los PR #39 y #40 se cerraron como sustituidos por los cambios y migraciones ya registrados en `main`; el PR temporal #46 se cerró sin fusionar tras completar CI.
+
+
+## Política de despliegue Vercel
+
+- Se conserva `git.deploymentEnabled: false` en `vercel.json`: ningún push a GitHub debe desplegar automáticamente a Vercel mientras la migración comercial siga pendiente.
+- La solicitud #36 proponía volver a habilitar despliegues automáticos desde `main`; se cerró y diferió porque eso podría publicar cambios sobre el proyecto Hobby antes de la migración.
+- No se creó un despliegue nuevo ni se cambió el alias público durante esta sesión.
