@@ -39,9 +39,14 @@ export async function GET() {
     return NextResponse.json({ ready: false, error: "No se pudo verificar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   const stripeSecret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
-  const stripeConfigured = typeof stripeSecret === "string" && /^(?:sk|rk)_test_/.test(stripeSecret);
+  const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  const stripePrice = process.env.STRIPE_PRICE_ID?.trim();
+  const stripeConfigured = typeof stripeSecret === "string"
+    && /^(?:sk|rk)_test_/.test(stripeSecret)
+    && Boolean(stripePrice)
+    && Boolean(stripeWebhookSecret && /^whsec_/.test(stripeWebhookSecret));
   return NextResponse.json({
-    ready: readiness.count > 0,
+    ready: readiness.count > 0 && stripeConfigured,
     stripeConfigured,
     premiumContentCount: readiness.count,
     message: readiness.count > 0 ? "El catálogo Premium tiene contenido listo." : "No hay contenido Premium con fuente y derechos comerciales verificados.",
@@ -69,6 +74,10 @@ export async function POST() {
     if (!secret) return NextResponse.json({error:"Stripe no está configurado."},{status:503});
     if (!/^(?:sk|rk)_test_/.test(secret)) {
       return NextResponse.json({error:"NOIR VAULT permanece en modo de prueba. No se aceptan claves de Stripe en modo real."},{status:503});
+    }
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+    if (!webhookSecret || !/^whsec_/.test(webhookSecret)) {
+      return NextResponse.json({error:"Falta configurar el secreto de firma del webhook de Stripe de prueba."},{status:503});
     }
 
     const supabase = await createClient();
