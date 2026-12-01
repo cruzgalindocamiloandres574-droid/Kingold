@@ -350,7 +350,7 @@ export default function Home() {
     // A late progress response must never seek a different title after the
     // viewer has opened another item or closed the player.
     const requestId = ++openFilmRequestRef.current;
-    const hasMultipleAudioTracks = !film.videoUrl && (film.audioTracks?.length ?? 0) > 1;
+    const hasMultipleAudioTracks = !film.videoUrl && !film.fallbackVideoUrl && (film.audioTracks?.length ?? 0) > 1;
     const initialTrackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(film.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
       : 0;
@@ -728,12 +728,13 @@ export default function Home() {
     setVideoState("error");
   }
 
+  // Audio tracks are independent audio files. Never pass one to the
+  // <video> element: doing so makes alternate MP3/M4A tracks fail with
+  // MEDIA_ERR_SRC_NOT_SUPPORTED. Video fallback selection stays separate.
   const activeVideoUrl = selected
-    ? selectedAudioIndex > 0 && selected.audioTracks?.[selectedAudioIndex - 1]?.url
-      ? selected.audioTracks[selectedAudioIndex - 1].url
-      : sourceIndex === 1 && selected.videoUrl && selected.fallbackVideoUrl
-        ? selected.fallbackVideoUrl
-        : selected.videoUrl || selected.fallbackVideoUrl
+    ? sourceIndex === 1 && selected.videoUrl && selected.fallbackVideoUrl
+      ? selected.fallbackVideoUrl
+      : selected.videoUrl || selected.fallbackVideoUrl
     : undefined;
   const activeAudioUrl = selected?.audioTracks?.[selectedAudioIndex]?.url || selected?.audioUrl;
 
@@ -1089,13 +1090,20 @@ export default function Home() {
                   <div className="playerLanguageNote">PELÍCULA MUDA · Esta versión no contiene una pista de audio.</div>
                 ) : (
                   <>
-                    <label>PISTA DE AUDIO
-                      <select value={String(selectedAudioIndex)} onChange={(event) => { setSelectedAudioIndex(Number(event.target.value)); setSourceIndex(0); setVideoState("loading"); }}>
-                        <option value="0">{selected.audioLanguages?.includes("es-AR") ? "Audio original · Español rioplatense" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio original · Español" : selected.audioLanguages?.[0] ? "Audio original · " + selected.audioLanguages[0].toUpperCase() : "Audio de la fuente (idioma por verificar)"}</option>
-                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {track.language.toUpperCase()}</option>)}
-                      </select>
-                    </label>
-                    <div className="playerLanguageNote">{selected.audioLanguages?.includes("es-AR") ? "Audio latino original (rioplatense); no es doblaje." : selected.hasLatinSpanish ? "Audio latino verificado" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio en español disponible" : "No hay una pista de español verificada para este título."}</div>
+                    <div className="playerLanguageNote">
+                      {selected.audioLanguages?.includes("es-AR")
+                        ? "Audio original en español rioplatense; no es doblaje."
+                        : selected.hasLatinSpanish
+                          ? "Audio latino verificado"
+                          : selected.audioLanguages?.some((language) => language.startsWith("es"))
+                            ? "Audio en español disponible"
+                            : "Audio de la fuente (idioma por verificar)."}
+                    </div>
+                    {(selected.audioTracks || []).length > 0 && (
+                      <p className="playerLanguageNote">
+                        Esta ficha tiene pistas de audio adicionales, pero todavía no pueden sincronizarse con el vídeo. Se mantiene la pista de audio integrada en la fuente para evitar reproducir un archivo de audio como si fuera vídeo.
+                      </p>
+                    )}
                   </>
                 )}
                 {(selected.subtitleTracks || []).length > 0 && (
