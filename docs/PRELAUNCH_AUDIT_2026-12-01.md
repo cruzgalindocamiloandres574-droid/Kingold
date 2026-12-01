@@ -71,7 +71,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 ## Bloqueos antes del lanzamiento
 
 1. **Alojamiento comercial:** confirmar el sitio Netlify, el despliegue y las variables de entorno; no se confirmó aún una URL `.netlify.app`.
-2. **Políticas y contacto:** `/privacidad`, `/terminos`, `/contacto` y `/aviso-legal` devolvieron HTTP 404. Las páginas definitivas requieren la identidad legal del operador, datos de contacto y términos reales de tratamiento de datos, pagos, cancelaciones, derechos y reclamaciones. No completar esos datos con valores inventados.
+2. **Políticas y contacto:** las cuatro rutas `/privacidad`, `/terminos`, `/contacto` y `/aviso-legal` ya tienen páginas informativas provisionales en la rama principal de GitHub, y el pie de página ahora enlaza a ellas. Se marcaron `noindex` y se dejaron fuera del sitemap porque no son documentos legales definitivos. La versión pública anterior seguirá devolviendo 404 para esas rutas hasta que exista un nuevo despliegue. Falta completar la identidad legal del operador, datos de contacto y las políticas definitivas de tratamiento de datos, pagos, cancelaciones, derechos y reclamaciones. No completar esos datos con valores inventados.
 3. **Reproducción de películas:** solo 3 películas visibles tienen un medio integrado; 16 de las disponibles llevan a fuentes externas y 122 están pendientes.
 4. **Pruebas de compilación:** el repositorio no contiene `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock`. La CI usa `npm install`, por lo que la instalación no queda fijada mediante un lockfile. No se recibió un estado de CI satisfactorio para los commits preparatorios.
 5. **Auth:** las rutas de login, registro y callback responden HTTP 200, pero esto no demuestra que el correo de confirmación real complete el recorrido correctamente en el nuevo dominio. Repetir la prueba de correo tras fijar la URL final y los redirects de Supabase.
@@ -103,3 +103,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se intentó clonar la rama principal en un entorno aislado para ejecutar la compilación localmente, pero la conexión de ese entorno no pudo resolver `github.com`. No fue posible instalar dependencias ni ejecutar `npm run build`.
 - Por tanto, la compilación y el lint siguen **sin verificar**. No se debe interpretar la respuesta HTTP 200 de las rutas públicas como prueba de una compilación de los commits posteriores.
 - No hay un conector de Netlify disponible para esta sesión y no se confirmó el hostname final de Netlify. La existencia de `netlify.toml` y de esta guía no implica que el sitio ya esté conectado o desplegado.
+
+
+## Cambios posteriores a la auditoría inicial
+
+- Se añadieron páginas provisionales para privacidad, términos, aviso legal y contacto. Su texto explica qué información del operador sigue pendiente y evita inventar una dirección, correo o entidad legal.
+- Se añadieron los enlaces a esas cuatro páginas en el pie de página de la portada.
+- Las páginas se marcaron `noindex, nofollow` y no se incluyeron en el sitemap mientras no se completen y revisen como documentos legales definitivos.
+- Los cambios están en la rama `main` de GitHub; no están confirmados en la versión pública porque no hay un despliegue nuevo verificado.
