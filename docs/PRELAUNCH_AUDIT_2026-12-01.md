@@ -184,3 +184,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se agregó una segunda consulta de suscripción inmediatamente después de adquirir el bloqueo atómico de Checkout. Esto cubre la ventana en que un webhook puede guardar una suscripción pagada y liberar el bloqueo mientras otra solicitud ya pasó la comprobación inicial.
 - Si la comprobación posterior detecta una suscripción en curso o falla, se libera únicamente el UUID del bloqueo que acaba de adquirir esta solicitud y Checkout se cierra con 409/503.
 - Cambio en commit `5007d2d7163b7f9fb264bfa108c12628a75891b8`. Pendiente de nueva ejecución CI; no se desplegó a Producción.
+
+
+## Verificación de permisos de suscripción y perfiles — 1 de diciembre de 2026
+
+- El historial Supabase confirma las migraciones `20261129034334_grant_service_role_subscription_access` y `20261129034956_grant_service_role_profile_id_read` ya aplicadas.
+- Consulta de privilegios de solo lectura: `service_role` tiene SELECT/INSERT/UPDATE sobre `public.subscriptions`, no tiene DELETE; no tiene SELECT de tabla completa sobre `public.profiles`, pero sí SELECT de la columna `id`; no puede leer `display_name`. `anon` no tiene SELECT sobre `profiles.id` ni sobre `subscriptions`.
+- Los archivos de esas migraciones están presentes en `main`. No se volvió a ejecutar ninguna migración ni se modificó la base de datos durante esta revisión.
+- La segunda validación de Checkout quedó aprobada por GitHub Actions **#715**: instalación, build, lint y pruebas de aislamiento Stripe terminaron `success`.
+- Los PR #39 y #40 se cerraron como sustituidos por los cambios y migraciones ya registrados en `main`; el PR temporal #46 se cerró sin fusionar tras completar CI.
