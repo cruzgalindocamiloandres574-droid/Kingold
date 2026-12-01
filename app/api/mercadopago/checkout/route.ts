@@ -731,7 +731,7 @@ export async function POST() {
           // A webhook may have inserted the same preapproval first. Verify
           // ownership and reference, then preserve its newer provider state.
           const { data: existing, error: existingError } = await admin.from("subscriptions")
-            .select("user_id,mercadopago_external_reference")
+            .select("user_id,mercadopago_external_reference,status")
             .eq("mercadopago_preapproval_id", preapproval.id)
             .maybeSingle();
           if (existingError) {
@@ -740,13 +740,16 @@ export async function POST() {
           if (
             existing?.user_id !== user.id
             || existing?.mercadopago_external_reference !== externalReference
+            || existing?.status !== "incomplete"
           ) {
             throw new Error("The existing Mercado Pago subscription is bound to a different owner or checkout attempt.");
           }
           console.info("NOIR Mercado Pago subscription was already persisted by its webhook; newer state preserved.");
         } else if (persistError) {
-          // The signed webhook can still reconcile the subscription later.
+          // Never expose a payable checkout URL without a durable local binding.
+          // Keep the reservation so a retry can reconcile the provider object.
           console.error("NOIR Mercado Pago pending subscription could not be persisted:", persistError);
+          throw new Error("Could not persist the pending Mercado Pago subscription.");
         }
       }
 
