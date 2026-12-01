@@ -215,10 +215,17 @@ function parseAudioChapters(metadata: unknown): AudioChapter[] {
   });
 }
 
-function hasPlayableExternalEmbed(metadata: unknown) {
-  if (!metadata || typeof metadata !== "object") return false;
-  const url = (metadata as Record<string, unknown>).external_embed_url;
-  return typeof url === "string" && /^https:\/\//i.test(url.trim());
+function getPlayableExternalEmbedUrl(metadata: unknown): string | undefined {
+  if (!metadata || typeof metadata !== "object") return undefined;
+  const value = (metadata as Record<string, unknown>).external_embed_url;
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return undefined;
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
 }
 
 function mapCatalogMovie(movie: Record<string, unknown>): Film {
@@ -226,12 +233,13 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     ? movie.content_metadata as Record<string, unknown>
     : null;
   const audioUrl = String(movie.audio_url ?? "").trim() || undefined;
+  const externalEmbedUrl = getPlayableExternalEmbedUrl(metadata);
   const hasPlayableMedia = Boolean(
     String(movie.video_url ?? "").trim()
     || String(movie.fallback_video_url ?? "").trim()
     || audioUrl
     || String(movie.reader_url ?? "").trim()
-    || hasPlayableExternalEmbed(metadata)
+    || externalEmbedUrl
     || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((value) =>
       Boolean(value && typeof value === "object" && typeof (value as Record<string, unknown>).url === "string"
         && ((value as Record<string, unknown>).url as string).trim())
@@ -250,7 +258,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     fallbackVideoUrl: String(movie.fallback_video_url ?? "").trim() || undefined,
     audioUrl,
     readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
-    externalEmbedUrl: metadata && typeof metadata.external_embed_url === "string" ? metadata.external_embed_url : undefined,
+    externalEmbedUrl,
     licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
     silentFilm: Boolean(metadata?.silent_film),
     subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
