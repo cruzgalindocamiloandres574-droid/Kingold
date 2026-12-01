@@ -377,7 +377,7 @@ export default function Home() {
     // A late progress response must never seek a different title after the
     // viewer has opened another item or closed the player.
     const requestId = ++openFilmRequestRef.current;
-    const hasMultipleAudioTracks = !film.videoUrl && (film.audioTracks?.length ?? 0) > 1;
+    const hasMultipleAudioTracks = !film.videoUrl && !film.fallbackVideoUrl && (film.audioTracks?.length ?? 0) > 1;
     const initialTrackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(film.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
       : 0;
@@ -933,6 +933,17 @@ export default function Home() {
           <section className="playerDialog" role="dialog" aria-modal="true" aria-label={"Reproductor " + selected.name}>
             <div className="playerHeader"><div><span className="playerBrandDot">N</span><span>NOIR VAULT <i>/</i> OPEN CINEMA</span></div><button onClick={() => closePlayer()} aria-label="Cerrar reproductor">×</button></div>
             <div className="videoStage">
+              {selected.contentAdvisory && contentConsentId !== selected.id ? (
+                <div className="contentWarning" role="note">
+                  <span>AVISO DE CONTENIDO · {selected.ageGuidance || "CONTENIDO SENSIBLE"}</span>
+                  <strong>Antes de reproducir</strong>
+                  <p>{selected.contentAdvisory}</p>
+                  <button type="button" onClick={() => { setContentConsentId(selected.id); setVideoState("loading"); }}>
+                    ENTIENDO · CONTINUAR
+                  </button>
+                </div>
+              ) : (
+                <>
               {activeVideoUrl ? (
                 selected.contentAdvisory && contentConsentId !== selected.id ? (
                   <div className="contentWarning" role="note">
@@ -1063,6 +1074,8 @@ export default function Home() {
                   )}
                 </div>
               )}
+                </>
+              )}
               {(activeVideoUrl || activeAudioUrl) && videoState === "loading" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoLoading"><span className="loadingRing" /><strong>Preparando la reproducción</strong><small>{sourceIndex === 1 ? "Usando una fuente alternativa de respaldo para el mismo contenido" : "Conectando con la fuente multimedia"}</small></div>}
               {(activeVideoUrl || activeAudioUrl) && videoState === "error" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoError"><strong>No se pudo iniciar esta fuente.</strong><span>Comprueba tu conexión o abre la fuente original.</span><a href={selected.sourcePageUrl || activeAudioUrl || activeVideoUrl || selected.readerUrl} target="_blank" rel="noreferrer">ABRIR FUENTE ORIGINAL ↗</a><button onClick={() => { setVideoDiagnostic(null); setSourceIndex(0); setSelectedAudioIndex(0); setVideoAttempt((attempt) => attempt + 1); setVideoState("loading"); }}>VOLVER A INTENTAR</button>{videoDiagnostic && <details className="videoDiagnostics"><summary>DETALLES TÉCNICOS</summary><p>Código del navegador: {videoDiagnostic.code || "no disponible"} · {videoDiagnostic.code === 1 ? "Reproducción cancelada" : videoDiagnostic.code === 2 ? "Error de red" : videoDiagnostic.code === 3 ? "Error al decodificar el medio" : videoDiagnostic.code === 4 ? "Formato o códec no compatible" : "Error no identificado"}</p><p>Archivo: <code>{videoDiagnostic.source.split("/").pop()?.split("?")[0] || videoDiagnostic.source}</code></p>{videoDiagnostic.message !== "El navegador no proporcionó más detalles." && <p>{videoDiagnostic.message}</p>}</details>}</div>}
             </div>
@@ -1112,7 +1125,7 @@ export default function Home() {
                     <label>PISTA DE AUDIO
                       <select value={String(selectedAudioIndex)} onChange={(event) => { setSelectedAudioIndex(Number(event.target.value)); setSourceIndex(0); setVideoState("loading"); }}>
                         <option value="0">{selected.audioLanguages?.includes("es-AR") ? "Audio original · Español rioplatense" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio original · Español" : selected.audioLanguages?.[0] ? "Audio original · " + selected.audioLanguages[0].toUpperCase() : "Audio de la fuente (idioma por verificar)"}</option>
-                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {typeof track.language === "string" ? track.language.toUpperCase() : "idioma por verificar"}</option>)}
+                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {typeof track.language === "string" && track.language.trim() ? track.language.trim().toUpperCase() : "idioma por verificar"}</option>)}
                       </select>
                     </label>
                     <div className="playerLanguageNote">{selected.audioLanguages?.includes("es-AR") ? "Audio latino original (rioplatense); no es doblaje." : selected.hasLatinSpanish ? "Audio latino verificado" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio en español disponible" : "No hay una pista de español verificada para este título."}</div>
