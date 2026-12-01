@@ -82,6 +82,11 @@ function isOlderPreapprovalSnapshot(
 ): boolean {
   const storedVersion = existing?.mercadopago_preapproval_version;
   const incomingVersion = getPreapprovalVersion(preapproval);
+  const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
+  // A canonical GET that confirms cancellation remains authoritative even
+  // when Mercado Pago omits version; do not discard a terminal state solely
+  // because the optional version field is absent.
+  if (providerCanceled && incomingVersion === null) return false;
   return storedVersion !== null
     && storedVersion !== undefined
     && (incomingVersion === null || incomingVersion < storedVersion);
@@ -397,6 +402,12 @@ async function processPaymentNotification(
     return;
   }
 
+  if (payment.status !== invoice.payment.status) {
+    // The payment and invoice APIs can briefly expose different snapshots.
+    // Never replace the invoice status with a conflicting payment status.
+    throw new Error("Mercado Pago payment and authorized invoice statuses disagree; retry webhook delivery.");
+  }
+
   if (
     payment.currency_id !== invoice.currency_id
     || Number(payment.transaction_amount) !== Number(invoice.transaction_amount)
@@ -447,10 +458,11 @@ async function processAuthorizedPayment(
   if (!owner) return;
 
   const approved = invoice.payment?.status === "approved";
+  // The invoice is the historical record of what was actually charged.
+  // Do not reject an already-paid invoice because the seller later changed
+  // the current recurring amount on the preapproval.
   const correctAmount = invoice.currency_id === MERCADOPAGO_CURRENCY
-    && Number(invoice.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
-    && Number(preapproval.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
-    && preapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
+    && Number(invoice.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP;
   const authorized = preapproval.status === "authorized";
   const providerPaused = preapproval.status === "paused";
   const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
@@ -504,7 +516,12 @@ async function processAuthorizedPayment(
     let persisted = false;
     for (let attempt = 0; attempt < 4; attempt += 1) {
       const existing = owner.existing;
-      if (isOlderPreapprovalSnapshot(preapproval, existing)) return;
+      if (isOlderPreapprovalSnapshot(preapproval, existing)) {
+        if (approvedCanceledPeriodUnknown) {
+          throw new Error("Approved canceled Mercado Pago invoice has no known paid period; keep reconciliation retryable.");
+        }
+        return;
+      }
       const existingEnd = existing?.current_period_end || null;
       const hasPaidPeriod = hasPaidCurrentPeriod(existingEnd);
       const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
@@ -543,11 +560,16 @@ async function processAuthorizedPayment(
               ? externalReference
 
               : existing?.mercadopago_external_reference || null,
-            status: providerCanceled || cancellationRecorded
-              ? "canceled"
-              : providerPaused
-                ? "paused"
-                : "incomplete",
+            // Keep an approved-but-unpriced canceled invoice in a blocking
+            // reconciliation state until a valid paid period can be recorded
+            // or confirmed elapsed. This prevents overlapping replacement billing.
+            status: approvedCanceledPeriodUnknown
+              ? "incomplete"
+              : providerCanceled || cancellationRecorded
+                ? "canceled"
+                : providerPaused
+                  ? "paused"
+                  : "incomplete",
             current_period_end: null,
             cancel_at_period_end: false,
             cancel_at: null,
@@ -566,7 +588,8 @@ async function processAuthorizedPayment(
       throw new Error("Could not safely synchronize unsuccessful invoice after concurrent subscription updates.");
     }
 
-    if (providerCanceled && !hasPaidCurrentPeriod(owner.existing?.current_period_end || null) && owner.parsed) {
+    if (providerCanceled && !approvedCanceledPeriodUnknown
+      && !hasPaidCurrentPeriod(owner.existing?.current_period_end || null) && owner.parsed) {
       const { error: releaseError } = await admin.from("checkout_attempts")
         .delete()
         .eq("user_id", owner.userId)
