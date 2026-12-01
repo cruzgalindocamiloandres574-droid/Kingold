@@ -35,14 +35,15 @@ export async function middleware(request: NextRequest) {
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
 
-        // @supabase/ssr 0.6.x does not pass cache headers to setAll.
-        // Never let a CDN cache a response that refreshes or clears an auth cookie.
+        // @supabase/ssr 0.6.x may supply cache headers alongside cookie updates.
+        // Preserve unrelated headers, but apply the private no-store policy last
+        // so a supplied Cache-Control value cannot make refreshed auth cookies cacheable.
         if (cookiesToSet.length > 0) {
           const headers = {
+            ...(cacheHeaders || {}),
             "Cache-Control": "private, no-store",
             Expires: "Thu, 01 Jan 1970 00:00:00 GMT",
             Pragma: "no-cache",
-            ...(cacheHeaders || {}),
           };
           Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
         }
