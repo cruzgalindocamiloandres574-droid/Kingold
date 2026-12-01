@@ -52,6 +52,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // Refresh and validate the cookie-backed session before Server Components run.
+  // CI validation branch marker for checkout eligibility and lock recheck.
   await supabase.auth.getUser();
   return response;
 }
