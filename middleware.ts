@@ -52,6 +52,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // Refresh and validate the cookie-backed session before Server Components run.
+  // Build-validation branch: keep auth-cache policy covered by the CI build.
   await supabase.auth.getUser();
   return response;
 }
