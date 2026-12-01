@@ -85,6 +85,7 @@ export function getInvoicePaidPeriodEnd(
   // is stale or contradictory. Fail closed rather than granting a fresh month
   // that may overlap an unpaid installment. The caller may retry reconciliation
   // after the provider exposes its current schedule.
+  if (nextInstallmentTime <= debitTime) return null;
   return nextInstallmentTime < nominalEndTime
     ? new Date(nextInstallmentTime).toISOString()
     : nominalEnd;
