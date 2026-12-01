@@ -311,8 +311,8 @@ export async function GET() {
     }, { headers: { "Cache-Control": "no-store" } });
   }
   const readiness = await getPremiumCatalogReadiness();
-  if (readiness.error) {
-    return NextResponse.json({ error: "No pudimos comprobar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  if (!readiness.configured || readiness.error) {
+    return NextResponse.json({ error: "No pudimos comprobar el catálogo Premium. Verifica las credenciales de servidor de Supabase en el entorno de pruebas." }, { status: 503, headers: { "Cache-Control": "no-store" } });
   }
   const catalogReady = readiness.configured && readiness.count > 0;
   const providerConfigured = Boolean(config?.checkoutEnabled && config.testPayerEmail);
