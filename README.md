@@ -51,6 +51,7 @@ Comprobaciones disponibles:
 ```bash
 npm run lint
 npm run build
+npm run test:stripe-test-config
 ```
 
 ## Variables de entorno
@@ -60,7 +61,8 @@ Copia `.env.example` en `.env.local` y completa los valores:
 - `NEXT_PUBLIC_SUPABASE_URL`: URL del proyecto Supabase.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: clave pública/publishable para navegador y sesiones.
 - `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY`: credencial privada para tareas administrativas del servidor. Configura solo la que corresponda y nunca la expongas con prefijo `NEXT_PUBLIC_`.
-- `STRIPE_SECRET_KEY`: clave secreta de Stripe. Mantén una clave de prueba hasta completar validaciones y aprobar el lanzamiento. El backend conserva compatibilidad con el nombre heredado `stripe_secret_client`; para instalaciones nuevas usa `STRIPE_SECRET_KEY`.
+- `STRIPE_SECRET_KEY`: clave secreta de Stripe. En esta etapa se admiten claves de prueba únicamente en vistas previas con una base Supabase distinta a Producción. El backend conserva compatibilidad con el nombre heredado `stripe_secret_client`; para instalaciones nuevas usa `STRIPE_SECRET_KEY`.
+- `STRIPE_TEST_SUPABASE_PROJECT_REF`: referencia de un proyecto Supabase aislado, diferente del proyecto de Producción. Debe coincidir exactamente con el hostname de `NEXT_PUBLIC_SUPABASE_URL`. No se habilita Stripe Test si esta variable falta o apunta al proyecto real.
 - `STRIPE_WEBHOOK_SECRET`: secreto de firma del webhook.
 - `STRIPE_PRICE_ID`: identificador del precio de suscripción.
 - `NEXT_PUBLIC_SITE_URL`: URL pública del sitio.
@@ -116,7 +118,7 @@ El webhook debe escuchar estos eventos:
 - `invoice.paid`
 - `invoice.payment_failed`
 
-Prueba el flujo completo en modo test antes de activar cobros reales. El bloqueo de Checkout expira automáticamente; no borres manualmente registros de intentos para resolver una sesión todavía abierta.
+Stripe Test, Checkout, el portal y el webhook sólo se habilitan en Preview/desarrollo con `STRIPE_TEST_SUPABASE_PROJECT_REF` válido y una base Supabase aislada. En los entornos Production de Vercel y Netlify se bloquean los endpoints de prueba para evitar que webhooks de prueba escriban en la base real. El bloqueo de Checkout expira automáticamente; no borres manualmente registros de intentos para resolver una sesión todavía abierta.
 
 ## Repositorio
 
