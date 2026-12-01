@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addOneMonthPreservingLocalTime } from "./billing-period.ts";
+import { addOneMonthPreservingLocalTime, getInvoicePaidPeriodEnd } from "./billing-period.ts";
 
 test("preserves the seller-local day and time across a UTC date boundary", () => {
   assert.equal(
@@ -26,4 +26,38 @@ test("preserves positive offsets and milliseconds", () => {
 test("returns null for impossible dates and offset-free values", () => {
   assert.equal(addOneMonthPreservingLocalTime("2025-02-30T10:00:00Z"), null);
   assert.equal(addOneMonthPreservingLocalTime("2025-02-28T10:00:00"), null);
+});
+
+test("caps a retried invoice's paid window at the next scheduled installment", () => {
+  assert.equal(
+    getInvoicePaidPeriodEnd(
+      "2026-01-10T11:00:00-05:00",
+      "2026-02-01T11:00:00-05:00",
+    ),
+    "2026-02-01T16:00:00.000Z",
+  );
+});
+
+test("keeps the normal monthly boundary when the next installment is later", () => {
+  assert.equal(
+    getInvoicePaidPeriodEnd(
+      "2026-01-10T11:00:00-05:00",
+      "2026-02-10T11:00:00-05:00",
+    ),
+    "2026-02-10T16:00:00.000Z",
+  );
+});
+
+test("uses the invoice month when no next installment is published yet", () => {
+  assert.equal(
+    getInvoicePaidPeriodEnd("2026-01-10T11:00:00-05:00"),
+    "2026-02-10T16:00:00.000Z",
+  );
+});
+
+test("fails closed for an invalid published next-installment date", () => {
+  assert.equal(
+    getInvoicePaidPeriodEnd("2026-01-10T11:00:00-05:00", "not-a-date"),
+    null,
+  );
 });
