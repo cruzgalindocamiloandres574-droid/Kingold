@@ -58,7 +58,6 @@ export async function handleSupabaseAuthCallback(request: NextRequest) {
 
 
 export async function handleSupabaseEmailConfirmation(request: NextRequest) {
-  const requestUrl = new URL(request.url);
   const noStore = { "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache" };
   let body: unknown;
   try {
