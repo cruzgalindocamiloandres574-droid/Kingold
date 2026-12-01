@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addOneMonthPreservingLocalTime, getInvoicePaidPeriodEnd } from "./billing-period.ts";
+import { addOneMonthPreservingLocalTime, getInvoicePaidPeriodEnd, getNextUnpaidInstallmentDate } from "./billing-period.ts";
 
 test("preserves the seller-local day and time across a UTC date boundary", () => {
   assert.equal(
@@ -67,4 +67,45 @@ test("fails closed for an invalid published next-installment date", () => {
     getInvoicePaidPeriodEnd("2026-01-10T11:00:00-05:00", "not-a-date"),
     null,
   );
+});
+
+
+test("uses the next scheduled unpaid invoice, not the retry debit plus one month", () => {
+  const currentPaidRetry = {
+    id: 101,
+    preapproval_id: "preapproval-1",
+    debit_date: "2026-01-12T11:00:00-05:00",
+  };
+  const invoices = [
+    { id: 99, preapproval_id: "preapproval-1", type: "scheduled", status: "scheduled", summarized: "pending", debit_date: "2026-01-01T11:00:00-05:00" },
+    currentPaidRetry,
+    { id: 102, preapproval_id: "preapproval-1", type: "scheduled", status: "scheduled", summarized: "pending", debit_date: "2026-02-01T11:00:00-05:00" },
+    { id: 103, preapproval_id: "other-preapproval", type: "scheduled", status: "scheduled", summarized: "pending", debit_date: "2026-01-20T11:00:00-05:00" },
+  ];
+
+  const nextDate = getNextUnpaidInstallmentDate(currentPaidRetry, invoices);
+  assert.equal(nextDate, "2026-02-01T11:00:00-05:00");
+  assert.equal(
+    getInvoicePaidPeriodEnd(currentPaidRetry.debit_date, nextDate),
+    "2026-02-01T16:00:00.000Z",
+  );
+});
+
+test("requires an unambiguous pending invoice for the same preapproval", () => {
+  const current = { id: "paid", preapproval_id: "preapproval-1", debit_date: "2026-01-12T11:00:00-05:00" };
+  assert.equal(getNextUnpaidInstallmentDate(current, [
+    { id: "next", preapproval_id: "preapproval-1", type: "scheduled", status: "scheduled", summarized: "approved", debit_date: "2026-02-01T11:00:00-05:00" },
+  ]), null);
+  assert.equal(getNextUnpaidInstallmentDate(current, [
+    { id: "next", preapproval_id: "preapproval-1", type: "scheduled", status: "scheduled", summarized: "pending", debit_date: "invalid" },
+  ]), null);
+  assert.equal(getNextUnpaidInstallmentDate(current, []), null);
+});
+
+test("selects the earliest future pending installment after a retry", () => {
+  const current = { id: "paid", preapproval_id: "preapproval-1", debit_date: "2026-01-12T11:00:00-05:00" };
+  assert.equal(getNextUnpaidInstallmentDate(current, [
+    { id: "later", preapproval_id: "preapproval-1", type: "scheduled", status: "scheduled", summarized: "pending", debit_date: "2026-03-01T11:00:00-05:00" },
+    { id: "earlier", preapproval_id: "preapproval-1", type: "scheduled", status: "scheduled", summarized: "pending", debit_date: "2026-02-01T11:00:00-05:00" },
+  ]), "2026-02-01T11:00:00-05:00");
 });
