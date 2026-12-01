@@ -200,6 +200,8 @@ jobs:
             v_metadata jsonb := jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license');
           BEGIN
             IF private.is_valid_https_url('https://cdn.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid HTTPS URL rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.example./video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid DNS root dot URL rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.09./video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'numeric final label with DNS root dot accepted'; END IF;
             IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
             IF private.is_valid_https_url('https://cdn.09/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'all-digit final DNS label accepted'; END IF;
             IF private.is_valid_https_url('https://cdn09.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'ordinary numeric DNS label rejected'; END IF;
