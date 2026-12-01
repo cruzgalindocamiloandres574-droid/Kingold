@@ -304,8 +304,8 @@ function getSiteOrigin(): string | null {
   }
 }
 
-function hasExpectedAccountReturnUrl(value: unknown, origin: string): boolean {
-  if (typeof value !== "string") return false;
+function hasExpectedAccountReturnUrl(value: unknown, origin: string | null): boolean {
+  if (typeof value !== "string" || !origin) return false;
   try {
     const actual = new URL(value);
     const expected = new URL("/cuenta?provider=mercadopago", origin);
