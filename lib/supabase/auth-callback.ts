@@ -33,10 +33,9 @@ export async function handleSupabaseAuthCallback(request: NextRequest) {
     }
   }
 
-  // A token_hash is a bearer credential and is not bound to the browser that
-  // opened the email. Verify signup/invite tokens with a stateless client so a
-  // forwarded or previewed email link cannot replace the receiving browser's
-  // existing session. The user signs in normally after confirmation.
+  // Do not consume token_hash during GET: email security scanners may prefetch
+  // links. Send the user to a confirmation screen; the token is verified only
+  // after an explicit same-origin POST from that screen.
   const tokenHash = requestUrl.searchParams.get("token_hash");
   const requestedType = requestUrl.searchParams.get("type");
   if (
@@ -44,31 +43,64 @@ export async function handleSupabaseAuthCallback(request: NextRequest) {
     && requestedType
     && EMAIL_CONFIRMATION_OTP_TYPES.has(requestedType as EmailOtpType)
   ) {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (supabaseUrl && supabaseAnonKey) {
-      const confirmationClient = createSupabaseClient(supabaseUrl, supabaseAnonKey, {
-        auth: {
-          autoRefreshToken: false,
-          persistSession: false,
-          detectSessionInUrl: false,
-        },
-      });
-      const { error } = await confirmationClient.auth.verifyOtp({
-        token_hash: tokenHash,
-        type: requestedType as EmailOtpType,
-      });
-      if (!error) {
-        const loginUrl = new URL("/login", requestUrl.origin);
-        loginUrl.searchParams.set("confirmed", "1");
-        if (safeNext !== "/cuenta") loginUrl.searchParams.set("next", safeNext);
-        return authRedirect(loginUrl);
-      }
-    }
+    const confirmationUrl = new URL("/confirmar-correo", requestUrl.origin);
+    confirmationUrl.searchParams.set("token_hash", tokenHash);
+    confirmationUrl.searchParams.set("type", requestedType);
+    confirmationUrl.searchParams.set("next", safeNext);
+    return authRedirect(confirmationUrl);
   }
 
   const loginUrl = new URL("/login", requestUrl.origin);
   loginUrl.searchParams.set("error", "auth");
   if (safeNext !== "/cuenta") loginUrl.searchParams.set("next", safeNext);
   return authRedirect(loginUrl);
+}
+
+
+export async function handleSupabaseEmailConfirmation(request: NextRequest) {
+  const requestUrl = new URL(request.url);
+  const noStore = { "Cache-Control": "private, no-store, max-age=0", "Pragma": "no-cache" };
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "La solicitud de confirmación no es válida." }, { status: 400, headers: noStore });
+  }
+
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "La solicitud de confirmación no es válida." }, { status: 400, headers: noStore });
+  }
+  const values = body as Record<string, unknown>;
+  const tokenHash = typeof values.token_hash === "string" ? values.token_hash.trim() : "";
+  const requestedType = typeof values.type === "string" ? values.type : "";
+  if (!tokenHash || !EMAIL_CONFIRMATION_OTP_TYPES.has(requestedType as EmailOtpType)) {
+    return NextResponse.json({ error: "El enlace de confirmación no es válido." }, { status: 400, headers: noStore });
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return NextResponse.json({ error: "La confirmación de correo no está configurada." }, { status: 503, headers: noStore });
+  }
+
+  try {
+    const confirmationClient = createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false,
+        detectSessionInUrl: false,
+      },
+    });
+    const { error } = await confirmationClient.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: requestedType as EmailOtpType,
+    });
+    if (error) {
+      return NextResponse.json({ error: "El enlace venció o ya fue utilizado. Solicita uno nuevo desde el registro." }, { status: 400, headers: noStore });
+    }
+
+    return NextResponse.json({ confirmed: true }, { headers: noStore });
+  } catch {
+    return NextResponse.json({ error: "No pudimos confirmar el correo. Inténtalo de nuevo." }, { status: 503, headers: noStore });
+  }
 }
