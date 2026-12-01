@@ -463,7 +463,18 @@ async function processAuthorizedPayment(
     // Keep an approved invoice retryable until its own paid period is recorded.
     if (approved && correctAmount && invoicePeriodEnd && Date.parse(invoicePeriodEnd) > Date.now()) {
       const storedEnd = owner.existing?.current_period_end;
-      if (storedEnd && Date.parse(storedEnd) >= Date.parse(invoicePeriodEnd)) return;
+      if (storedEnd && Date.parse(storedEnd) >= Date.parse(invoicePeriodEnd)) {
+        // The invoice period is already durable. Release only the lock encoded
+        // by this preapproval so an acknowledged retry cannot strand checkout.
+        if (owner.parsed) {
+          const { error: releaseError } = await admin.from("checkout_attempts")
+            .delete()
+            .eq("user_id", owner.userId)
+            .eq("attempt_id", owner.parsed.attemptId);
+          if (releaseError) throw releaseError;
+        }
+        return;
+      }
       throw new Error("Mercado Pago preapproval snapshot is older than the stored version; retry invoice reconciliation.");
     }
     if (approved && correctAmount && !invoicePeriodEnd) {
