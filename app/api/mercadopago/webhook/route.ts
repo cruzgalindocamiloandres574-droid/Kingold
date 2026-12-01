@@ -443,18 +443,14 @@ async function processAuthorizedPayment(
     return;
   }
 
-  if (
-    typeof invoice.external_reference === "string"
-    && typeof preapproval.external_reference === "string"
-    && invoice.external_reference !== preapproval.external_reference
-  ) {
-    throw new Error("Mercado Pago invoice external reference does not match its canonical preapproval reference; retry reconciliation.");
-  }
-  // The preapproval is the canonical subscription object. Use its external
-  // reference consistently for owner lookup and every subsequent write.
+  // The preapproval is the canonical subscription object and owns the
+  // NOIR checkout-attempt reference. An invoice is a separate provider resource;
+  // never use its auxiliary external_reference to select an owner or release a
+  // checkout lock. If the preapproval omits the field, owner lookup may safely
+  // fall back to the reference already stored with that preapproval.
   const externalReference = typeof preapproval.external_reference === "string"
     ? preapproval.external_reference
-    : invoice.external_reference;
+    : null;
   let owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
   if (!owner) return;
 
