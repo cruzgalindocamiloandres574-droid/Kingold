@@ -285,7 +285,7 @@ jobs:
             IF private.premium_media_is_eligible(NULL, NULL, NULL, jsonb_build_array(jsonb_build_object('label','Intro'),jsonb_build_object('url','https://cdn.example/audio.mp3')), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'track-only title without a first playable track accepted'; END IF;
             IF private.premium_media_is_eligible(NULL, NULL, NULL, jsonb_build_array(jsonb_build_object('url','http://insecure.example/audio.mp3')), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'well-formed HTTP audio track was accepted'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{commercial_reuse_basis}', to_jsonb(repeat(E'\t', 40)), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only commercial reuse basis accepted'; END IF;
-            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{license_basis}', to_jsonb(E'\t'), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only license basis accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{license_basis}', to_jsonb(E'\t'::text), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only license basis accepted'; END IF;
           END
           \$\$;
           "
