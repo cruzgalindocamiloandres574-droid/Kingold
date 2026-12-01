@@ -93,10 +93,14 @@ export default async function Account() {
       {!subscription && <p>Elige un plan para acceder al catálogo premium cuando el servicio esté habilitado.</p>}
       <a className="btn" href="/planes">{subscription ? "VER PLANES" : "ELEGIR PLAN"}</a>
       {subscription?.stripe_customer_id && stripePortalAvailable && <form action="/api/portal" method="post" style={{marginTop:12}}><button className="btn" type="submit">GESTIONAR MI SUSCRIPCIÓN</button></form>}
-      {subscription?.payment_provider === "mercadopago" && subscription.mercadopago_preapproval_id && !subscription.canceled_at && subscription.status !== "canceled" && (
+      {subscription?.payment_provider === "mercadopago" && subscription.mercadopago_preapproval_id && (
         <form action="/api/mercadopago/cancel" method="post" style={{marginTop:12}}>
           <input type="hidden" name="subscription_id" value={subscription.id} />
-          <button className="btn" type="submit">CANCELAR SUSCRIPCIÓN DE MERCADO PAGO</button>
+          <button className="btn" type="submit">
+            {subscription.canceled_at || subscription.status === "canceled"
+              ? "REINTENTAR SINCRONIZACIÓN DE CANCELACIÓN"
+              : "CANCELAR SUSCRIPCIÓN DE MERCADO PAGO"}
+          </button>
         </form>
       )}
       {subscription?.payment_provider === "mercadopago" && <p><small>Proveedor de facturación: Mercado Pago</small></p>}
