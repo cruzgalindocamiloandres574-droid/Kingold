@@ -444,50 +444,89 @@ export async function POST() {
         }, { status: 409 });
       }
 
-      const matchingLocalRow = accountSubscriptions.find((item) =>
-        item.payment_provider === "mercadopago"
-        && item.mercadopago_external_reference === providerAttempt.external_reference
-        && Boolean(item.mercadopago_preapproval_id)
-      );
+      const { data: matchingLocalRow, error: matchingLocalRowError } = await admin
+        .from("subscriptions")
+        .select("user_id,status,mercadopago_preapproval_id,mercadopago_external_reference")
+        .eq("user_id", user.id)
+        .eq("mercadopago_external_reference", providerAttempt.external_reference)
+        .maybeSingle();
+      if (matchingLocalRowError) {
+        console.error("NOIR account-scoped subscription reconciliation lookup failed:", matchingLocalRowError);
+        return NextResponse.json({ error: "No pudimos verificar la suscripción vinculada a este intento." }, { status: 503 });
+      }
 
-      if (!providerAttempt.preapproval_id) {
+      const recoveryPreapprovalId = providerAttempt.preapproval_id
+        || matchingLocalRow?.mercadopago_preapproval_id
+        || null;
+      if (!recoveryPreapprovalId) {
         // A provider webhook may have saved the preapproval while the checkout
-        // response was lost. In that case the normal local-row recovery below
-        // can use its exact ID. Without that canonical row, never create again.
-        if (!matchingLocalRow) {
-          return NextResponse.json({
-            error: "El proveedor recibió este intento y NOIR aún está reconciliando su identificador. No crearemos un segundo cobro.",
-            code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
-          }, { status: 409 });
+        // response was lost. Without a canonical provider ID, never create again.
+        return NextResponse.json({
+          error: "El proveedor recibió este intento y NOIR aún está reconciliando su identificador. No crearemos un segundo cobro.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 409 });
+      }
+
+      const currentAttemptPreapproval = await mercadoPagoRequest<PreapprovalCreation>(
+        `/preapproval/${encodeURIComponent(recoveryPreapprovalId)}`,
+        { method: "GET" },
+      );
+      if (
+        currentAttemptPreapproval.id !== recoveryPreapprovalId
+        || String(currentAttemptPreapproval.collector_id || "") !== config.testCollectorId
+        || currentAttemptPreapproval.external_reference !== providerAttempt.external_reference
+      ) {
+        return NextResponse.json({
+          error: "No pudimos verificar el intento guardado con Mercado Pago. No iniciaremos otro cobro.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 409 });
+      }
+
+      if (providerAttempt.preapproval_id !== recoveryPreapprovalId) {
+        const { error: linkRecoveredIdError } = await admin
+          .from("mercadopago_checkout_attempts")
+          .update({
+            preapproval_id: recoveryPreapprovalId,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("user_id", user.id)
+          .eq("attempt_id", providerAttempt.attempt_id)
+          .eq("external_reference", providerAttempt.external_reference);
+        if (linkRecoveredIdError) {
+          console.error("NOIR could not attach the webhook-recovered preapproval ID to its ledger:", linkRecoveredIdError);
+          return NextResponse.json({ error: "No pudimos registrar el identificador recuperado del proveedor." }, { status: 503 });
+        }
+      }
+
+      if (currentAttemptPreapproval.status === "canceled" || currentAttemptPreapproval.status === "cancelled") {
+        const { error: canceledLedgerError } = await admin
+          .from("mercadopago_checkout_attempts")
+          .update({ status: "canceled", updated_at: new Date().toISOString() })
+          .eq("user_id", user.id)
+          .eq("attempt_id", providerAttempt.attempt_id)
+          .eq("preapproval_id", recoveryPreapprovalId);
+        if (canceledLedgerError) {
+          console.error("NOIR could not mark a canceled Mercado Pago attempt:", canceledLedgerError);
+          return NextResponse.json({ error: "No pudimos registrar la cancelación del intento anterior." }, { status: 503 });
+        }
+        const { error: releaseCanceledLockError } = await supabase
+          .from("checkout_attempts")
+          .delete()
+          .eq("user_id", user.id)
+          .eq("attempt_id", providerAttempt.attempt_id);
+        if (releaseCanceledLockError) {
+          console.error("NOIR could not release the lock for a provider-confirmed canceled attempt:", releaseCanceledLockError);
+          return NextResponse.json({ error: "La cancelación está confirmada, pero no pudimos liberar el intento anterior." }, { status: 503 });
         }
       } else {
-        const currentAttemptPreapproval = await mercadoPagoRequest<PreapprovalCreation>(
-          `/preapproval/${encodeURIComponent(providerAttempt.preapproval_id)}`,
-          { method: "GET" },
-        );
-        if (
-          currentAttemptPreapproval.id !== providerAttempt.preapproval_id
-          || String(currentAttemptPreapproval.collector_id || "") !== config.testCollectorId
-          || currentAttemptPreapproval.external_reference !== providerAttempt.external_reference
-        ) {
+        if (matchingLocalRow?.status === "canceled") {
           return NextResponse.json({
-            error: "No pudimos verificar el intento guardado con Mercado Pago. No iniciaremos otro cobro.",
+            error: "La suscripción local figura cancelada, pero Mercado Pago todavía la mantiene activa. Se requiere reconciliación antes de otro cobro.",
             code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
           }, { status: 409 });
         }
 
-        if (currentAttemptPreapproval.status === "canceled" || currentAttemptPreapproval.status === "cancelled") {
-          const { error: canceledLedgerError } = await admin
-            .from("mercadopago_checkout_attempts")
-            .update({ status: "canceled", updated_at: new Date().toISOString() })
-            .eq("user_id", user.id)
-            .eq("attempt_id", providerAttempt.attempt_id)
-            .eq("preapproval_id", providerAttempt.preapproval_id);
-          if (canceledLedgerError) {
-            console.error("NOIR could not mark a canceled Mercado Pago attempt:", canceledLedgerError);
-            return NextResponse.json({ error: "No pudimos registrar la cancelación del intento anterior." }, { status: 503 });
-          }
-        } else if (!matchingLocalRow) {
+        if (!matchingLocalRow) {
           // Restore the durable non-entitled subscription row from the exact
           // provider object. The existing recovery block below re-reads it and
           // validates the full checkout URL, recurrence, amount and return URL.
