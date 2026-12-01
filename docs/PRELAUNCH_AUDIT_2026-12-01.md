@@ -147,3 +147,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se corrigió `middleware.ts` para preservar las cabeceras no relacionadas y establecer al final `Cache-Control: private, no-store`, `Expires` y `Pragma`. Así se mantiene la política privada de las respuestas que refrescan o eliminan cookies de autenticación.
 - El cambio quedó en el commit `fab664c9ec32e5f3e5700bd1897f9b5b82e95c0d`.
 - La corrección es de código y aún no está publicada ni validada por una nueva compilación. La cuota diaria gratuita de despliegues Vercel sigue siendo el bloqueo para una vista previa; no se elevó el plan ni se intentó eludir el límite.
+
+
+## Compatibilidad de enlaces de autenticación — 1 de diciembre de 2026
+
+- Se verificó que la solicitud de cambio #42 apuntaba los correos a `/auth/confirm`, pero esa ruta no existía en la rama principal ni en la rama de esa solicitud. No se integró esa solicitud incompleta.
+- Se añadió `app/auth/confirm/route.ts` como ruta de compatibilidad que reutiliza el manejador existente de `/auth/callback`; por tanto conserva el intercambio PKCE, la verificación allowlist de `token_hash` y la protección de destinos internos.
+- Registro, reenvío de confirmación y recuperación de contraseña ahora usan `/auth/confirm` como destino canónico y mantienen sus parámetros `next`.
+- Commits: `613aa4a7018ca7dd23049e2cb42798961c90706d`, `82feafb05c05cc18cd966e148ecefd3e41382d25`, `01f904cd3ebd34bf53cbf14509b5097ce7c7f3f0` y `8af0d0a99291b064728c6246afbd878d7dea0a20`.
+- Pendiente: confirmar que `/auth/confirm` figure en Redirect URLs permitidas de Supabase y completar una prueba real de registro, confirmación y recuperación desde el dominio final. La modificación de código por sí sola no verifica el correo recibido ni la configuración del panel de Supabase.
