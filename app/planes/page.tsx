@@ -10,6 +10,7 @@ export default function Plans() {
   const [premiumReady, setPremiumReady] = useState(false);
   const [providerConfigured, setProviderConfigured] = useState(false);
   const [stripeConfigured, setStripeConfigured] = useState(false);
+  const [stripePremiumReady, setStripePremiumReady] = useState(false);
   const [checkingPremium, setCheckingPremium] = useState(true);
   const [readinessError, setReadinessError] = useState("");
   const readinessRequestId = useRef(0);
@@ -22,6 +23,19 @@ export default function Plans() {
       const data = await response.json().catch(() => ({}));
       if (response.status === 401) {
         setMessage("Para continuar con Stripe, inicia sesión o crea tu cuenta. Te devolveremos a los planes.");
+        return;
+      }
+      if (response.status === 409 && data.code === "PREMIUM_LIBRARY_NOT_READY") {
+        setStripePremiumReady(false);
+        try {
+          const readinessResponse = await fetch("/api/checkout", { cache: "no-store" });
+          const readinessData = await readinessResponse.json().catch(() => ({}));
+          setStripeConfigured(readinessResponse.ok && readinessData.stripeConfigured === true);
+          setStripePremiumReady(readinessResponse.ok && readinessData.ready === true);
+        } catch {
+          setStripePremiumReady(false);
+        }
+        setMessage(data.error || "La biblioteca Premium aún no está lista para Stripe.");
         return;
       }
       if (!response.ok || !data.url) {
@@ -94,11 +108,13 @@ export default function Plans() {
       );
       setProviderConfigured(mercadoPagoResponse.ok && mercadoPagoData.providerConfigured === true);
       setStripeConfigured(stripeResponse.ok && stripeData.stripeConfigured === true);
+      setStripePremiumReady(stripeResponse.ok && stripeData.ready === true);
     } catch {
       if (readinessRequestId.current !== requestId) return;
       setPremiumReady(false);
       setProviderConfigured(false);
       setStripeConfigured(false);
+      setStripePremiumReady(false);
       setReadinessError("No pudimos comprobar la conexión de pagos y el catálogo. Comprueba tu conexión e inténtalo de nuevo.");
     } finally {
       if (readinessRequestId.current === requestId) {
@@ -147,8 +163,8 @@ export default function Plans() {
         {busy ? "CONECTANDO CON MERCADO PAGO…" : checkingPremium ? "COMPROBANDO…" : !providerConfigured ? "MERCADO PAGO NO DISPONIBLE" : premiumReady ? "SUSCRIBIRME CON MERCADO PAGO" : "MEMBRESÍA EN PREPARACIÓN"}
       </button>
       {stripeConfigured && (
-        <button className="btn" onClick={checkoutStripe} disabled={busy || checkingPremium || !premiumReady} style={{ marginTop: 12 }}>
-          {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : premiumReady ? "SUSCRIBIRME CON STRIPE (PRUEBA)" : "MEMBRESÍA EN PREPARACIÓN"}
+        <button className="btn" onClick={checkoutStripe} disabled={busy || checkingPremium || !stripePremiumReady} style={{ marginTop: 12 }}>
+          {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : stripePremiumReady ? "SUSCRIBIRME CON STRIPE (PRUEBA)" : "MEMBRESÍA EN PREPARACIÓN"}
         </button>
       )}
       {message && (
