@@ -116,8 +116,8 @@ export async function POST() {
       .from("subscriptions")
       .select("status,stripe_customer_id,current_period_end,canceled_at")
       .eq("user_id",user.id)
-      .order("created_at",{ascending:false})
-      .limit(25);
+      .in("status", ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"])
+      .order("created_at",{ascending:false});
 
     if (subscriptionError) {
       console.error("NOIR subscription lookup error:",subscriptionError);
@@ -166,8 +166,8 @@ export async function POST() {
       .from("subscriptions")
       .select("status,current_period_end,canceled_at")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(25);
+      .in("status", ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"])
+      .order("created_at", { ascending: false });
     if (lockedSubscriptionError || (lockedSubscriptions || []).some((item) =>
       isBlockingSubscription(item)
     )) {
