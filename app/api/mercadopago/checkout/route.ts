@@ -271,6 +271,16 @@ function getSiteOrigin(): string | null {
 
 export async function GET() {
   const config = getMercadoPagoConfig();
+  if (!config?.checkoutEnabled || !config.testPayerEmail) {
+    return NextResponse.json({
+      provider: "mercadopago",
+      mode: "test",
+      providerConfigured: false,
+      catalogReady: false,
+      ready: false,
+      message: "Mercado Pago de prueba solo está disponible en un entorno de prueba aislado.",
+    }, { headers: { "Cache-Control": "no-store" } });
+  }
   const readiness = await getPremiumCatalogReadiness();
   if (readiness.error) {
     return NextResponse.json({ error: "No pudimos comprobar el catálogo Premium." }, { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -572,7 +582,6 @@ export async function POST() {
         latestOrphan.id !== orphan.id
         || latestOrphan.status !== "pending"
         || String(latestOrphan.collector_id || "") !== config.testCollectorId
-        || latestOrphan.external_reference !== orphan.external_reference
         || latestOrphan.auto_recurring?.frequency !== 1
         || latestOrphan.auto_recurring?.frequency_type !== "months"
         || Number(latestOrphan.auto_recurring?.transaction_amount) !== MERCADOPAGO_MONTHLY_AMOUNT_COP
@@ -583,6 +592,36 @@ export async function POST() {
           error: "La suscripción previa cambió de estado y no se puede reanudar. Actualiza la página antes de continuar.",
           code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
         }, { status: 409 });
+      }
+      const canonicalReference = parseNOIRExternalReference(latestOrphan.external_reference);
+      if (!canonicalReference || canonicalReference.userId !== user.id) {
+        return NextResponse.json({
+          error: "La referencia confirmada por Mercado Pago no coincide con esta cuenta. Se requiere reconciliación manual.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 409 });
+      }
+      if (latestOrphan.external_reference !== orphan.external_reference) {
+        const { data: updatedBinding, error: bindingError } = await admin.from("subscriptions")
+          .update({
+            mercadopago_external_reference: latestOrphan.external_reference,
+            mercadopago_preapproval_version: typeof latestOrphan.version === "number" && Number.isSafeInteger(latestOrphan.version)
+              ? latestOrphan.version
+              : null,
+          })
+          .eq("user_id", user.id)
+          .eq("payment_provider", "mercadopago")
+          .eq("mercadopago_preapproval_id", orphan.id)
+          .eq("mercadopago_external_reference", orphan.external_reference)
+          .eq("status", "incomplete")
+          .select("id")
+          .maybeSingle();
+        if (bindingError || !updatedBinding) {
+          console.error("NOIR Mercado Pago canonical preapproval binding update failed:", bindingError);
+          return NextResponse.json({
+            error: "No pudimos actualizar de forma segura la referencia de esta suscripción previa.",
+            code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+          }, { status: 409 });
+        }
       }
       return NextResponse.json({ url: latestCheckoutUrl, provider: "mercadopago", mode: "test", recovered: true });
     }
