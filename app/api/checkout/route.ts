@@ -153,7 +153,9 @@ export async function POST() {
         .eq("attempt_id", lockAttemptId);
       if (releaseError) console.error("NOIR Stripe checkout lock release after subscription recheck failed:", releaseError);
       return NextResponse.json({
-        error: "Ya existe una suscripción activa o pendiente. Revísala desde Mi cuenta antes de iniciar otra.",
+        error: lockedSubscriptionError
+          ? "No pudimos verificar tu suscripción. Inténtalo de nuevo en unos momentos."
+          : "Ya existe una suscripción activa o pendiente. Revísala desde Mi cuenta antes de iniciar otra.",
         code: lockedSubscriptionError ? "SUBSCRIPTION_CHECK_UNAVAILABLE" : "SUBSCRIPTION_ALREADY_EXISTS",
       }, { status: lockedSubscriptionError ? 503 : 409 });
     }
