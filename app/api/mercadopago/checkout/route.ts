@@ -38,6 +38,7 @@ type PreapprovalCreation = {
   status?: string;
   collector_id?: number | string;
   init_point?: string;
+  back_url?: string;
   external_reference?: string;
   payer_email?: string;
   auto_recurring?: {
@@ -298,6 +299,22 @@ function getSiteOrigin(): string | null {
   }
 }
 
+function hasExpectedAccountReturnUrl(value: unknown, origin: string): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const actual = new URL(value);
+    const expected = new URL("/cuenta?provider=mercadopago", origin);
+    return actual.origin === expected.origin
+      && actual.pathname === expected.pathname
+      && actual.search === expected.search
+      && !actual.username
+      && !actual.password
+      && !actual.hash;
+  } catch {
+    return false;
+  }
+}
+
 export async function GET() {
   const config = getMercadoPagoConfig();
   if (!config?.checkoutEnabled || !config.testPayerEmail) {
@@ -497,7 +514,8 @@ export async function POST() {
         const recurringIsValid = currentStoredPreapproval.auto_recurring?.frequency === 1
           && currentStoredPreapproval.auto_recurring?.frequency_type === "months"
           && Number(currentStoredPreapproval.auto_recurring?.transaction_amount) === MERCADOPAGO_MONTHLY_AMOUNT_COP
-          && currentStoredPreapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
+          && currentStoredPreapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY
+          && hasExpectedAccountReturnUrl(currentStoredPreapproval.back_url, origin);
         if (!firstCheckoutUrl || !recurringIsValid) {
           return NextResponse.json({
             error: "La suscripción pendiente no cumple las condiciones de prueba esperadas. No iniciaremos otro cobro.",
@@ -521,6 +539,7 @@ export async function POST() {
           || latestStoredPreapproval.auto_recurring?.frequency_type !== "months"
           || Number(latestStoredPreapproval.auto_recurring?.transaction_amount) !== MERCADOPAGO_MONTHLY_AMOUNT_COP
           || latestStoredPreapproval.auto_recurring?.currency_id !== MERCADOPAGO_CURRENCY
+          || !hasExpectedAccountReturnUrl(latestStoredPreapproval.back_url, origin)
           || !latestCheckoutUrl
         ) {
           return NextResponse.json({
@@ -853,11 +872,12 @@ export async function POST() {
         && preapproval.auto_recurring?.currency_id === MERCADOPAGO_CURRENCY;
       const checkoutUrl = getSafeMercadoPagoCheckoutUrl(preapproval.init_point);
 
-      if (!sellerMatches || !externalReferenceMatches || !termsMatch || !checkoutUrl) {
+      const returnUrlMatches = hasExpectedAccountReturnUrl(preapproval.back_url, origin);
+      if (!sellerMatches || !externalReferenceMatches || !termsMatch || !checkoutUrl || !returnUrlMatches) {
         const canceled = await cancelUnexposedPreapproval(preapproval.id);
         if (canceled) {
           throw Object.assign(
-            new Error("Mercado Pago seller, external reference, pending status, amount, currency, or checkout URL did not match the required configuration."),
+            new Error("Mercado Pago seller, external reference, return URL, pending status, amount, currency, or checkout URL did not match the required configuration."),
             { status: 400 },
           );
         }
