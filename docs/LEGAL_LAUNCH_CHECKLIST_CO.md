@@ -55,7 +55,8 @@ Antes de vender en línea, publicar de forma visible y accesible:
 - Derecho de retracto: explicar el régimen aplicable y su procedimiento conforme a la Ley 1480 y sus excepciones. No presumir que toda suscripción o contenido digital queda excluido.
 - Cancelación de la renovación, efectos de la cancelación, reembolsos y reclamaciones, redactados de forma coherente con la ley y con la operación real.
 - Resumen verificable de la compra antes de confirmar el pago; aceptación expresa de las condiciones y constancia/acuse posterior al consumidor.
-- Canal para peticiones, quejas y reclamos, además de los enlaces institucionales exigidos cuando apliquen.
+- Canal para peticiones, quejas y reclamos.
+- Incorporar un enlace visible y fácilmente identificable que dirija al consumidor a la autoridad colombiana de protección al consumidor (SIC), conforme al parágrafo del artículo 50 de la Ley 1480 de 2011, modificado por la Ley 2439 de 2024. No basta con esconderlo en una política de privacidad: debe ser visible en el medio de comercio electrónico.
 
 ## Contratación de contenido audiovisual
 
@@ -79,6 +80,7 @@ Antes de vender en línea, publicar de forma visible y accesible:
 - Decreto 1074 de 2015, artículo 2.2.2.25.3.1 sobre el contenido mínimo de las políticas de tratamiento (compilación del Decreto 1377 de 2013): https://www.suin-juriscol.gov.co/viewDocument.asp?id=30019935
 - Ley 1480 de 2011, Estatuto del Consumidor, texto vigente en Gestor Normativo: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=44306
 - Ley 2439 de 2024, modificación de obligaciones de comercio electrónico del artículo 50 de la Ley 1480: https://www.funcionpublica.gov.co/eva/gestornormativo/norma.php?i=257116
-- Circular Externa SIC No. 002 de 2023, instrucciones de información al consumidor en comercio electrónico: https://normograma.dian.gov.co/dian/compilacion/docs/circular_superindustria_0002_2023.htm
+- Circular Externa SIC No. 02 del 10 de octubre de 2023, instrucciones sobre cumplimiento de la Ley 1480 y el Decreto 1074: https://sedeelectronica.sic.gov.co/transparencia/normativa/circular-externa-no-02-del-10-de-octubre-de-2023
+- Concepto SIC 25-310342 (publicado el 27 de agosto de 2025), aclara la obligación del enlace visible a la autoridad de protección al consumidor en plataformas de comercio electrónico: https://sedeelectronica.sic.gov.co/publicaciones/boletin-juridico/concepto/titulo-obligacion-de-incluir-enlace-la-superindustria-en-plataformas-de-comercio-electronico
 
 **Siguiente paso jurídico:** un abogado en Colombia debe revisar las políticas y los contratos terminados, especialmente la aplicación del retracto/excepciones a una suscripción audiovisual digital y las transferencias internacionales. Este checklist no sustituye esa revisión.
