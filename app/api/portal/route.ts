@@ -1,11 +1,18 @@
 import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
+import { isStripeTestRuntimeAllowed } from "@/lib/stripe-test-guard";
 import { NextResponse } from "next/server";
 
 export const runtime = "nodejs";
 
 export async function POST() {
   try {
+    if (!isStripeTestRuntimeAllowed()) {
+      return NextResponse.json({
+        error: "El portal de Stripe de prueba solo está disponible en un Preview con Supabase aislada.",
+        code: "STRIPE_TEST_RUNTIME_NOT_ISOLATED",
+      }, { status: 503 });
+    }
     const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
     if (!secret) {
       return NextResponse.json({ error: "Stripe aún no está configurado." }, { status: 503 });
