@@ -837,7 +837,6 @@ export async function POST() {
       // later by the signed webhook after Mercado Pago reports an approved invoice.
       {
         // Insert without upsert: the signed provider webhook can arrive
-        // Insert without upsert: the signed provider webhook can arrive
         // between preapproval creation and this write. If it has already
         // created or activated the row, an upsert would reset that state to
         // incomplete and erase a paid period.
@@ -876,6 +875,7 @@ export async function POST() {
           // Keep the reservation so a retry can reconcile the provider object.
           console.error("NOIR Mercado Pago pending subscription could not be persisted:", persistError);
           throw new Error("Could not persist the pending Mercado Pago subscription.");
+        }
       }
 
       return NextResponse.json({ url: checkoutUrl, provider: "mercadopago", mode: "test" });
