@@ -52,6 +52,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // Refresh and validate the cookie-backed session before Server Components run.
+  // CI validation branch marker for Stripe test-environment isolation.
   await supabase.auth.getUser();
   return response;
 }
