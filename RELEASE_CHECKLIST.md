@@ -7,11 +7,11 @@
 | Área | Estado |
 |---|---|
 | Rama de trabajo | `feat/mercadopago-test-subscriptions` |
-| Commit revisado | `9b007408b4f71867c1ed4166aa4076db5683393c` |
-| CI #582 | Correcta: build, TypeScript, ESLint, pruebas de proveedores, redirecciones y PostgreSQL 17/RLS |
-| PR #35 | Abierto, mergeable, sin fusionar |
+| Commit revisado | `e54d780a03c44e5178a4d1f416bbc7c49d70860e` |
+| CI #642 | Correcta en el head `e54d780`: build, TypeScript, ESLint, pruebas de ciclo de facturación, vendedor Mercado Pago, modo test Stripe, redirecciones y PostgreSQL 17/RLS |
+| PR #35 | Abierto, mergeable, sin fusionar; no autorizar merge hasta cerrar los bloqueos listados abajo |
 | Producción Vercel | READY en `main`, commit `53e469ff8cf6cd3cd5e5adc4f01b13b44d25bbd1` |
-| Errores runtime Production | Ninguno en las últimas 24 horas en la última revisión |
+| Errores runtime Production | Ninguno en las últimas 24 horas; última consulta del 1 de diciembre de 2026 |
 | Suscripciones Production | Ninguna fila registrada |
 | Catálogo | 385 fichas; 254 publicadas como disponibles con algún campo de medio |
 | Premium comercialmente elegible | 0 fichas publicadas |
@@ -35,13 +35,22 @@ Los 176 registros que contienen bandera y campos de evidencia de derechos comple
 
 - [ ] **Base aislada:** crear/obtener un proyecto Supabase de pruebas separado de Production, solo si el costo confirmado es $0 o el usuario autoriza expresamente un costo. No reutilizar Production en Preview.
 - [ ] **Variables Preview:** configurar URL y publishable key de la base aislada, clave server-only/service role de esa misma base, y credenciales de prueba de Stripe y Mercado Pago. No colocar estos secretos en variables públicas, repositorio o Production. Hoy Vercel Preview hereda URL/clave pública de Supabase Production y no tiene overrides branch-scoped; por eso los previews de ramas siguen bloqueados.
-- [ ] **E2E:** ejecutar altas/confirmación/login, reproducción por cada tipo de medio, checkout de prueba, webhook, acceso Premium, renovación, cancelación, reintento y reconciliación con la base aislada. Debe comprobarse tanto el caso exitoso como fallos y entregas duplicadas.
+- [ ] **E2E:** ejecutar altas/confirmación/login, reproducción por cada tipo de medio, checkout de prueba, webhook, acceso Premium, renovación, cancelación, reintento y reconciliación con la base aislada. Debe comprobarse tanto el caso exitoso como fallos y entregas duplicadas. Incluir un pago de validación de tarjeta `operation_type=card_validation` con monto cero (debe reconocerse sin conceder Premium) y una cuota rechazada que se cobra tras reintentos; comparar el débito reprogramado con `next_payment_date` de la preaprobación.
 - [ ] **Intención durable de Mercado Pago:** completar antes de abrir pagos la persistencia/reconciliación de la intención de creación a través de respuestas ambiguas. La clave de idempotencia actual usa la reserva y esta puede caducar; el riesgo está limitado por las guardas de prueba, pero no se considera cerrado para producción.
 - [ ] **Cancelación y reconciliación:** comprobar que si la cancelación remota tiene éxito y la escritura local falla, un reintento/webhook sincroniza estado y libera la reserva sin perder periodos ya pagados.
 - [ ] **Derechos:** verificar individualmente el titular, licencia/permiso comercial, territorio, duración y componentes de terceros (música, audio, subtítulos, doblaje, restauración y clips). No basta con marcar una casilla administrativa.
 - [ ] **Inventario Premium:** añadir títulos reproducibles y con derechos comerciales verificados. La membresía permanece cerrada mientras el readiness count sea cero.
 - [ ] **Alojamiento:** no usar Vercel Hobby para una operación comercial. Netlify Free declara que admite proyectos comerciales, pero su límite es 300 créditos/mes con tope duro y el sitio puede pausarse al agotarlos; no ofrece SLA. Free no incluye Secrets Controller; Personal (US$9/mes) añade protección de claves/secretos en el panel. No colocar secretos de Stripe/Mercado Pago en Netlify Free hasta validar una alternativa segura y sin costo. Su adapter Next.js y las funciones deben probarse en un sitio aislado antes de cambiar DNS.
 - [ ] **Migraciones:** aplicar primero todas las migraciones pendientes en staging aislado y ejecutar pruebas de RLS/readiness. La producción aún no contiene las nuevas migraciones de elegibilidad Premium/readiness de esta rama; no aplicar ninguna a producción hasta tener backup, validación, ventana y aprobación.
+
+## Bloqueos de revisión aún abiertos en PR #35
+
+- [ ] **Tiempo de escritura de facturas:** falta una protección en la base de datos que impida confirmar como `active` un período que haya vencido entre la verificación de la aplicación y el commit. Requiere migración y prueba en staging; no aplicar en Production.
+- [ ] **Historial del pagador de prueba:** la recuperación puede recorrer hasta 2.000 preaprobaciones del mismo payer de prueba. Se necesita una estrategia durable por intento para que el historial ajeno no bloquee a usuarios nuevos.
+- [ ] **Reintentos y período pagado:** el webhook usa `next_payment_date` para no extender un período sobre la siguiente cuota; si la fecha falta o contradice el débito reintentado, falla cerrado. Aún falta verificar el comportamiento real con una cuota reintentada en una cuenta aislada de Mercado Pago.
+- [ ] **Evidencia IPv6 para títulos gratuitos:** una política restrictiva puede ocultar un título gratuito cuya única evidencia HTTPS use un host IPv6 literal. Corregir mediante una migración aditiva preservando la validación DNS más estricta de Premium.
+
+El CI #642 pasó, pero no sustituye estas pruebas de integración ni autoriza publicar o cobrar.
 
 ## Matriz de pruebas E2E
 
