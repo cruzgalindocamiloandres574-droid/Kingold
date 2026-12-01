@@ -90,3 +90,54 @@ export function getInvoicePaidPeriodEnd(
     ? new Date(nextInstallmentTime).toISOString()
     : nominalEnd;
 }
+
+export type ScheduledInstallment = {
+  id: string | number;
+  preapproval_id?: string;
+  type?: string;
+  status?: string;
+  summarized?: string;
+  debit_date?: string | null;
+};
+
+/**
+ * Find the next unpaid scheduled invoice after the actual debit of a paid
+ * invoice. The provider keeps the future invoice schedule when a past invoice
+ * is retried, so this boundary does not drift with the retry's debit_date.
+ */
+export function getNextUnpaidInstallmentDate(
+  paidInvoice: { id: string | number; preapproval_id: string; debit_date: string },
+  invoices: readonly ScheduledInstallment[],
+): string | null {
+  const paidInvoiceId = String(paidInvoice.id).trim();
+  const preapprovalId = paidInvoice.preapproval_id.trim();
+  const paidDebitTime = Date.parse(paidInvoice.debit_date);
+  if (!paidInvoiceId || !preapprovalId || !Number.isFinite(paidDebitTime)) return null;
+
+  const seenIds = new Set<string>();
+  const candidates: Array<{ debitTime: number; debitDate: string }> = [];
+
+  for (const invoice of invoices) {
+    if (!invoice || invoice.id === null || invoice.id === undefined) return null;
+    const id = String(invoice.id).trim();
+    if (!id || seenIds.has(id)) return null;
+    seenIds.add(id);
+
+    if (id === paidInvoiceId || invoice.preapproval_id !== preapprovalId) continue;
+    if (invoice.type !== "scheduled" || invoice.status !== "scheduled") continue;
+
+    const debitDate = invoice.debit_date;
+    if (typeof debitDate !== "string" || !Number.isFinite(Date.parse(debitDate))) return null;
+    const debitTime = Date.parse(debitDate);
+    if (debitTime <= paidDebitTime) continue;
+
+    // Only a still-pending scheduled invoice is an unpaid billing boundary.
+    // Unknown summary states are ambiguous and must not grant extra access.
+    if (invoice.summarized !== "pending") return null;
+    candidates.push({ debitTime, debitDate });
+  }
+
+  if (!candidates.length) return null;
+  candidates.sort((left, right) => left.debitTime - right.debitTime);
+  return candidates[0].debitDate;
+}
