@@ -32,14 +32,14 @@ BEGIN
   -- unsupported by this catalogue policy.
   v_parts := regexp_match(
     v_url,
-    '^https://([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(?::([0-9]+))?([/?#]|$)',
+    '^https://([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.?)?:([0-9]+))?([/?#]|$)',
     'i'
   );
   IF v_parts IS NULL THEN
     RETURN false;
   END IF;
 
-  v_host := v_parts[1];
+  v_host := regexp_replace(v_parts[1], '\\.$', '');
   IF LENGTH(v_host) > 253 THEN
     RETURN false;
   END IF;
