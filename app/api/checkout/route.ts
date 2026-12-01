@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import {createClient} from "@/lib/supabase/server";
 import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
+import { getStripeTestConfig } from "@/lib/stripe-test-config";
 
 export const runtime = "nodejs";
 
@@ -29,6 +30,7 @@ export async function GET() {
   }
   return NextResponse.json({
     ready: readiness.count > 0,
+    stripeConfigured: Boolean(getStripeTestConfig()),
     premiumContentCount: readiness.count,
     message: readiness.count > 0 ? "El catálogo Premium tiene contenido listo." : "No hay contenido Premium con fuente y derechos comerciales verificados.",
   }, { headers: { "Cache-Control": "no-store" } });
@@ -45,11 +47,14 @@ const BILLING_IN_PROGRESS = new Set([
 
 export async function POST() {
   try {
-    const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
-    if (!secret) return NextResponse.json({error:"Stripe no está configurado."},{status:503});
-    if (!/^(?:sk|rk)_test_/.test(secret)) {
-      return NextResponse.json({error:"NOIR VAULT permanece en modo de prueba. No se aceptan claves de Stripe en modo real."},{status:503});
+    const stripeConfig = getStripeTestConfig();
+    if (!stripeConfig) {
+      return NextResponse.json({
+        error: "Stripe de prueba solo está disponible en una vista previa conectada a una base Supabase aislada.",
+        code: "STRIPE_TEST_ENVIRONMENT_NOT_CONFIGURED",
+      }, { status: 503 });
     }
+    const secret = stripeConfig.secretKey;
 
     const supabase = await createClient();
     const {data:{user}, error:authError} = await supabase.auth.getUser();
@@ -62,7 +67,7 @@ export async function POST() {
       code: "PREMIUM_LIBRARY_NOT_READY",
     }, { status: 409 });
 
-    const price = process.env.STRIPE_PRICE_ID;
+    const price = stripeConfig.priceId;
     if (!price) return NextResponse.json({error:"Falta configurar el precio mensual de NOIR PREMIUM."},{status:503});
 
     // Reuse the Stripe customer recorded by the signed webhook and avoid
