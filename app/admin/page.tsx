@@ -73,6 +73,15 @@ export default function AdminPage(){
    return;
   }
 
+  const invalidAudioTrackNumbers=audioTracks.flatMap((track:unknown,index:number)=>{
+   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string"||!parseHttpsUrl(track.url))return [index+1];
+   return [];
+  });
+  if(invalidAudioTrackNumbers.length){
+   setMessage("Corrige las pistas de audio "+invalidAudioTrackNumbers.join(", ")+": cada pista debe incluir una URL HTTPS absoluta y válida. No se guardó el contenido.");
+   return;
+  }
+
   const base:Record<string,unknown>={...form};
   delete base.audio_tracks_json;
   delete base.subtitle_tracks_json;
@@ -82,11 +91,10 @@ export default function AdminPage(){
   delete base.commercial_reuse_permitted;
   delete base.commercial_reuse_basis_text;
 
-  const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.flatMap((track:unknown)=>{
-   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return [];
-   const canonicalUrl=parseHttpsUrl(track.url);
-   return canonicalUrl?[{...(track as Record<string,unknown>),url:canonicalUrl}]:[];
-  }):[];
+  const playableAudioTracks=audioTracks.map((track:unknown)=>({
+   ...(track as Record<string,unknown>),
+   url:parseHttpsUrl((track as Record<string,unknown>).url)!,
+  }));
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
   const embedUrl=parseHttpsUrl(form.external_embed_url)||"";
   const hasInternalMediaSource=Boolean(form.video_url.trim()||form.audio_url.trim()||embedUrl||hasPlayableAudioTrack);
