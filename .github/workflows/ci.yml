@@ -223,7 +223,7 @@ jobs:
             ('https://cdn.example/free-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),false,true,'available'),
             ('https://cdn.example/premium-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),true,true,'available');
           SET ROLE anon;
-          DO \\$\\$
+          DO \$\$
           BEGIN
             IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
               RAISE EXCEPTION 'anonymous viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
@@ -232,11 +232,11 @@ jobs:
               RAISE EXCEPTION 'Premium visibility incorrectly accepted IPv6 evidence under the DNS-only policy';
             END IF;
           END
-          \\$\\$;
+          \$\$;
           RESET ROLE;
           SET app.is_admin = 'false';
           SET ROLE authenticated;
-          DO \\$\\$
+          DO \$\$
           BEGIN
             IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
               RAISE EXCEPTION 'authenticated viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
@@ -245,7 +245,7 @@ jobs:
               RAISE EXCEPTION 'authenticated viewers can see Premium with IPv6 evidence under the DNS-only policy';
             END IF;
           END
-          \\$\\$;
+          \$\$;
           RESET ROLE;
           "
       - name: Seed Premium member-visibility fixture
