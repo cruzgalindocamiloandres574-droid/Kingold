@@ -673,7 +673,7 @@ export default function Home() {
     const userId = viewerId;
     const movie = selected;
     if (!db || !userId || !movie || completedProgressMoviesRef.current.has(movie.id)) return;
-    const hasMultipleAudioTracks = !movie.videoUrl && (movie.audioTracks?.length ?? 0) > 1;
+    const hasMultipleAudioTracks = !movie.videoUrl && !movie.fallbackVideoUrl && (movie.audioTracks?.length ?? 0) > 1;
     const trackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(movie.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
       : 0;
@@ -770,7 +770,7 @@ export default function Home() {
   }
 
   const activeVideoUrl = selected
-    ? selectedAudioIndex > 0 && selected.audioTracks?.[selectedAudioIndex - 1]?.url
+    ? (selected.videoUrl || selected.fallbackVideoUrl) && selectedAudioIndex > 0 && selected.audioTracks?.[selectedAudioIndex - 1]?.url
       ? selected.audioTracks[selectedAudioIndex - 1].url
       : sourceIndex === 1 && selected.videoUrl && selected.fallbackVideoUrl
         ? selected.fallbackVideoUrl
