@@ -45,12 +45,12 @@ Los 176 registros que contienen bandera y campos de evidencia de derechos comple
 
 ## Bloqueos de revisión aún abiertos en PR #35
 
-- [ ] **Tiempo de escritura de facturas:** falta una protección en la base de datos que impida confirmar como `active` un período que haya vencido entre la verificación de la aplicación y el commit. Requiere migración y prueba en staging; no aplicar en Production.
+- [ ] **Tiempo de escritura de facturas:** añadida en esta rama la migración `20261201153000_reject_elapsed_mercadopago_paid_period.sql`, que usa `clock_timestamp()` en un trigger `BEFORE INSERT/UPDATE` para impedir períodos Premium vencidos. Pendiente validar CI #644 y probar el trigger en PostgreSQL aislado; no aplicar en Production.
 - [ ] **Historial del pagador de prueba:** la recuperación puede recorrer hasta 2.000 preaprobaciones del mismo payer de prueba. Se necesita una estrategia durable por intento para que el historial ajeno no bloquee a usuarios nuevos.
 - [ ] **Reintentos y período pagado:** el webhook usa `next_payment_date` para no extender un período sobre la siguiente cuota; si la fecha falta o contradice el débito reintentado, falla cerrado. Aún falta verificar el comportamiento real con una cuota reintentada en una cuenta aislada de Mercado Pago.
 - [ ] **Evidencia IPv6 para títulos gratuitos:** una política restrictiva puede ocultar un título gratuito cuya única evidencia HTTPS use un host IPv6 literal. Corregir mediante una migración aditiva preservando la validación DNS más estricta de Premium.
 
-El CI #642 pasó, pero no sustituye estas pruebas de integración ni autoriza publicar o cobrar.
+El CI #642 pasó para el código funcional anterior. El nuevo trigger está en CI #644; hasta que termine y se valide en PostgreSQL aislado, no sustituye las pruebas de integración ni autoriza publicar o cobrar.
 
 ## Matriz de pruebas E2E
 
