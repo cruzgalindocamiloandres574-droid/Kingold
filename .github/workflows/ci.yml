@@ -3,8 +3,21 @@ name: NOIR VAULT CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "supabase/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - "supabase/**"
+
+# Keep only the newest validation run for the same branch.
+concurrency:
+  group: noir-vault-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
