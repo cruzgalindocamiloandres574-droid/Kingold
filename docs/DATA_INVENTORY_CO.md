@@ -56,7 +56,7 @@ Los datos de catálogo (`movies`) describen títulos y fuentes audiovisuales, no
 - No se encontró una política de retención documentada por categoría, ni reglas publicadas de anonimización/supresión al cerrar una cuenta.
 - Se debe definir cómo preservar lo que legalmente deba conservarse (por ejemplo, registros contractuales/contables si empiezan las ventas) y suprimir o anonimizar lo demás.
 - Se debe establecer con Supabase y Vercel quién actúa como responsable/encargado, las condiciones contractuales, transferencias/transmisiones internacionales, subencargados, seguridad, notificación de incidentes y periodos de retención.
-- Antes de habilitar una herramienta de borrado de cuenta, diseñar la secuencia de baja de acceso, revocación de sesiones, cancelación/estado de suscripciones, conservación exigida y eliminación/anominización segura; no borrar registros de facturación que deban conservarse.
+- Antes de habilitar una herramienta de borrado de cuenta, diseñar la secuencia de baja de acceso, revocación de sesiones, cancelación/estado de suscripciones, conservación exigida y eliminación/anonimización segura; no borrar registros de facturación que deban conservarse.
 
 ## 6. Trabajo previo a publicar una política
 
