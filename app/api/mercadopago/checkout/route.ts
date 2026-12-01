@@ -412,6 +412,19 @@ export async function POST() {
       }, { status: 409 });
     }
 
+    const localPendingPreapprovals = accountSubscriptions.filter((item) =>
+      item.status === "incomplete"
+      && item.payment_provider === "mercadopago"
+      && typeof item.mercadopago_preapproval_id === "string"
+      && Boolean(item.mercadopago_preapproval_id)
+    );
+    if (localPendingPreapprovals.length > 1) {
+      return NextResponse.json({
+        error: "Hay más de una suscripción pendiente de Mercado Pago en esta cuenta. Se requiere reconciliación antes de abrir otro enlace de pago.",
+        code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+      }, { status: 409 });
+    }
+
     // Prefer the exact preapproval already stored for this account. Provider
     // search is eventually consistent, so relying on search alone can leave a
     // buyer unable to resume a pending checkout after a lost HTTP response.
@@ -481,6 +494,18 @@ export async function POST() {
             error: "La suscripción cambió de estado y no se puede reanudar. Actualiza la página antes de continuar.",
             code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
           }, { status: 409 });
+        }
+        const { data: resumedLock, error: resumedLockError } = await supabase.rpc(
+          "acquire_checkout_attempt_for_id",
+          { p_attempt_id: parsedStoredReference.attemptId },
+        );
+        if (resumedLockError || resumedLock !== true) {
+          return NextResponse.json({
+            error: resumedLockError
+              ? "No pudimos verificar el bloqueo compartido de pago. Inténtalo de nuevo."
+              : "Hay otro intento de pago abierto para esta cuenta. Termínalo antes de reanudar Mercado Pago.",
+            code: resumedLockError ? "CHECKOUT_LOCK_UNAVAILABLE" : "CHECKOUT_IN_PROGRESS",
+          }, { status: resumedLockError ? 503 : 409 });
         }
         return NextResponse.json({
           url: latestCheckoutUrl,
@@ -644,6 +669,18 @@ export async function POST() {
             code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
           }, { status: 409 });
         }
+      }
+      const { data: recoveredLock, error: recoveredLockError } = await supabase.rpc(
+        "acquire_checkout_attempt_for_id",
+        { p_attempt_id: parsedReference.attemptId },
+      );
+      if (recoveredLockError || recoveredLock !== true) {
+        return NextResponse.json({
+          error: recoveredLockError
+            ? "No pudimos verificar el bloqueo compartido de pago. Inténtalo de nuevo."
+            : "Hay otro intento de pago abierto para esta cuenta. Termínalo antes de reanudar Mercado Pago.",
+          code: recoveredLockError ? "CHECKOUT_LOCK_UNAVAILABLE" : "CHECKOUT_IN_PROGRESS",
+        }, { status: recoveredLockError ? 503 : 409 });
       }
       return NextResponse.json({ url: latestCheckoutUrl, provider: "mercadopago", mode: "test", recovered: true });
     }
