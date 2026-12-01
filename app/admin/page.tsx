@@ -12,13 +12,29 @@ function parseHttpsUrl(value:unknown):string|null{
  }catch{return null;}
 }
 function isHttpsUrl(value:unknown):boolean{return parseHttpsUrl(value)!==null;}
+function isPremiumHttpsUrl(value:unknown):boolean{
+ const normalized=parseHttpsUrl(value);
+ if(!normalized)return false;
+ try{
+  const parsed=new URL(normalized);
+  const hostname=parsed.hostname.toLowerCase().replace(/[.]$/,"");
+  if(!hostname||hostname.includes(":")||hostname.length>253)return false;
+  const labels=hostname.split(".");
+  if(labels.some((label)=>!label||label.length>63||label.startsWith("xn--")||!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))return false;
+  const lastLabel=labels[labels.length-1];
+  if(/^\d+$|^0x[0-9a-f]*$/i.test(lastLabel))return false;
+  const blockedPorts=new Set([0,1,7,9,11,13,15,17,19,20,21,22,23,25,37,42,43,53,69,77,79,87,95,101,102,103,104,109,110,111,113,115,117,119,123,135,137,139,143,161,179,389,427,465,512,513,514,515,526,530,531,532,540,548,554,556,563,587,601,636,989,990,993,995,1719,1720,1723,2049,3659,4045,4190,5060,5061,6000,6566,6665,6666,6667,6668,6669,6697,10080]);
+  if(parsed.port&&blockedPorts.has(Number(parsed.port)))return false;
+  return true;
+ }catch{return false;}
+}
 function canMarkPremium(movie:Movie):boolean{
  const metadata=movie.content_metadata||{};
  const permission=metadata.commercial_reuse_permitted===true||metadata.commercial_reuse_permitted==="true";
  const rightsBasis=typeof metadata.commercial_reuse_basis==="string"&&metadata.commercial_reuse_basis.trim().length>0;
  const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
  const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
- const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isHttpsUrl((track as {url:unknown}).url)));
+ const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isPremiumHttpsUrl((track as {url:unknown}).url)));
  const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url,metadata.external_embed_url].some(isHttpsUrl)||audioTrackSource;
  return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
 }
@@ -48,6 +64,10 @@ export default function AdminPage(){
     setMessage("La fuente de "+label+" debe ser una URL HTTPS absoluta y válida.");
     return;
    }
+   if(form.requires_premium&&!isPremiumHttpsUrl(value)){
+    setMessage("NOIR PREMIUM solo admite hosts DNS ASCII válidos y puertos HTTPS permitidos en la fuente de "+label+". Revisa la URL.");
+    return;
+   }
   }
 
   const rightsEvidenceUrl=form.rights_evidence_url.trim();
@@ -59,6 +79,10 @@ export default function AdminPage(){
    }
    if(!parseHttpsUrl(rightsEvidenceUrl)){
     setMessage("La evidencia de derechos debe ser una URL HTTPS absoluta y válida.");
+    return;
+   }
+   if(form.requires_premium&&!isPremiumHttpsUrl(rightsEvidenceUrl)){
+    setMessage("La evidencia de derechos de NOIR PREMIUM debe usar un host DNS ASCII válido y un puerto HTTPS permitido.");
     return;
    }
   }
@@ -74,7 +98,9 @@ export default function AdminPage(){
   }
 
   const invalidAudioTrackNumbers=audioTracks.flatMap((track:unknown,index:number)=>{
-   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string"||!parseHttpsUrl(track.url))return [index+1];
+   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return [index+1];
+   const validUrl=form.requires_premium?isPremiumHttpsUrl(track.url):Boolean(parseHttpsUrl(track.url));
+   if(!validUrl)return [index+1];
    return [];
   });
   if(invalidAudioTrackNumbers.length){
