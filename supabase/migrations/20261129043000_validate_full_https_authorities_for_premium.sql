@@ -16,13 +16,18 @@ DECLARE
   v_label text;
   v_last_label text;
   v_port text;
+  v_port_number integer;
 BEGIN
   IF p_url IS NULL THEN
     RETURN false;
   END IF;
 
-  v_url := BTRIM(p_url);
-  IF v_url = '' OR v_url ~ '[[:space:]]' OR POSITION(chr(92) IN v_url) > 0 THEN
+  -- Trim outer whitespace while rejecting tabs/newlines inside the URL.
+  -- Literal spaces in a path are accepted for legacy catalogue rows; browsers
+  -- encode them when requesting the resource. Authority spaces still fail
+  -- the anchored hostname pattern below.
+  v_url := BTRIM(p_url, E' \t\n\r\f');
+  IF v_url = '' OR v_url ~ E'[\t\n\r\f]' OR POSITION(chr(92) IN v_url) > 0 THEN
     RETURN false;
   END IF;
 
@@ -77,6 +82,19 @@ BEGIN
     IF LENGTH(v_port) > 5 OR v_port::integer > 65535 THEN
       RETURN false;
     END IF;
+    v_port_number := v_port::integer;
+    -- Fetch blocks these ports in browser requests, so they cannot be counted
+    -- as playable Premium sources even when a server accepts the TCP port.
+    IF v_port_number = ANY (ARRAY[
+      0, 1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53,
+      69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117,
+      119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514,
+      515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989,
+      990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061,
+      6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080
+    ]::integer[]) THEN
+      RETURN false;
+    END IF;
   END IF;
 
   RETURN true;
@@ -103,8 +121,8 @@ SET search_path = ''
 AS $function$
   SELECT COALESCE(
     p_content_metadata->>'commercial_reuse_permitted' = 'true'
-    AND length(BTRIM(COALESCE(p_content_metadata->>'commercial_reuse_basis', ''))) >= 40
-    AND NULLIF(BTRIM(p_content_metadata->>'license_basis'), '') IS NOT NULL
+    AND length(BTRIM(COALESCE(p_content_metadata->>'commercial_reuse_basis', ''), E' \t\n\r\f')) >= 40
+    AND NULLIF(BTRIM(p_content_metadata->>'license_basis', E' \t\n\r\f'), '') IS NOT NULL
 
     AND (
       private.is_valid_https_url(p_content_metadata->>'license_url')
