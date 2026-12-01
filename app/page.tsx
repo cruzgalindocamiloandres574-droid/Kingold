@@ -284,7 +284,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
         label: typeof track.label === "string" && track.label.trim()
           ? track.label.trim()
           : "Pista " + (index + 1),
-        language: typeof track.language === "string" ? track.language : "",
+        language: typeof track.language === "string" && track.language.trim() ? track.language.trim() : "",
         url: typeof track.url === "string" ? track.url.trim() : "",
         verified: track.verified === true,
       };
