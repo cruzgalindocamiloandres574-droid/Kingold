@@ -123,7 +123,7 @@ Rutas:
 - `POST /api/mercadopago/webhook`: valida la firma HMAC y consulta el recurso correspondiente en la API del proveedor antes de sincronizar la suscripción.
 - `POST /api/mercadopago/cancel`: cancela la suscripción de Mercado Pago asociada a la cuenta autenticada.
 
-Las confirmaciones de email con `token_hash` se verifican con un cliente Supabase sin persistencia de sesión: el enlace confirma la cuenta, pero no inicia ni reemplaza una sesión en el navegador que abre el enlace. Tras confirmar el correo, la persona vuelve a `/login` y se autentica con su contraseña. Los flujos de login por enlace y recuperación deben usar el flujo PKCE con `code`.
+Las confirmaciones de email con `token_hash` no se consumen durante el GET inicial, porque algunos proveedores de correo inspeccionan enlaces automáticamente. El enlace lleva a `/confirmar-correo`; solo al pulsar **CONFIRMAR CORREO** se envía un POST same-origin que verifica el token con un cliente Supabase sin persistencia de sesión. Así se activa la cuenta sin iniciar ni reemplazar la sesión del navegador que abre el enlace. Después, la persona vuelve a `/login` y se autentica con su contraseña. Los flujos de login por enlace y recuperación usan el flujo PKCE con `code`.
 
 El acceso Premium no se concede por regresar del checkout ni por crear una preaprobación. Solo se habilita después de comprobar una factura recurrente aprobada, moneda COP, importe de $20.000 y estado autorizado de la suscripción. Sin un periodo pagado futuro, el acceso permanece cerrado. Una cancelación conserva el acceso hasta el final del periodo ya pagado cuando este sigue vigente.
 
