@@ -96,6 +96,8 @@ jobs:
           DO \$\$
           DECLARE
             v_metadata jsonb := jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license');
+            v_movie_id integer;
+            v_updated_rows integer;
           BEGIN
             BEGIN
               INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
@@ -105,7 +107,12 @@ jobs:
               NULL;
             END;
             INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
-            VALUES ('https://cdn.example/video.mp4',v_metadata,true,true,'available');
+            VALUES ('https://cdn.example/video.mp4',v_metadata,true,true,'available')
+            RETURNING id INTO v_movie_id;
+            UPDATE public.movies SET fallback_video_url = 'https://cdn.example/valid-fallback.mp4'
+            WHERE id = v_movie_id;
+            GET DIAGNOSTICS v_updated_rows = ROW_COUNT;
+            IF v_updated_rows <> 1 THEN RAISE EXCEPTION 'admin Premium update policy rejected a valid fallback URL'; END IF;
             BEGIN
               UPDATE public.movies SET fallback_video_url = 'https://cdn.example:bad/fallback.mp4';
               RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin update policy';
@@ -178,7 +185,7 @@ jobs:
           BEGIN
             SELECT public.count_checkout_eligible_premium_content() INTO v_checkout_count;
             RAISE NOTICE 'service-role diagnostic: current_user=%, checkout_eligible_count=%', current_user, v_checkout_count;
-            IF v_checkout_count <> 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2 valid titles', v_checkout_count; END IF;
+            IF v_checkout_count IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2 valid titles', v_checkout_count; END IF;
           END
           \$\$;
           RESET ROLE;
