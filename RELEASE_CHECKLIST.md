@@ -7,8 +7,8 @@
 | Área | Estado |
 |---|---|
 | Rama de trabajo | `feat/mercadopago-test-subscriptions` |
-| Commit revisado | `a8d4fdc22cb9f5e697978ee34f55a8c171079389` |
-| CI #661 | **SUCCESS** en el head `a8d4fdc`: build, TypeScript, ESLint, pruebas de facturación/configuración/auth y PostgreSQL 17/RLS; incluye trigger de períodos vencidos, expiración del lock, política IPv6 y ledger privado de intentos. También compila los ajustes del reproductor para separar capítulos de audio del vídeo de respaldo |
+| Commit revisado | `831adc1ed7f307fb47e16d14f038c3543cb1083e` |
+| CI #663 | **SUCCESS** en el head `831adc1`: build, TypeScript, ESLint, pruebas de facturación/configuración/auth/reproductor y PostgreSQL 17/RLS; incluye trigger de períodos vencidos, expiración del lock, política IPv6 y ledger privado de intentos. Se añadieron seis pruebas para selección de fuente primaria/respaldo, pistas alternativas y audio independiente |
 | PR #35 | Abierto, mergeable y sin fusionar; todas las conversaciones de revisión inline aparecen resueltas. No autorizar merge hasta completar E2E aislado y aprobación explícita |
 | Producción Vercel | READY en `main`, commit `53e469ff8cf6cd3cd5e5adc4f01b13b44d25bbd1` |
 | Errores runtime Production | Ninguno en las últimas 24 horas; última consulta del 1 de diciembre de 2026 |
@@ -44,16 +44,16 @@ Los 176 registros que contienen bandera y campos de evidencia de derechos comple
 - [ ] **Alojamiento:** no usar Vercel Hobby para una operación comercial. Netlify Free declara que admite proyectos comerciales, pero su límite es 300 créditos/mes con tope duro y el sitio puede pausarse al agotarlos; no ofrece SLA. Free no incluye Secrets Controller; Personal (US$9/mes) añade protección de claves/secretos en el panel. No colocar secretos de Stripe/Mercado Pago en Netlify Free hasta validar una alternativa segura y sin costo. Su adapter Next.js y las funciones deben probarse en un sitio aislado antes de cambiar DNS.
 - [ ] **Migraciones:** aplicar primero todas las migraciones pendientes en staging aislado y ejecutar pruebas de RLS/readiness. La producción aún no contiene las nuevas migraciones de elegibilidad Premium/readiness de esta rama; no aplicar ninguna a producción hasta tener backup, validación, ventana y aprobación.
 
-## Correcciones técnicas de revisión — CI #661
+## Correcciones técnicas de revisión — CI #663
 
-Las observaciones inline del PR #35 están resueltas a la última revisión consultada. Las correcciones siguientes están en esta rama y pasaron CI #661; no están aplicadas en Production:
+Las observaciones inline del PR #35 están resueltas a la última revisión consultada. Las correcciones siguientes están en esta rama y pasaron CI #663; no están aplicadas en Production:
 
 - [x] **Tiempo de escritura de facturas:** migración `20261201153000_reject_elapsed_mercadopago_paid_periods.sql` añade un trigger `BEFORE INSERT/UPDATE` con `clock_timestamp()` para impedir que una suscripción Mercado Pago `active` guarde un período ya vencido. La prueba PostgreSQL valida inserción futura, rechazo de UPDATE e INSERT vencidos y que Stripe no queda afectado.
 - [x] **Historial del payer de prueba:** se eliminó el barrido global de preaprobaciones por correo del pagador. El ledger duradero por cuenta evita que el historial ajeno bloquee a otros usuarios; la creación se reserva antes de llamar al proveedor y el ID se enlaza al recibir respuesta. La migración revoca lectura/escritura a anon y authenticated, y CI valida el acceso de service_role y la denegación a authenticated.
 - [x] **Reintentos y período pagado:** el webhook consulta las facturas programadas por `preapproval_id`, usa la siguiente factura no pagada como límite y falla cerrado si el historial está incompleto o ambiguo. La función pura tiene pruebas para débito reprogramado, otras preaprobaciones, duplicados/ambigüedad y ausencia de próxima factura. **La comparación E2E con un reintento real sigue pendiente.**
 - [x] **Evidencia IPv6 para títulos gratuitos:** migración aditiva `20261201190000_preserve_ipv6_free_rights_evidence.sql` restablece evidencia HTTPS IPv6 literal para títulos gratuitos, sin relajar la regla DNS-only de Premium. PostgreSQL aislado valida lectores anónimos y autenticados.
 - [x] **Locks de checkout:** la renovación por intento ahora es UPDATE-only y solo renueva un lock aún vigente del mismo intento; CI valida expiración, liberación, sustitución y aislamiento entre usuarios.
-- [x] **Reproductor y progreso:** `saveProgress` ya no interpreta pistas de audio como capítulos cuando existe vídeo de respaldo; la URL de vídeo alternativa basada en pista solo se selecciona si hay fuente de vídeo primaria o de respaldo. CI #661 pasó build y validaciones automatizadas, pero la reproducción real por proveedor sigue siendo gate E2E.
+- [x] **Reproductor y progreso:** `saveProgress` ya no interpreta pistas de audio como capítulos cuando existe vídeo de respaldo; la URL de vídeo alternativa basada en pista solo se selecciona si hay fuente de vídeo primaria o de respaldo. Se extrajeron helpers puros `lib/player-source.ts` y se añadieron seis pruebas unitarias ejecutadas por CI #663. La reproducción real por proveedor sigue siendo gate E2E.
 
 ## Matriz de pruebas E2E
 
