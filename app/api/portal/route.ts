@@ -1,18 +1,20 @@
 import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { getStripeTestConfig } from "@/lib/stripe-test-config";
 
 export const runtime = "nodejs";
 
 export async function POST() {
   try {
-    const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
-    if (!secret) {
-      return NextResponse.json({ error: "Stripe aún no está configurado." }, { status: 503 });
+    const stripeConfig = getStripeTestConfig();
+    if (!stripeConfig) {
+      return NextResponse.json({
+        error: "El portal de Stripe de prueba solo está disponible en una vista previa con Supabase aislado.",
+        code: "STRIPE_TEST_ENVIRONMENT_NOT_CONFIGURED",
+      }, { status: 503 });
     }
-    if (!/^(?:sk|rk)_test_/.test(secret)) {
-      return NextResponse.json({ error: "NOIR VAULT permanece en modo de prueba. El portal real de facturación sigue deshabilitado." }, { status: 503 });
-    }
+    const secret = stripeConfig.secretKey;
 
     const supabase = await createClient();
     const { data: { user }, error: authError } = await supabase.auth.getUser();
