@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
+import { getSafeNext } from "@/lib/supabase/safe-redirect";
 
 type Notice = { kind: "error" | "info"; text: string } | null;
 
@@ -18,13 +19,11 @@ export default function Login() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
-    const safeNext = requestedNext?.startsWith("/")
-      && !requestedNext.startsWith("//")
-      && !requestedNext.includes("\\")
-      ? requestedNext
-      : "/cuenta";
+    const safeNext = getSafeNext(requestedNext, window.location.origin);
     setNextPath(safeNext);
-    if (params.get("error") === "confirmation") {
+    if (params.get("confirmed") === "1") {
+      setMessage({ kind: "info", text: "Tu correo quedó confirmado correctamente. Inicia sesión con tu correo y contraseña para entrar a NOIR VAULT." });
+    } else if (params.get("error") === "confirmation") {
       setMessage({ kind: "error", text: "No pudimos confirmar el correo. Solicita un enlace nuevo o vuelve a registrarte." });
     } else if (params.get("error") === "auth") {
       setMessage({ kind: "error", text: "El enlace de acceso no es válido o ya venció. Inténtalo de nuevo." });
@@ -66,11 +65,7 @@ export default function Login() {
 
       const params = new URLSearchParams(window.location.search);
       const requestedNext = params.get("next");
-      const safeNext = requestedNext?.startsWith("/")
-        && !requestedNext.startsWith("//")
-        && !requestedNext.includes("\\")
-        ? requestedNext
-        : "/cuenta";
+      const safeNext = getSafeNext(requestedNext, window.location.origin);
       router.replace(safeNext);
       router.refresh();
     } catch {
