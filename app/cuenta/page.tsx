@@ -58,11 +58,13 @@ export default async function Account() {
       <small>NOIR PREMIUM</small>
       <h2>{mercadoPagoPaused
         ? "Pausada"
-        : subscription
-          ? subscription.cancel_at_period_end && ["active","trialing"].includes(subscription.status)
-            ? "Cancelación programada"
-            : labels[subscription.status] || subscription.status
-          : "Sin suscripción activa"}</h2>
+        : mercadoPagoCancellationEnded
+          ? "Cancelada"
+          : subscription
+            ? subscription.cancel_at_period_end && ["active","trialing"].includes(subscription.status)
+              ? "Cancelación programada"
+              : labels[subscription.status] || subscription.status
+            : "Sin suscripción activa"}</h2>
       {mercadoPagoPaused ? (
         <p role="status">
           Tu suscripción está pausada en Mercado Pago y no se renovará automáticamente. Puedes cancelarla definitivamente desde aquí.
@@ -72,6 +74,8 @@ export default async function Account() {
               ? " Tu periodo de acceso ya terminó."
               : null}
         </p>
+      ) : mercadoPagoCancellationEnded ? (
+        <p role="status">La suscripción de Mercado Pago está cancelada y el periodo de acceso Premium ya terminó.</p>
       ) : subscription?.cancel_at_period_end && ["active","trialing"].includes(subscription.status) ? (
         <p role="status">
           La renovación automática está desactivada.{" "}
