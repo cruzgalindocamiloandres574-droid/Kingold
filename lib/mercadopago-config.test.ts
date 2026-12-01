@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   getMercadoPagoConfig,
   verifyMercadoPagoTestCollector,
+  isMercadoPagoZeroDollarCardValidation,
 } from "./mercadopago.ts";
 
 const ENV_KEYS = [
@@ -173,4 +174,29 @@ test("verifies the exact test seller ID and Mercado Libre test_user tag", async 
       globalThis.fetch = originalFetch;
     }
   });
+});
+
+test("identifies only provider-confirmed zero-dollar card validation payments", () => {
+  assert.equal(isMercadoPagoZeroDollarCardValidation({
+    operation_type: "card_validation",
+    transaction_amount: 0,
+  }), true);
+  assert.equal(isMercadoPagoZeroDollarCardValidation({
+    operation_type: "card_validation",
+    transaction_amount: "0",
+  }), true);
+  assert.equal(isMercadoPagoZeroDollarCardValidation({
+    operation_type: "regular_payment",
+    transaction_amount: 0,
+  }), false);
+  assert.equal(isMercadoPagoZeroDollarCardValidation({
+    operation_type: "card_validation",
+    transaction_amount: 1,
+  }), false);
+  assert.equal(isMercadoPagoZeroDollarCardValidation({
+    operation_type: "card_validation",
+  }), false);
+  assert.equal(isMercadoPagoZeroDollarCardValidation({
+    transaction_amount: 0,
+  }), false);
 });
