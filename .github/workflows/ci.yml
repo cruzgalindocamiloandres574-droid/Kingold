@@ -104,23 +104,45 @@ jobs:
           SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
           DO \$\$
           DECLARE
-            v_original uuid := '11111111-1111-4111-8111-111111111111';
+            v_original uuid;
             v_other uuid := '22222222-2222-4222-8222-222222222222';
+            v_new uuid;
           BEGIN
-            IF public.acquire_checkout_attempt_for_id(v_original) IS NOT TRUE THEN
-              RAISE EXCEPTION 'the original provider attempt lock was not acquired';
+            v_original := public.acquire_checkout_attempt();
+            IF v_original IS NULL THEN
+              RAISE EXCEPTION 'the initial checkout lock was not acquired';
             END IF;
             IF public.acquire_checkout_attempt_for_id(v_original) IS NOT TRUE THEN
-              RAISE EXCEPTION 'the same provider attempt could not resume its own lock';
+              RAISE EXCEPTION 'the same unexpired provider attempt could not renew its lock';
             END IF;
             IF public.acquire_checkout_attempt_for_id(v_other) IS NOT FALSE THEN
               RAISE EXCEPTION 'a different provider attempt reused an active checkout lock';
             END IF;
             UPDATE public.checkout_attempts
-            SET expires_at = now() - interval '1 second'
-            WHERE user_id = auth.uid();
-            IF public.acquire_checkout_attempt_for_id(v_other) IS NOT TRUE THEN
-              RAISE EXCEPTION 'a new provider attempt could not acquire an expired lock';
+            SET expires_at = pg_catalog.clock_timestamp() - interval '1 second'
+            WHERE user_id = auth.uid() AND attempt_id = v_original;
+            IF public.acquire_checkout_attempt_for_id(v_original) IS NOT FALSE THEN
+              RAISE EXCEPTION 'an expired provider attempt recreated its lock';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_other) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a different attempt acquired a lock through the renewal RPC';
+            END IF;
+
+            v_new := public.acquire_checkout_attempt();
+            IF v_new IS NULL OR v_new = v_original THEN
+              RAISE EXCEPTION 'a fresh checkout did not acquire a new attempt after expiry';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_original) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a stale attempt renewed after a newer lock was acquired';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_new) IS NOT TRUE THEN
+              RAISE EXCEPTION 'the current provider attempt could not renew its own lock';
+            END IF;
+
+            DELETE FROM public.checkout_attempts
+            WHERE user_id = auth.uid() AND attempt_id = v_new;
+            IF public.acquire_checkout_attempt_for_id(v_new) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a released provider attempt recreated its lock';
             END IF;
           END
           \$\$;
@@ -129,7 +151,7 @@ jobs:
           SET request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
           DO \$\$
           BEGIN
-            IF public.acquire_checkout_attempt_for_id('33333333-3333-4333-8333-333333333333') IS NOT TRUE THEN
+            IF public.acquire_checkout_attempt() IS NULL THEN
               RAISE EXCEPTION 'a separate user could not acquire an independent checkout lock';
             END IF;
             IF EXISTS (
