@@ -24,12 +24,13 @@ Add values in the site's environment-variable settings. Never commit secret valu
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable/anon key used by the browser |
 | `SUPABASE_SECRET_KEY` | Preferred server-only Supabase secret key; `SUPABASE_SERVICE_ROLE_KEY` remains a server-only compatibility fallback |
 | `NEXT_PUBLIC_SITE_URL` | Final HTTPS Netlify URL initially; change to the verified custom domain after it is attached |
-| `STRIPE_SECRET_KEY` | Test-mode secret key only; keep `sk_test_` while the launch remains closed |
+| `STRIPE_SECRET_KEY` | Test-mode secret key only; Preview/development only, never Production |
+| `STRIPE_TEST_SUPABASE_PROJECT_REF` | Required isolated Supabase project reference for Stripe Test; it must differ from Production and match `NEXT_PUBLIC_SUPABASE_URL` |
 | `STRIPE_WEBHOOK_SECRET` | Test-mode signing secret for the Stripe webhook |
 | `STRIPE_PRICE_ID` | Test-mode monthly price identifier; checkout remains blocked until verified Premium inventory exists |
 | `CRON_SECRET` | Keep available for the existing protected sync API if scheduled import functions are added later |
 
-Do not copy secret values into this document. Do not set any Stripe live key.
+Do not copy secret values into this document. Do not set any Stripe live key. Stripe Test Checkout, portal, and webhook are deliberately disabled in Vercel/Netlify Production; test webhooks must never write to the Production Supabase database.
 
 ## Required post-deploy configuration
 
