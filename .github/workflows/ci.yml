@@ -83,7 +83,7 @@ jobs:
             LANGUAGE sql STABLE SET search_path = '' AS \$\$ SELECT COALESCE(current_setting('app.is_admin', true), 'false') = 'true' \$\$;
           CREATE POLICY \"Published movies visible\" ON public.movies FOR SELECT USING (published IS TRUE);
           GRANT SELECT, INSERT, UPDATE ON public.movies TO authenticated;
-          GRANT SELECT ON public.movies TO service_role;
+          GRANT SELECT ON public.movies TO anon, service_role;
           "
       - name: Apply checkout-attempt lock migrations and test same-attempt recovery
         run: |
@@ -209,6 +209,43 @@ jobs:
             END;
           END
           \$\$;
+          RESET ROLE;
+          "
+      - name: Apply free-title IPv6 rights-evidence policy migration
+        run: |
+          docker cp supabase/migrations/20261201190000_preserve_ipv6_free_rights_evidence.sql "${{ job.services.postgres.id }}:/tmp/free-ipv6-evidence.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/free-ipv6-evidence.sql
+      - name: Verify free IPv6 evidence remains visible and Premium stays DNS-only
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
+          VALUES
+            ('https://cdn.example/free-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),false,true,'available'),
+            ('https://cdn.example/premium-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),true,true,'available');
+          SET ROLE anon;
+          DO \\$\\$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
+              RAISE EXCEPTION 'anonymous viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
+            END IF;
+            IF EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/premium-ipv6.mp4') THEN
+              RAISE EXCEPTION 'Premium visibility incorrectly accepted IPv6 evidence under the DNS-only policy';
+            END IF;
+          END
+          \\$\\$;
+          RESET ROLE;
+          SET app.is_admin = 'false';
+          SET ROLE authenticated;
+          DO \\$\\$
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
+              RAISE EXCEPTION 'authenticated viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
+            END IF;
+            IF EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/premium-ipv6.mp4') THEN
+              RAISE EXCEPTION 'authenticated viewers can see Premium with IPv6 evidence under the DNS-only policy';
+            END IF;
+          END
+          \\$\\$;
           RESET ROLE;
           "
       - name: Seed Premium member-visibility fixture
