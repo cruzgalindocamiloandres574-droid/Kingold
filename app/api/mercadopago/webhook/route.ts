@@ -526,8 +526,44 @@ async function processAuthorizedPayment(
       const cancellationRecorded = Boolean(existing?.canceled_at) || existing?.status === "canceled";
 
       // A failed renewal must not revoke a period already paid when the
-      // provider still considers the subscription renewable.
-      if (hasPaidPeriod && !providerCanceled && !providerPaused) return;
+      // provider still considers the subscription renewable. Still persist the
+      // observed provider version: otherwise a delayed older pause notification
+      // could pass the stale-snapshot check and overwrite this newer authorization.
+      if (hasPaidPeriod && !providerCanceled && !providerPaused) {
+        let versionPersisted = false;
+        for (let versionAttempt = 0; versionAttempt < 4; versionAttempt += 1) {
+          const versionSnapshot = owner.existing;
+          const versionValues = {
+            user_id: owner.userId,
+            payment_provider: "mercadopago",
+            mercadopago_preapproval_id: invoice.preapproval_id,
+            mercadopago_payer_id: preapproval.payer_id ? String(preapproval.payer_id) : null,
+            mercadopago_external_reference: typeof externalReference === "string"
+              ? externalReference
+              : versionSnapshot?.mercadopago_external_reference || null,
+            status: versionSnapshot?.status || "active",
+            current_period_end: versionSnapshot?.current_period_end || null,
+            cancel_at_period_end: Boolean(versionSnapshot?.cancel_at_period_end),
+            cancel_at: versionSnapshot?.cancel_at || null,
+            canceled_at: versionSnapshot?.canceled_at || null,
+            mercadopago_preapproval_version: nextPreapprovalVersion(preapproval, versionSnapshot),
+          };
+          versionPersisted = await writeSubscriptionIfUnchanged(
+            admin,
+            owner,
+            invoice.preapproval_id,
+            versionValues,
+          );
+          if (versionPersisted) break;
+
+          owner = await findUserForPreapproval(admin, invoice.preapproval_id, externalReference);
+          if (!owner) return;
+        }
+        if (!versionPersisted) {
+          throw new Error("Could not safely persist the newer Mercado Pago authorization version after a failed invoice.");
+        }
+        return;
+      }
 
       const values = hasPaidPeriod
         ? {
