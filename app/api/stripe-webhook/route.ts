@@ -107,7 +107,7 @@ export async function POST(request:Request) {
     }, { status: 503 });
   }
   const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
   if (!secret || !webhookSecret || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
     return NextResponse.json({error:"Webhook no configurado."},{status:503});
   }
