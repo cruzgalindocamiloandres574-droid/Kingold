@@ -1,6 +1,8 @@
 # NOIR VAULT — Inventario técnico de datos personales
 
-> Documento interno de preparación; no es una política de privacidad para usuarios.  
+> AVISO DE VISIBILIDAD: el repositorio de GitHub está configurado como público; este archivo también es visible externamente. No incluir aquí datos personales, contactos privados, credenciales ni secretos.
+> 
+> Documento operativo de preparación; no es una política de privacidad para usuarios.  
 > Verificación realizada sobre el esquema Supabase activo y el código del repositorio el 1 de diciembre de 2026.
 
 ## 1. Sistemas y ubicación observada
