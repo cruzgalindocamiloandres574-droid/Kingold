@@ -46,13 +46,13 @@ No incluir en la política datos que el producto no recopile. Revisar cualquier 
 
 Antes de vender en línea, publicar de forma visible y accesible:
 
-- Identidad y datos de contacto exigidos del proveedor.
+- Identidad completa del proveedor visible en el medio de comercio electrónico: nombre o razón social, NIT cuando corresponda, dirección de notificación judicial, teléfono, correo electrónico y demás datos de contacto.
 - Descripción real del servicio: secciones incluidas, disponibilidad, dispositivos compatibles, idiomas, restricciones geográficas y limitaciones de reproducción.
 - Precio total en COP, impuestos/cargos incluidos, periodicidad de cobro, renovación automática si existe, duración mínima si aplica y condiciones de cambio de precio.
 - Medios de pago efectivamente disponibles.
 - Momento en que comienza el acceso y qué ocurre ante una interrupción o indisponibilidad del contenido.
 - Términos generales del contrato, accesibles antes y después de la contratación.
-- Derecho de retracto: explicar el régimen aplicable y su procedimiento conforme a la Ley 1480 y sus excepciones. No presumir que toda suscripción o contenido digital queda excluido.
+- Derecho de retracto: explicar el régimen aplicable y su procedimiento conforme a la Ley 1480 y sus excepciones. No presumir que toda suscripción o contenido digital queda excluido. Cuando el retracto proceda en comercio electrónico, aplicar el plazo legal de devolución previsto por la Ley 2439 de 2024: máximo quince (15) días calendario desde el ejercicio del derecho, una vez el consumidor haya cumplido las obligaciones que le correspondan.
 - Cancelación de la renovación, efectos de la cancelación, reembolsos y reclamaciones, redactados de forma coherente con la ley y con la operación real.
 - Resumen verificable de la compra antes de confirmar el pago; aceptación expresa de las condiciones y constancia/acuse posterior al consumidor.
 - Canal para peticiones, quejas y reclamos.
