@@ -95,7 +95,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const currentPreapproval = await mercadoPagoRequest<PreapprovalUpdate>(
+    let currentPreapproval = await mercadoPagoRequest<PreapprovalUpdate>(
       `/preapproval/${encodeURIComponent(subscription.mercadopago_preapproval_id)}`,
       { method: "GET" },
     );
@@ -111,7 +111,28 @@ export async function POST(request: Request) {
       if (updated.status !== "canceled" && updated.status !== "cancelled") {
         return NextResponse.json({ error: "Mercado Pago no confirmó la cancelación." }, { status: 502 });
       }
-      currentPreapproval.version = updated.version ?? currentPreapproval.version;
+      if (
+        typeof updated.version === "number"
+        && Number.isSafeInteger(updated.version)
+        && updated.version >= 0
+      ) {
+        currentPreapproval.version = updated.version;
+      } else {
+        // Some cancellation responses omit version. Re-read the canonical
+        // provider object instead of reusing the pre-cancellation GET version.
+        const refreshed = await mercadoPagoRequest<PreapprovalUpdate>(
+          `/preapproval/${encodeURIComponent(subscription.mercadopago_preapproval_id)}`,
+          { method: "GET" },
+        );
+        if (
+          (refreshed.id && refreshed.id !== subscription.mercadopago_preapproval_id)
+          || String(refreshed.collector_id || "") !== config.testCollectorId
+          || (refreshed.status !== "canceled" && refreshed.status !== "cancelled")
+        ) {
+          return NextResponse.json({ error: "Mercado Pago confirmó la solicitud, pero no pudimos verificar el estado actual de la cancelación. Vuelve a intentarlo." }, { status: 503 });
+        }
+        currentPreapproval = refreshed;
+      }
     }
 
     // The renewal webhook may have committed a newer paid period while the
@@ -146,7 +167,8 @@ export async function POST(request: Request) {
       if (
         Number.isFinite(storedVersion)
         && storedVersion !== null
-        && (incomingVersion === null || incomingVersion < storedVersion)
+        && incomingVersion !== null
+        && incomingVersion < storedVersion
       ) {
         // A later provider snapshot has already reached the database. Do not
         // let this older cancellation response overwrite that newer state.
