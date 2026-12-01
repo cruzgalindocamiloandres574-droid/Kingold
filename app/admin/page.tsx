@@ -3,10 +3,15 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
-function isHttpsUrl(value:unknown):boolean{
- if(typeof value!=="string"||!value.trim())return false;
- try{return new URL(value).protocol==="https:";}catch{return false;}
+function parseHttpsUrl(value:unknown):string|null{
+ if(typeof value!=="string"||!value.trim())return null;
+ try{
+  const parsed=new URL(value.trim());
+  if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password)return null;
+  return parsed.href;
+ }catch{return null;}
 }
+function isHttpsUrl(value:unknown):boolean{return parseHttpsUrl(value)!==null;}
 function canMarkPremium(movie:Movie):boolean{
  const metadata=movie.content_metadata||{};
  const permission=metadata.commercial_reuse_permitted===true||metadata.commercial_reuse_permitted==="true";
@@ -39,10 +44,8 @@ export default function AdminPage(){
   ] as const;
   for(const [label,value] of mediaSources){
    if(!value.trim())continue;
-   try{
-    if(new URL(value.trim()).protocol!=="https:")throw new Error("HTTPS requerido");
-   }catch{
-    setMessage("La fuente de "+label+" debe ser una URL HTTPS válida.");
+   if(!parseHttpsUrl(value)){
+    setMessage("La fuente de "+label+" debe ser una URL HTTPS absoluta y válida.");
     return;
    }
   }
@@ -54,10 +57,8 @@ export default function AdminPage(){
     setMessage("Para autorizar la reproducción debes indicar la licencia, la URL HTTPS de evidencia y un fundamento concreto de al menos 40 caracteres que cubra la copia y sus componentes.");
     return;
    }
-   try{
-    if(new URL(rightsEvidenceUrl).protocol!=="https:")throw new Error("HTTPS requerido");
-   }catch{
-    setMessage("La evidencia de derechos debe ser una URL HTTPS válida.");
+   if(!parseHttpsUrl(rightsEvidenceUrl)){
+    setMessage("La evidencia de derechos debe ser una URL HTTPS absoluta y válida.");
     return;
    }
   }
@@ -88,7 +89,7 @@ export default function AdminPage(){
    try{return new URL(track.url).protocol==="https:";}catch{return false;}
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
-  const embedUrl=form.external_embed_url.trim();
+  const embedUrl=parseHttpsUrl(form.external_embed_url)||"";
   const hasInternalMediaSource=Boolean(form.video_url.trim()||form.audio_url.trim()||embedUrl||hasPlayableAudioTrack);
   if(form.requires_premium&&(
    !form.published||
