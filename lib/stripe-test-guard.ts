@@ -12,7 +12,7 @@ export function isStripeTestRuntimeAllowed(): boolean {
   const isVercelPreview = process.env.VERCEL_ENV === "preview";
   const isNetlifyPreview = process.env.CONTEXT === "deploy-preview"
     || process.env.CONTEXT === "branch-deploy";
-  if (process.env.NODE_ENV === "production" && !isVercelPreview && !isNetlifyPreview) {
+  if (!isVercelPreview && !isNetlifyPreview && process.env.NODE_ENV !== "development") {
     return false;
   }
 
