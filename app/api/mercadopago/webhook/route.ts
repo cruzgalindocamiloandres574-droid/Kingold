@@ -5,6 +5,7 @@ import {
   getMercadoPagoConfig,
   isValidMercadoPagoWebhookSignature,
   mercadoPagoRequest,
+  verifyMercadoPagoTestCollector,
   parseNOIRExternalReference,
   MERCADOPAGO_MONTHLY_AMOUNT_COP,
   MERCADOPAGO_CURRENCY,
@@ -792,10 +793,20 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Firma de notificación inválida." }, { status: 401 });
   }
 
-  // This integration is explicitly test-only. Refuse live notifications even
-  // if the webhook secret was accidentally configured with a production app.
-  if (body.live_mode !== false) {
-    return NextResponse.json({ error: "Las notificaciones en modo real están deshabilitadas." }, { status: 400 });
+  // The notification body's live_mode flag is not part of Mercado Pago's
+  // signed manifest. Verify the configured access token against Mercado Libre's
+  // account API instead, requiring the exact seller tagged as a test user.
+  const sellerVerification = await verifyMercadoPagoTestCollector();
+  if (sellerVerification !== "match") {
+    console.warn("NOIR rejected Mercado Pago webhook because the configured test seller could not be verified.", {
+      verification: sellerVerification,
+    });
+    return NextResponse.json(
+      { error: sellerVerification === "unavailable"
+        ? "No se pudo verificar la cuenta de prueba de Mercado Pago."
+        : "La cuenta de Mercado Pago no coincide con el vendedor de prueba configurado." },
+      { status: sellerVerification === "unavailable" ? 503 : 403 },
+    );
   }
 
   const eventType = typeof body.type === "string"
