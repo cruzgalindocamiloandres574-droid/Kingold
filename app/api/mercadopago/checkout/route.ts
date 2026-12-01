@@ -355,6 +355,11 @@ export async function GET() {
 
 export async function POST() {
   try {
+    const origin = getSiteOrigin();
+    if (!origin) {
+      return NextResponse.json({ error: "La URL pública de NOIR VAULT no es válida." }, { status: 503 });
+    }
+
     const config = getMercadoPagoConfig();
     if (!config?.checkoutEnabled || !config.testPayerEmail) {
       return NextResponse.json({
@@ -788,11 +793,6 @@ export async function POST() {
         error: "Hay una suscripción pendiente que no pudimos reconciliar con Mercado Pago. No iniciaremos otro cobro.",
         code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
       }, { status: 409 });
-    }
-
-    const origin = getSiteOrigin();
-    if (!origin) {
-      return NextResponse.json({ error: "La URL pública de NOIR VAULT no es válida." }, { status: 503 });
     }
 
     const { data: lockAttemptId, error: lockError } = await supabase.rpc("acquire_checkout_attempt");
