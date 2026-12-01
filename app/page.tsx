@@ -240,7 +240,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     || audioUrl
     || String(movie.reader_url ?? "").trim()
     || externalEmbedUrl
-    || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((value) =>
+    || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.slice(0, 1).some((value) =>
       Boolean(value && typeof value === "object" && typeof (value as Record<string, unknown>).url === "string"
         && ((value as Record<string, unknown>).url as string).trim())
     ))
