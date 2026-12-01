@@ -47,7 +47,7 @@ export function getMercadoPagoConfig(): MercadoPagoConfig | null {
   const isNetlifyPreview = process.env.CONTEXT === "deploy-preview"
     || process.env.CONTEXT === "branch-deploy";
   if (isExplicitProduction) return null;
-  if (process.env.NODE_ENV === "production" && !isVercelPreview && !isNetlifyPreview) {
+  if (!isVercelPreview && !isNetlifyPreview && process.env.NODE_ENV !== "development") {
     return null;
   }
 
