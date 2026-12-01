@@ -22,3 +22,8 @@ test("rejects destinations that normalize into protocol-relative paths", () => {
   assert.equal(getSafeNext("/%2e%2e//attacker.example/path", origin), "/cuenta");
   assert.equal(getSafeNext("/%2f%2fattacker.example/path", origin), "/%2f%2fattacker.example/path");
 });
+
+test("rejects tab-normalized external authorities while preserving valid paths", () => {
+  assert.equal(getSafeNext("/\\t//attacker.example/path", origin), "/cuenta");
+  assert.equal(getSafeNext("/planes", origin), "/planes");
+});
