@@ -70,6 +70,7 @@ Antes de vender en línea, publicar de forma visible y accesible:
 
 ## Bloqueos de salida a producción comercial
 
+0. **Alojamiento compatible con uso comercial:** el proyecto está alojado actualmente en Vercel Hobby. Las condiciones oficiales de Hobby lo destinan a proyectos personales/no comerciales. No iniciar suscripciones, publicidad ni explotación comercial en ese plan. Antes de cobrar, migrar a un proveedor/plan cuyas condiciones permitan expresamente el uso comercial. Fuente: https://vercel.com/docs/plans/hobby
 1. No activar Stripe Live ni Mercado Pago real hasta que haya al menos una biblioteca Premium con derechos comerciales demostrados y aprobados, términos claros y precio final aprobado.
 2. No anunciar un precio proyectado como tarifa vigente.
 3. No habilitar registro/marketing público a menores sin definir y revisar el régimen correspondiente.
