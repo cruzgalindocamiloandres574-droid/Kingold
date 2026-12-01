@@ -10,7 +10,8 @@
     "test:billing-period": "node --experimental-strip-types --test lib/billing-period.test.ts",
     "test:mercadopago-config": "node --experimental-strip-types --test lib/mercadopago-config.test.ts",
     "test:stripe-config": "node --experimental-strip-types --test lib/stripe-test-guard.test.ts",
-    "test:auth-redirect": "node --experimental-strip-types --test lib/supabase/safe-redirect.test.ts"
+    "test:auth-redirect": "node --experimental-strip-types --test lib/supabase/safe-redirect.test.ts",
+    "test:player-source": "node --experimental-strip-types --test lib/player-source.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
