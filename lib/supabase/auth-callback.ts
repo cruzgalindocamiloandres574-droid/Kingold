@@ -1,14 +1,13 @@
-import type { EmailOtpType } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type EmailOtpType } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
 
-const EMAIL_OTP_TYPES = new Set<EmailOtpType>([
+// Email confirmation token hashes must never replace the receiving browser's
+// current session. Password reset and magic-link login use the PKCE code flow.
+const EMAIL_CONFIRMATION_OTP_TYPES = new Set<EmailOtpType>([
   "signup",
   "invite",
-  "magiclink",
-  "recovery",
-  "email_change",
   "email",
 ]);
 
@@ -34,21 +33,37 @@ export async function handleSupabaseAuthCallback(request: NextRequest) {
     }
   }
 
-  // Custom Supabase email templates may send TokenHash directly.
-  // Verify it server-side so the session is written to the SSR cookies.
+  // A token_hash is a bearer credential and is not bound to the browser that
+  // opened the email. Verify signup/invite tokens with a stateless client so a
+  // forwarded or previewed email link cannot replace the receiving browser's
+  // existing session. The user signs in normally after confirmation.
   const tokenHash = requestUrl.searchParams.get("token_hash");
   const requestedType = requestUrl.searchParams.get("type");
   if (
     tokenHash
     && requestedType
-    && EMAIL_OTP_TYPES.has(requestedType as EmailOtpType)
+    && EMAIL_CONFIRMATION_OTP_TYPES.has(requestedType as EmailOtpType)
   ) {
-    const { error } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: requestedType as EmailOtpType,
-    });
-    if (!error) {
-      return authRedirect(new URL(safeNext, requestUrl.origin));
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseAnonKey) {
+      const confirmationClient = createSupabaseClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          autoRefreshToken: false,
+          persistSession: false,
+          detectSessionInUrl: false,
+        },
+      });
+      const { error } = await confirmationClient.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: requestedType as EmailOtpType,
+      });
+      if (!error) {
+        const loginUrl = new URL("/login", requestUrl.origin);
+        loginUrl.searchParams.set("confirmed", "1");
+        if (safeNext !== "/cuenta") loginUrl.searchParams.set("next", safeNext);
+        return authRedirect(loginUrl);
+      }
     }
   }
 
