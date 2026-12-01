@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import { getActiveVideoUrl, hasIndependentAudioChapters } from "@/lib/player-source";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -673,7 +674,7 @@ export default function Home() {
     const userId = viewerId;
     const movie = selected;
     if (!db || !userId || !movie || completedProgressMoviesRef.current.has(movie.id)) return;
-    const hasMultipleAudioTracks = !movie.videoUrl && !movie.fallbackVideoUrl && (movie.audioTracks?.length ?? 0) > 1;
+    const hasMultipleAudioTracks = hasIndependentAudioChapters(movie.videoUrl, movie.fallbackVideoUrl, movie.audioTracks?.length ?? 0);
     const trackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(movie.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
       : 0;
@@ -769,13 +770,13 @@ export default function Home() {
     setVideoState("error");
   }
 
-  const activeVideoUrl = selected
-    ? (selected.videoUrl || selected.fallbackVideoUrl) && selectedAudioIndex > 0 && selected.audioTracks?.[selectedAudioIndex - 1]?.url
-      ? selected.audioTracks[selectedAudioIndex - 1].url
-      : sourceIndex === 1 && selected.videoUrl && selected.fallbackVideoUrl
-        ? selected.fallbackVideoUrl
-        : selected.videoUrl || selected.fallbackVideoUrl
-    : undefined;
+  const activeVideoUrl = selected ? getActiveVideoUrl({
+    videoUrl: selected.videoUrl,
+    fallbackVideoUrl: selected.fallbackVideoUrl,
+    audioTrackUrl: selected.audioTracks?.[selectedAudioIndex - 1]?.url,
+    selectedAudioIndex,
+    sourceIndex,
+  }) : undefined;
   const activeAudioUrl = selected?.audioTracks?.[selectedAudioIndex]?.url || selected?.audioUrl;
 
   return (
