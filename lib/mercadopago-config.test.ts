@@ -91,6 +91,15 @@ test("allows Mercado Pago tests on Netlify deploy previews and branch deploys", 
   });
 });
 
+test("blocks Mercado Pago tests outside Preview unless Node is explicitly in development", async () => {
+  await withTestEnvironment({ NODE_ENV: "test" }, () => {
+    assert.equal(getMercadoPagoConfig(), null);
+  });
+  await withTestEnvironment({ NODE_ENV: "" }, () => {
+    assert.equal(getMercadoPagoConfig(), null);
+  });
+});
+
 test("blocks Mercado Pago tests on Netlify Production", async () => {
   await withTestEnvironment({ CONTEXT: "production" }, () => {
     assert.equal(getMercadoPagoConfig(), null);
