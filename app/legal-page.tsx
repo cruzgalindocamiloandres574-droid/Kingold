@@ -6,7 +6,7 @@ const pages: Record<LegalPageKind, {
   eyebrow: string;
   title: string;
   intro: string;
-  sections: { title: string; paragraphs: string[]; bullets?: string[] }[];
+  sections: { title: string; paragraphs?: string[]; bullets?: string[] }[];
 }> = {
   privacidad: {
     eyebrow: "PRIVACIDAD · INFORMACIÓN PREVIA",
