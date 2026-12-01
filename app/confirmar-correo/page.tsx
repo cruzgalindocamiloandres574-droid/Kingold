@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
 
@@ -14,8 +14,11 @@ export default function ConfirmarCorreoPage() {
   const [confirmation, setConfirmation] = useState<Confirmation>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const initialized = useRef(false);
 
   useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
     const params = new URLSearchParams(window.location.search);
     const tokenHash = params.get("token_hash") || "";
     const type = params.get("type") || "";
