@@ -217,3 +217,13 @@ export function getSafeMercadoPagoCheckoutUrl(value: unknown): string | null {
     return null;
   }
 }
+
+export function isMercadoPagoZeroDollarCardValidation(payment: {
+  operation_type?: unknown;
+  transaction_amount?: unknown;
+}): boolean {
+  const amount = payment.transaction_amount;
+  return payment.operation_type === "card_validation"
+    && (typeof amount === "number" || typeof amount === "string")
+    && Number(amount) === 0;
+}
