@@ -8,8 +8,8 @@
 |---|---|
 | Rama de trabajo | `feat/mercadopago-test-subscriptions` |
 | Commit revisado | `e54d780a03c44e5178a4d1f416bbc7c49d70860e` |
-| CI #642 | Correcta en el head `e54d780`: build, TypeScript, ESLint, pruebas de ciclo de facturación, vendedor Mercado Pago, modo test Stripe, redirecciones y PostgreSQL 17/RLS |
-| PR #35 | Abierto, mergeable, sin fusionar; no autorizar merge hasta cerrar los bloqueos listados abajo |
+| CI #659 | **SUCCESS** en el head `2aa7ed5`: build, TypeScript, ESLint, pruebas de ciclo de facturación, configuración/vendedor Mercado Pago, modo test Stripe, redirecciones y PostgreSQL 17/RLS; incluye trigger de períodos vencidos, expiración del lock, política IPv6 y ledger privado de intentos |
+| PR #35 | Abierto, mergeable y sin fusionar; todas las conversaciones de revisión inline aparecen resueltas. No autorizar merge hasta completar E2E aislado y aprobación explícita |
 | Producción Vercel | READY en `main`, commit `53e469ff8cf6cd3cd5e5adc4f01b13b44d25bbd1` |
 | Errores runtime Production | Ninguno en las últimas 24 horas; última consulta del 1 de diciembre de 2026 |
 | Suscripciones Production | Ninguna fila registrada |
@@ -35,22 +35,23 @@ Los 176 registros que contienen bandera y campos de evidencia de derechos comple
 
 - [ ] **Base aislada:** crear/obtener un proyecto Supabase de pruebas separado de Production, solo si el costo confirmado es $0 o el usuario autoriza expresamente un costo. No reutilizar Production en Preview.
 - [ ] **Variables Preview:** configurar URL y publishable key de la base aislada, clave server-only/service role de esa misma base, y credenciales de prueba de Stripe y Mercado Pago. No colocar estos secretos en variables públicas, repositorio o Production. Hoy Vercel Preview hereda URL/clave pública de Supabase Production y no tiene overrides branch-scoped; por eso los previews de ramas siguen bloqueados.
-- [ ] **E2E:** ejecutar altas/confirmación/login, reproducción por cada tipo de medio, checkout de prueba, webhook, acceso Premium, renovación, cancelación, reintento y reconciliación con la base aislada. Debe comprobarse tanto el caso exitoso como fallos y entregas duplicadas. Incluir un pago de validación de tarjeta `operation_type=card_validation` con monto cero (debe reconocerse sin conceder Premium) y una cuota rechazada que se cobra tras reintentos; comparar el débito reprogramado con `next_payment_date` de la preaprobación.
-- [ ] **Intención durable de Mercado Pago:** completar antes de abrir pagos la persistencia/reconciliación de la intención de creación a través de respuestas ambiguas. La clave de idempotencia actual usa la reserva y esta puede caducar; el riesgo está limitado por las guardas de prueba, pero no se considera cerrado para producción.
+- [ ] **E2E:** ejecutar altas/confirmación/login, reproducción por cada tipo de medio, checkout de prueba, webhook, acceso Premium, renovación, cancelación, reintento y reconciliación con la base aislada. Debe comprobarse tanto el caso exitoso como fallos y entregas duplicadas. Incluir un pago de validación de tarjeta `operation_type=card_validation` con monto cero (debe reconocerse sin conceder Premium) y una cuota rechazada que se cobra tras reintentos; comparar el débito reprogramado con la siguiente factura no pagada recuperada por `authorized_payments/search?preapproval_id=...`.
+- [x] **Intención durable de Mercado Pago (rama, no Production):** se añadió `mercadopago_checkout_attempts`, con `user_id + attempt_id`, referencia canónica y `preapproval_id`; se reserva antes de crear la preaprobación y se enlaza el ID inmediatamente después. En los reintentos se consulta solo el ledger de la cuenta autenticada y el GET exacto del proveedor; las cancelaciones confirmadas liberan únicamente el lock de ese intento. CI #655–#659 prueba migración, permisos privados y compilación. La interrupción antes de que proveedor responda y antes de recibir webhook sigue siendo un caso que debe probarse E2E aislado.
 - [ ] **Cancelación y reconciliación:** comprobar que si la cancelación remota tiene éxito y la escritura local falla, un reintento/webhook sincroniza estado y libera la reserva sin perder periodos ya pagados.
 - [ ] **Derechos:** verificar individualmente el titular, licencia/permiso comercial, territorio, duración y componentes de terceros (música, audio, subtítulos, doblaje, restauración y clips). No basta con marcar una casilla administrativa.
 - [ ] **Inventario Premium:** añadir títulos reproducibles y con derechos comerciales verificados. La membresía permanece cerrada mientras el readiness count sea cero.
 - [ ] **Alojamiento:** no usar Vercel Hobby para una operación comercial. Netlify Free declara que admite proyectos comerciales, pero su límite es 300 créditos/mes con tope duro y el sitio puede pausarse al agotarlos; no ofrece SLA. Free no incluye Secrets Controller; Personal (US$9/mes) añade protección de claves/secretos en el panel. No colocar secretos de Stripe/Mercado Pago en Netlify Free hasta validar una alternativa segura y sin costo. Su adapter Next.js y las funciones deben probarse en un sitio aislado antes de cambiar DNS.
 - [ ] **Migraciones:** aplicar primero todas las migraciones pendientes en staging aislado y ejecutar pruebas de RLS/readiness. La producción aún no contiene las nuevas migraciones de elegibilidad Premium/readiness de esta rama; no aplicar ninguna a producción hasta tener backup, validación, ventana y aprobación.
 
-## Bloqueos de revisión aún abiertos en PR #35
+## Correcciones técnicas de revisión — CI #659
 
-- [ ] **Tiempo de escritura de facturas:** añadida en esta rama la migración `20261201153000_reject_elapsed_mercadopago_paid_period.sql`, que usa `clock_timestamp()` en un trigger `BEFORE INSERT/UPDATE` para impedir períodos Premium vencidos. Pendiente validar CI #644 y probar el trigger en PostgreSQL aislado; no aplicar en Production.
-- [ ] **Historial del pagador de prueba:** la recuperación puede recorrer hasta 2.000 preaprobaciones del mismo payer de prueba. Se necesita una estrategia durable por intento para que el historial ajeno no bloquee a usuarios nuevos.
-- [ ] **Reintentos y período pagado:** el webhook usa `next_payment_date` para no extender un período sobre la siguiente cuota; si la fecha falta o contradice el débito reintentado, falla cerrado. Aún falta verificar el comportamiento real con una cuota reintentada en una cuenta aislada de Mercado Pago.
-- [ ] **Evidencia IPv6 para títulos gratuitos:** una política restrictiva puede ocultar un título gratuito cuya única evidencia HTTPS use un host IPv6 literal. Corregir mediante una migración aditiva preservando la validación DNS más estricta de Premium.
+Las observaciones inline del PR #35 están resueltas. Las correcciones siguientes están en esta rama y pasaron CI #659; no están aplicadas en Production:
 
-El CI #642 pasó para el código funcional anterior. El nuevo trigger está en CI #644; hasta que termine y se valide en PostgreSQL aislado, no sustituye las pruebas de integración ni autoriza publicar o cobrar.
+- [x] **Tiempo de escritura de facturas:** migración `20261201153000_reject_elapsed_mercadopago_paid_periods.sql` añade un trigger `BEFORE INSERT/UPDATE` con `clock_timestamp()` para impedir que una suscripción Mercado Pago `active` guarde un período ya vencido. La prueba PostgreSQL valida inserción futura, rechazo de UPDATE e INSERT vencidos y que Stripe no queda afectado.
+- [x] **Historial del payer de prueba:** se eliminó el barrido global de preaprobaciones por correo del pagador. El ledger duradero por cuenta evita que el historial ajeno bloquee a otros usuarios; la creación se reserva antes de llamar al proveedor y el ID se enlaza al recibir respuesta. La migración revoca lectura/escritura a anon y authenticated, y CI valida el acceso de service_role y la denegación a authenticated.
+- [x] **Reintentos y período pagado:** el webhook consulta las facturas programadas por `preapproval_id`, usa la siguiente factura no pagada como límite y falla cerrado si el historial está incompleto o ambiguo. La función pura tiene pruebas para débito reprogramado, otras preaprobaciones, duplicados/ambigüedad y ausencia de próxima factura. **La comparación E2E con un reintento real sigue pendiente.**
+- [x] **Evidencia IPv6 para títulos gratuitos:** migración aditiva `20261201190000_preserve_ipv6_free_rights_evidence.sql` restablece evidencia HTTPS IPv6 literal para títulos gratuitos, sin relajar la regla DNS-only de Premium. PostgreSQL aislado valida lectores anónimos y autenticados.
+- [x] **Locks de checkout:** la renovación por intento ahora es UPDATE-only y solo renueva un lock aún vigente del mismo intento; CI valida expiración, liberación, sustitución y aislamiento entre usuarios.
 
 ## Matriz de pruebas E2E
 
@@ -62,14 +63,14 @@ El CI #642 pasó para el código funcional anterior. El nuevo trigger está en C
 | Reproducción | Validar inicio, continuidad y final de cada proveedor/formato; fallback solo cuando la fuente primaria falla |
 | Derechos | Evidencia verificable y guardada para cada título que se publica |
 | Stripe test | Solo credenciales test, base aislada, webhook firmado, importe/moneda correctos, no duplicación |
-| Mercado Pago test | Cuenta seller con etiqueta `test_user`, payer de prueba, referencia y preaprobación vinculadas a la cuenta |
-| Acceso Premium | Se concede solo tras factura aprobada y periodo pagado persistido |
+| Mercado Pago test | Cuenta seller con etiqueta `test_user`, payer de prueba, ledger privado por cuenta, referencia/preaprobación vinculadas, reintentos acotados por la siguiente factura no pagada |
+| Acceso Premium | Se concede solo tras factura aprobada y período pagado persistido, acotado por la próxima factura no pagada |
 | Cancelación | No renueva; conserva el periodo pagado; se recupera de interrupción y libera la reserva |
 | Seguridad | Production bloquea checkout y webhooks de test; Preview sin base aislada falla cerrado |
 
 ## Secuencia de liberación
 
-1. Mantener PR #35 separado y revisar CodeRabbit sobre el head actual.
+1. Mantener PR #35 separado; todas las conversaciones inline actuales están resueltas. Repetir revisión automática sobre el head actual si aparecen nuevos cambios.
 2. Terminar la base aislada de pruebas y la matriz E2E. No apuntar Preview a Production.
 3. Completar la auditoría de derechos y preparar inventario Premium elegible.
 4. Elegir hosting comercialmente permitido y validar build, rutas API, funciones programadas, secretos y dominio.
