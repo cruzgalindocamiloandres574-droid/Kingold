@@ -11,7 +11,6 @@ function parseHttpsUrl(value:unknown):string|null{
   return parsed.href;
  }catch{return null;}
 }
-function isHttpsUrl(value:unknown):boolean{return parseHttpsUrl(value)!==null;}
 function isPremiumHttpsUrl(value:unknown):boolean{
  const normalized=parseHttpsUrl(value);
  if(!normalized)return false;
