@@ -52,6 +52,7 @@ export async function middleware(request: NextRequest) {
   });
 
   // Refresh and validate the cookie-backed session before Server Components run.
+  // Validation branch marker for the canonical Supabase confirmation-route update.
   await supabase.auth.getUser();
   return response;
 }
