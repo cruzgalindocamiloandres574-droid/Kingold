@@ -1,11 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://noir-vault-psi.vercel.app").replace(/\/+$/, "");
+
 export const metadata: Metadata = {
   title: "NOIR VAULT — The Cinema Club",
   description: "Una selección de cine independiente, animación de autor y obras abiertas para descubrir.",
   applicationName: "NOIR VAULT",
-  metadataBase: new URL("https://noir-vault-psi.vercel.app"),
+  metadataBase: new URL(siteUrl),
   alternates: { canonical: "/" },
   openGraph: {
     url: "/",
