@@ -138,3 +138,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se consultó el esquema actual de `audio_tracks`: no hay fichas disponibles con pistas alternativas registradas. Por eso la corrección anterior es preventiva para los lotes futuros; no certifica reproducción de archivos.
 - No se pudo medir la duración real de todos los vídeos, comprobar todos los códecs, verificar cada URL desde Android ni confirmar que una fuente permanezca disponible durante toda la reproducción.
 - Antes de la publicación comercial debe hacerse una prueba manual de reproducción completa de cada fuente integrada representativa por host y formato, con especial atención a los vídeos Wikimedia/VP9 y los fallbacks QuickTime/MP4.
+
+
+## Endurecimiento de sesión — 1 de diciembre de 2026
+
+- Se revisó el middleware de Supabase que actualiza las cookies de sesión.
+- Se detectó que las cabeceras opcionales recibidas junto con la actualización de cookies se aplicaban después de `Cache-Control: private, no-store` y, por orden de escritura, podían sustituir esa política.
+- Se corrigió `middleware.ts` para preservar las cabeceras no relacionadas y establecer al final `Cache-Control: private, no-store`, `Expires` y `Pragma`. Así se mantiene la política privada de las respuestas que refrescan o eliminan cookies de autenticación.
+- El cambio quedó en el commit `fab664c9ec32e5f3e5700bd1897f9b5b82e95c0d`.
+- La corrección es de código y aún no está publicada ni validada por una nueva compilación. La cuota diaria gratuita de despliegues Vercel sigue siendo el bloqueo para una vista previa; no se elevó el plan ni se intentó eludir el límite.
