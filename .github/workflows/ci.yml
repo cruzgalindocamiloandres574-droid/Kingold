@@ -31,6 +31,8 @@ jobs:
         run: npm run test:mercadopago-config
       - name: Test Stripe test-mode environment and Supabase isolation
         run: npm run test:stripe-config
+      - name: Test auth redirect validation
+        run: npm run test:auth-redirect
 
   validate-supabase-migration:
     runs-on: ubuntu-latest
