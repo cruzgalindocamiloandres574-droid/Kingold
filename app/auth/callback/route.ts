@@ -37,5 +37,8 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(new URL("/login?error=auth", requestUrl.origin));
+  const loginUrl = new URL("/login", requestUrl.origin);
+  loginUrl.searchParams.set("error", safeNext === "/restablecer" ? "auth" : "confirmation");
+  if (safeNext !== "/cuenta") loginUrl.searchParams.set("next", safeNext);
+  return NextResponse.redirect(loginUrl);
 }
