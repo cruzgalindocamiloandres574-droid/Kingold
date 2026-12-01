@@ -359,8 +359,8 @@ export async function POST() {
       .from("subscriptions")
       .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
       .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(25);
+      .in("status", ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"])
+      .order("created_at", { ascending: false });
 
     if (subscriptionError) {
       console.error("NOIR subscription lookup error:", subscriptionError);
@@ -390,8 +390,8 @@ export async function POST() {
         .from("subscriptions")
         .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
         .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(25);
+        .in("status", ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"])
+        .order("created_at", { ascending: false });
       if (refreshError) {
         console.error("NOIR subscription refresh after Mercado Pago cleanup failed:", refreshError);
         return NextResponse.json({ error: "No pudimos verificar tu suscripción. Inténtalo de nuevo." }, { status: 503 });
