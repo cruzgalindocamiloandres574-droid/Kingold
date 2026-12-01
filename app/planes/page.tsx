@@ -8,6 +8,7 @@ export default function Plans() {
   const [message, setMessage] = useState("");
   const [returnedFromLogin, setReturnedFromLogin] = useState(false);
   const [premiumReady, setPremiumReady] = useState(false);
+  const [stripeConfigured, setStripeConfigured] = useState(false);
   const [checkingPremium, setCheckingPremium] = useState(true);
 
   const checkout = useCallback(async () => {
@@ -51,9 +52,17 @@ export default function Plans() {
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "No se pudo comprobar la membresía.");
-        if (active) setPremiumReady(data.ready === true);
+        if (active) {
+          setPremiumReady(data.ready === true);
+          setStripeConfigured(data.stripeConfigured === true);
+        }
       })
-      .catch(() => { if (active) setPremiumReady(false); })
+      .catch(() => {
+        if (active) {
+          setPremiumReady(false);
+          setStripeConfigured(false);
+        }
+      })
       .finally(() => { if (active) setCheckingPremium(false); });
     return () => { active = false; };
   }, []);
@@ -74,12 +83,14 @@ export default function Plans() {
         </p>
       )}
       <p role="status" aria-live="polite" style={{ maxWidth: 560, marginTop: 18 }}>
-        {checkingPremium ? "Comprobando el catálogo exclusivo…" : premiumReady
-          ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. La compra sigue en modo de prueba."
-          : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
+        {checkingPremium ? "Comprobando el catálogo y la conexión de Stripe…" : !stripeConfigured
+          ? "El pago de prueba está cerrado en Producción. Solo se habilita en una vista previa conectada a una base Supabase aislada."
+          : premiumReady
+            ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. La compra sigue en modo de prueba."
+            : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
       </p>
-      <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !premiumReady}>
-        {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : premiumReady ? "SUSCRIBIRME" : "MEMBRESÍA EN PREPARACIÓN"}
+      <button className="btn" onClick={checkout} disabled={busy || checkingPremium || !premiumReady || !stripeConfigured}>
+        {busy ? "CONECTANDO CON STRIPE…" : checkingPremium ? "COMPROBANDO…" : !stripeConfigured ? "PAGO DE PRUEBA DESHABILITADO" : premiumReady ? "SUSCRIBIRME" : "MEMBRESÍA EN PREPARACIÓN"}
       </button>
       {message && (
         <p role="alert" aria-live="polite" style={{ maxWidth: 520, marginTop: 18 }}>
@@ -92,7 +103,7 @@ export default function Plans() {
         <Link href={"/login?next=" + encodeURIComponent("/planes?checkout=1")}>Iniciar sesión</Link>
       </p>
       <p className="note">
-        Stripe está conectado en modo de prueba. No se realizan cobros reales mientras se completan las pruebas de compra y la preparación del catálogo comercial con licencias de distribución.
+        Stripe de prueba solo funciona en una vista previa segura con Supabase aislado. Producción permanece cerrada y no acepta cobros ni suscripciones de prueba.
       </p>
     </main>
   );
