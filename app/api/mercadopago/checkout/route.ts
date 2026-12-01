@@ -412,13 +412,22 @@ export async function POST() {
       }, { status: 409 });
     }
 
-    const localPendingPreapprovals = accountSubscriptions.filter((item) =>
-      item.status === "incomplete"
-      && item.payment_provider === "mercadopago"
-      && typeof item.mercadopago_preapproval_id === "string"
-      && Boolean(item.mercadopago_preapproval_id)
-    );
-    if (localPendingPreapprovals.length > 1) {
+    // Use an exact-count query rather than the recent-subscription window:
+    // duplicate pending preapprovals can exist behind many newer terminal rows.
+    const { data: localPendingRows, count: localPendingCount, error: localPendingError } = await supabase
+      .from("subscriptions")
+      .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at", { count: "exact" })
+      .eq("user_id", user.id)
+      .eq("status", "incomplete")
+      .eq("payment_provider", "mercadopago")
+      .not("mercadopago_preapproval_id", "is", null)
+      .order("created_at", { ascending: false })
+      .limit(2);
+    if (localPendingError) {
+      console.error("NOIR pending Mercado Pago subscription count failed:", localPendingError);
+      return NextResponse.json({ error: "No pudimos verificar las suscripciones pendientes. Inténtalo de nuevo." }, { status: 503 });
+    }
+    if ((localPendingCount || 0) > 1) {
       return NextResponse.json({
         error: "Hay más de una suscripción pendiente de Mercado Pago en esta cuenta. Se requiere reconciliación antes de abrir otro enlace de pago.",
         code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
@@ -428,12 +437,7 @@ export async function POST() {
     // Prefer the exact preapproval already stored for this account. Provider
     // search is eventually consistent, so relying on search alone can leave a
     // buyer unable to resume a pending checkout after a lost HTTP response.
-    const storedPending = accountSubscriptions.find((item) =>
-      item.status === "incomplete"
-      && item.payment_provider === "mercadopago"
-      && typeof item.mercadopago_preapproval_id === "string"
-      && item.mercadopago_preapproval_id
-    );
+    const storedPending = localPendingRows?.[0] || null;
     if (storedPending?.mercadopago_preapproval_id) {
       const storedReference = storedPending.mercadopago_external_reference;
       const parsedStoredReference = parseNOIRExternalReference(storedReference);
