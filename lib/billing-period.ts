@@ -58,3 +58,32 @@ export function addOneMonthPreservingLocalTime(value: string): string | null {
 
   return new Date(nextInstant).toISOString();
 }
+
+/**
+ * Cap a successful invoice's paid window at the next scheduled installment.
+ * A retry can move this invoice's debit date forward, but it must not move
+ * the next unpaid billing boundary with it.
+ */
+export function getInvoicePaidPeriodEnd(
+  invoiceDebitDate: string,
+  nextInstallmentDate?: string | null,
+): string | null {
+  const nominalEnd = addOneMonthPreservingLocalTime(invoiceDebitDate);
+  if (!nominalEnd) return null;
+  if (nextInstallmentDate === undefined || nextInstallmentDate === null || nextInstallmentDate === "") {
+    return nominalEnd;
+  }
+
+  const debitTime = Date.parse(invoiceDebitDate);
+  const nextInstallmentTime = Date.parse(nextInstallmentDate);
+  const nominalEndTime = Date.parse(nominalEnd);
+  if (!Number.isFinite(nextInstallmentTime) || !Number.isFinite(debitTime) || !Number.isFinite(nominalEndTime)) {
+    return null;
+  }
+
+  // Ignore a stale schedule date at/before this invoice's own debit date.
+  if (nextInstallmentTime <= debitTime) return nominalEnd;
+  return nextInstallmentTime < nominalEndTime
+    ? new Date(nextInstallmentTime).toISOString()
+    : nominalEnd;
+}
