@@ -18,8 +18,8 @@ async function getPremiumCatalogReadiness() {
     .neq("content_metadata->>commercial_reuse_basis", "")
     .not("content_metadata->>license_basis", "is", null)
     .neq("content_metadata->>license_basis", "")
-    .or("content_metadata->>license_url.like.https://%,content_metadata->>rights_evidence_url.like.https://%,content_metadata->>source_page_url.like.https://%")
-    .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
+    .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
+    .or("video_url.imatch.^https://[a-z0-9],fallback_video_url.imatch.^https://[a-z0-9],audio_url.imatch.^https://[a-z0-9],audio_tracks->0->>url.imatch.^https://[a-z0-9],content_metadata->>external_embed_url.imatch.^https://[a-z0-9]");
   return { configured: true, count: count || 0, error };
 }
 
@@ -116,6 +116,35 @@ export async function POST() {
       return NextResponse.json({
         error:"Ya hay un intento de pago abierto para tu cuenta. Termina ese proceso o espera a que expire antes de intentarlo de nuevo.",
         code:"CHECKOUT_IN_PROGRESS",
+      },{status:409});
+    }
+
+    // A signed webhook can persist a paid subscription just before releasing
+    // its checkout lock. Recheck billing after acquiring the lock so another
+    // Checkout Session cannot slip through that hand-off window.
+    const {data:lockedSubscriptions,error:lockedSubscriptionError} = await supabase
+      .from("subscriptions")
+      .select("status")
+      .eq("user_id",user.id)
+      .order("created_at",{ascending:false})
+      .limit(25);
+
+    if (lockedSubscriptionError || (lockedSubscriptions || []).some((item) =>
+      BILLING_IN_PROGRESS.has(item.status)
+    )) {
+      const {error:releaseError} = await supabase
+        .from("checkout_attempts")
+        .delete()
+        .eq("user_id",user.id)
+        .eq("attempt_id",lockAttemptId);
+      if (releaseError) console.error("NOIR Stripe lock release after billing recheck failed:",releaseError);
+      if (lockedSubscriptionError) {
+        console.error("NOIR Stripe post-lock subscription lookup failed:",lockedSubscriptionError);
+        return NextResponse.json({error:"No pudimos verificar tu suscripción. Inténtalo de nuevo."},{status:503});
+      }
+      return NextResponse.json({
+        error:"Ya tienes una suscripción activa o pendiente. Revísala desde Mi cuenta antes de iniciar otra.",
+        code:"SUBSCRIPTION_ALREADY_EXISTS",
       },{status:409});
     }
 
