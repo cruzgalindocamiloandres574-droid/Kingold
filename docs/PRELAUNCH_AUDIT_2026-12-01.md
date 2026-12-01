@@ -95,3 +95,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Checkout: `app/api/checkout/route.ts`
 - Catálogo: `app/api/catalog/route.ts`
 - CI: `.github/workflows/ci.yml`
+
+
+## Verificación de compilación y CI
+
+- El commit del informe de auditoría no tiene estados de CI asociados; no se recibió una señal `success` o `failure`.
+- Se intentó clonar la rama principal en un entorno aislado para ejecutar la compilación localmente, pero la conexión de ese entorno no pudo resolver `github.com`. No fue posible instalar dependencias ni ejecutar `npm run build`.
+- Por tanto, la compilación y el lint siguen **sin verificar**. No se debe interpretar la respuesta HTTP 200 de las rutas públicas como prueba de una compilación de los commits posteriores.
+- No hay un conector de Netlify disponible para esta sesión y no se confirmó el hostname final de Netlify. La existencia de `netlify.toml` y de esta guía no implica que el sitio ya esté conectado o desplegado.
