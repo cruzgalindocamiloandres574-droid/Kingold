@@ -7,8 +7,8 @@
 | Área | Estado |
 |---|---|
 | Rama de trabajo | `feat/mercadopago-test-subscriptions` |
-| Commit revisado | `831adc1ed7f307fb47e16d14f038c3543cb1083e` |
-| CI #663 | **SUCCESS** en el head `831adc1`: build, TypeScript, ESLint, pruebas de facturación/configuración/auth/reproductor y PostgreSQL 17/RLS; incluye trigger de períodos vencidos, expiración del lock, política IPv6 y ledger privado de intentos. Se añadieron seis pruebas para selección de fuente primaria/respaldo, pistas alternativas y audio independiente |
+| Commit revisado | `3323d97189c17bcbb10ec2788bacc31e1109750b` |
+| CI #664 | **SUCCESS** en el head `10b1a6c`: build, TypeScript, ESLint, pruebas de facturación/configuración/auth/reproductor y PostgreSQL 17/RLS; incluye trigger de períodos vencidos, expiración del lock, política IPv6 y ledger privado de intentos. Se añadieron seis pruebas para selección de fuente primaria/respaldo, pistas alternativas y audio independiente |
 | PR #35 | Abierto, mergeable y sin fusionar; todas las conversaciones de revisión inline aparecen resueltas. No autorizar merge hasta completar E2E aislado y aprobación explícita |
 | Producción Vercel | READY en `main`, commit `53e469ff8cf6cd3cd5e5adc4f01b13b44d25bbd1` |
 | Errores runtime Production | Ninguno en las últimas 24 horas; última consulta del 1 de diciembre de 2026 |
@@ -45,9 +45,9 @@ Los 176 registros que contienen bandera y campos de evidencia de derechos comple
 - [ ] **Alojamiento:** no usar Vercel Hobby para una operación comercial. Netlify Free declara que admite proyectos comerciales, pero su límite es 300 créditos/mes con tope duro y el sitio puede pausarse al agotarlos; no ofrece SLA. Free no incluye Secrets Controller; Personal (US$9/mes) añade protección de claves/secretos en el panel. No colocar secretos de Stripe/Mercado Pago en Netlify Free hasta validar una alternativa segura y sin costo. Su adapter Next.js y las funciones deben probarse en un sitio aislado antes de cambiar DNS.
 - [ ] **Migraciones:** aplicar primero todas las migraciones pendientes en staging aislado y ejecutar pruebas de RLS/readiness. La producción aún no contiene las nuevas migraciones de elegibilidad Premium/readiness de esta rama; no aplicar ninguna a producción hasta tener backup, validación, ventana y aprobación.
 
-## Correcciones técnicas de revisión — CI #663
+## Correcciones técnicas de revisión — CI #664
 
-Las observaciones inline del PR #35 están resueltas a la última revisión consultada. Las correcciones siguientes están en esta rama y pasaron CI #663; no están aplicadas en Production:
+Las observaciones inline del PR #35 están resueltas a la última revisión consultada. Las correcciones siguientes están en esta rama y pasaron CI #664; no están aplicadas en Production:
 
 - [x] **Tiempo de escritura de facturas:** migración `20261201153000_reject_elapsed_mercadopago_paid_periods.sql` añade un trigger `BEFORE INSERT/UPDATE` con `clock_timestamp()` para impedir que una suscripción Mercado Pago `active` guarde un período ya vencido. La prueba PostgreSQL valida inserción futura, rechazo de UPDATE e INSERT vencidos y que Stripe no queda afectado.
 - [x] **Historial del payer de prueba:** se eliminó el barrido global de preaprobaciones por correo del pagador. El ledger duradero por cuenta evita que el historial ajeno bloquee a otros usuarios; la creación se reserva antes de llamar al proveedor y el ID se enlaza al recibir respuesta. La migración revoca lectura/escritura a anon y authenticated, y CI valida el acceso de service_role y la denegación a authenticated.
