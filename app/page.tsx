@@ -410,8 +410,22 @@ export default function Home() {
       if (requestId !== openFilmRequestRef.current || error) return;
       const savedSeconds = Number(data?.seconds_watched || 0);
       const storedTrackIndex = data?.track_index == null ? initialTrackIndex : Number(data.track_index);
-      const savedTrackIndex = hasMultipleAudioTracks
+      const preferredTrackIndex = hasMultipleAudioTracks
         ? Math.max(0, Math.min(film.audioTracks!.length - 1, Number.isInteger(storedTrackIndex) ? storedTrackIndex : 0))
+        : 0;
+      const preferredTrackIsPlayable = Boolean(film.audioTracks?.[preferredTrackIndex]?.url.trim());
+      const nextPlayableTrackIndex = film.audioTracks?.findIndex((track, index) =>
+        index >= preferredTrackIndex && Boolean(track.url.trim())
+      ) ?? -1;
+      const firstPlayableTrackIndex = film.audioTracks?.findIndex((track) => Boolean(track.url.trim())) ?? -1;
+      const savedTrackIndex = hasMultipleAudioTracks
+        ? preferredTrackIsPlayable
+          ? preferredTrackIndex
+          : nextPlayableTrackIndex >= 0
+            ? nextPlayableTrackIndex
+            : firstPlayableTrackIndex >= 0
+              ? firstPlayableTrackIndex
+              : 0
         : 0;
       activeAudioTrackIndexRef.current = savedTrackIndex;
       setSelectedAudioIndex(savedTrackIndex);
@@ -996,7 +1010,7 @@ export default function Home() {
                       <span>CAPÍTULO / PISTA ({selectedAudioIndex + 1} DE {selected.audioTracks?.length})</span>
                       <select value={String(selectedAudioIndex)} onChange={(event) => { const nextIndex = Number(event.target.value); activeAudioTrackIndexRef.current = nextIndex; setResumeAt(0); void saveProgress(0, true, nextIndex); setSelectedAudioIndex(nextIndex); setVideoState("loading"); }}>
                         {(selected.audioTracks || []).map((track, index) => (
-                          <option key={track.url} value={String(index)}>{track.label}</option>
+                          <option key={`${track.url}-${index}`} value={String(index)} disabled={!track.url.trim()}>{track.label}</option>
                         ))}
                       </select>
                     </label>
@@ -1017,8 +1031,10 @@ export default function Home() {
                     onLoadedData={() => setVideoState("ready")} onCanPlay={() => setVideoState("ready")}
                     onPlaying={() => setVideoState("ready")} onError={handleAudioError}
                     onEnded={() => {
-                      if (selected.audioTracks?.length && selectedAudioIndex < selected.audioTracks.length - 1) {
-                        const nextIndex = selectedAudioIndex + 1;
+                      const nextIndex = selected.audioTracks?.findIndex((track, index) =>
+                        index > selectedAudioIndex && Boolean(track.url.trim())
+                      ) ?? -1;
+                      if (nextIndex >= 0) {
                         activeAudioTrackIndexRef.current = nextIndex;
                         setResumeAt(0);
                         void saveProgress(0, true, nextIndex);
@@ -1125,7 +1141,7 @@ export default function Home() {
                     <label>PISTA DE AUDIO
                       <select value={String(selectedAudioIndex)} onChange={(event) => { setSelectedAudioIndex(Number(event.target.value)); setSourceIndex(0); setVideoState("loading"); }}>
                         <option value="0">{selected.audioLanguages?.includes("es-AR") ? "Audio original · Español rioplatense" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio original · Español" : selected.audioLanguages?.[0] ? "Audio original · " + selected.audioLanguages[0].toUpperCase() : "Audio de la fuente (idioma por verificar)"}</option>
-                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {typeof track.language === "string" && track.language.trim() ? track.language.trim().toUpperCase() : "idioma por verificar"}</option>)}
+                        {(selected.audioTracks || []).map((track, index) => <option key={`${track.url}-${index}`} value={String(index + 1)} disabled={!track.url.trim()}>{track.label} · {typeof track.language === "string" && track.language.trim() ? track.language.trim().toUpperCase() : "idioma por verificar"}</option>)}
                       </select>
                     </label>
                     <div className="playerLanguageNote">{selected.audioLanguages?.includes("es-AR") ? "Audio latino original (rioplatense); no es doblaje." : selected.hasLatinSpanish ? "Audio latino verificado" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio en español disponible" : "No hay una pista de español verificada para este título."}</div>
