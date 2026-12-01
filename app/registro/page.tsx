@@ -51,7 +51,7 @@ export default function Register() {
       // Always send confirmation emails back to the configured canonical site.
       // Using window.location.origin here can produce localhost links during local testing.
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/callback", siteUrl);
+      const callbackUrl = new URL("/auth/confirm", siteUrl);
       callbackUrl.searchParams.set("next", safeNext);
 
       const supabase = createBrowserClient(url, key);
