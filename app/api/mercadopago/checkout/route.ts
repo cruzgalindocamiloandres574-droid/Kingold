@@ -139,9 +139,12 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     mercadopago_preapproval_id: string | null;
     mercadopago_external_reference: string | null;
     mercadopago_preapproval_version: number | string | null;
+    current_period_end: string | null;
+    canceled_at: string | null;
     created_at: string;
   },
   userId: string,
+  requireMinimumAge = true,
 ): Promise<boolean> {
   const config = getMercadoPagoConfig();
   const preapprovalId = subscription.mercadopago_preapproval_id;
@@ -153,14 +156,16 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     || subscription.status !== "incomplete"
     || subscription.payment_provider !== "mercadopago"
     || !preapprovalId
+    || !subscription.mercadopago_external_reference
     || !Number.isFinite(createdAt)
-    || Date.now() - createdAt < abandonedForMs
+    || (requireMinimumAge && Date.now() - createdAt < abandonedForMs)
   ) {
     return false;
   }
 
   try {
     const current = await mercadoPagoRequest<{
+      id?: string;
       collector_id?: number | string;
       external_reference?: string;
       status?: string;
@@ -168,18 +173,16 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     }>(`/preapproval/${encodeURIComponent(preapprovalId)}`, { method: "GET" });
 
     if (
-      String(current.collector_id || "") !== config.testCollectorId
-      || !subscription.mercadopago_external_reference
+      (current.id && current.id !== preapprovalId)
+      || String(current.collector_id || "") !== config.testCollectorId
       || current.external_reference !== subscription.mercadopago_external_reference
     ) {
-      console.warn("NOIR did not clean up a Mercado Pago preapproval with a mismatched seller or external reference.");
+      console.warn("NOIR did not reconcile a Mercado Pago preapproval with a mismatched seller or external reference.");
       return false;
     }
 
-    // The provider API exposes an unconditional status PUT, not a compare-and-swap
-    // transition. A pending checkout can become authorized after this GET, so
-    // never cancel a buyer-visible pending preapproval automatically. Only
-    // reconcile rows that Mercado Pago already reports as canceled.
+    // Only a canonical provider GET that already reports cancellation can
+    // clear this incomplete row. Never cancel an authorized/pending buyer flow.
     const providerCanceled = current.status === "canceled" || current.status === "cancelled";
     if (!providerCanceled) return false;
 
@@ -194,7 +197,8 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     if (
       storedVersion !== null
       && Number.isFinite(storedVersion)
-      && (incomingVersion === null || incomingVersion < storedVersion)
+      && incomingVersion !== null
+      && incomingVersion < storedVersion
     ) {
       return false;
     }
@@ -206,13 +210,18 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     const admin = createSupabaseClient(supabaseUrl, adminKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
+    const periodEnd = subscription.current_period_end;
+    const periodEndTime = typeof periodEnd === "string" ? Date.parse(periodEnd) : Number.NaN;
+    if (typeof periodEnd === "string" && !Number.isFinite(periodEndTime)) return false;
+    const retainsAccess = Number.isFinite(periodEndTime) && periodEndTime > Date.now();
+    const canceledAt = subscription.canceled_at || new Date().toISOString();
     let updateQuery = admin.from("subscriptions")
       .update({
-        status: "canceled",
-        current_period_end: null,
-        cancel_at_period_end: false,
-        cancel_at: null,
-        canceled_at: new Date().toISOString(),
+        status: retainsAccess ? "active" : "canceled",
+        current_period_end: periodEnd,
+        cancel_at_period_end: retainsAccess,
+        cancel_at: retainsAccess ? periodEnd : null,
+        canceled_at: canceledAt,
         mercadopago_preapproval_version: incomingVersion === null
           ? storedVersion
           : storedVersion === null
@@ -222,15 +231,31 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
       .eq("user_id", userId)
       .eq("payment_provider", "mercadopago")
       .eq("mercadopago_preapproval_id", preapprovalId)
+      .eq("mercadopago_external_reference", subscription.mercadopago_external_reference)
       .eq("status", "incomplete");
     updateQuery = storedVersion === null
       ? updateQuery.is("mercadopago_preapproval_version", null)
       : updateQuery.eq("mercadopago_preapproval_version", storedVersion);
-    const { error } = await updateQuery;
-    if (error) throw error;
+    updateQuery = periodEnd === null
+      ? updateQuery.is("current_period_end", null)
+      : updateQuery.eq("current_period_end", periodEnd);
+    updateQuery = subscription.canceled_at === null
+      ? updateQuery.is("canceled_at", null)
+      : updateQuery.eq("canceled_at", subscription.canceled_at);
+    const { data: updatedRows, error: updateError } = await updateQuery.select("user_id");
+    if (updateError || !updatedRows?.length) throw updateError || new Error("Subscription changed during provider cancellation reconciliation.");
+
+    const parsedReference = parseNOIRExternalReference(subscription.mercadopago_external_reference);
+    if (parsedReference) {
+      const { error: releaseError } = await admin.from("checkout_attempts")
+        .delete()
+        .eq("user_id", userId)
+        .eq("attempt_id", parsedReference.attemptId);
+      if (releaseError) throw releaseError;
+    }
     return true;
   } catch (error) {
-    console.error("NOIR Mercado Pago abandoned preapproval cleanup failed:", error);
+    console.error("NOIR Mercado Pago canceled preapproval reconciliation failed:", error);
     return false;
   }
 }
