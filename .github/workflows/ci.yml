@@ -66,7 +66,12 @@ jobs:
           GRANT USAGE ON SCHEMA auth TO authenticated;
           GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
           CREATE SCHEMA private;
-          CREATE TABLE public.subscriptions (id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY);
+          CREATE TABLE public.subscriptions (
+            id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            payment_provider text,
+            status text,
+            current_period_end timestamptz
+          );
           CREATE TABLE public.movies (
             id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             video_url text,
@@ -85,6 +90,48 @@ jobs:
           GRANT SELECT, INSERT, UPDATE ON public.movies TO authenticated;
           GRANT SELECT ON public.movies TO anon, service_role;
           "
+      - name: Apply and test Mercado Pago paid-period database guard
+        run: |
+          docker cp supabase/migrations/20261201153000_reject_elapsed_mercadopago_paid_periods.sql "${{ job.services.postgres.id }}:/tmp/reject-elapsed-paid-periods.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/reject-elapsed-paid-periods.sql
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            v_id integer;
+          BEGIN
+            INSERT INTO public.subscriptions(payment_provider,status,current_period_end)
+            VALUES ('mercadopago','active',pg_catalog.clock_timestamp() + interval '1 day')
+            RETURNING id INTO v_id;
+
+            BEGIN
+              UPDATE public.subscriptions
+              SET current_period_end = pg_catalog.clock_timestamp() - interval '1 second'
+              WHERE id = v_id;
+              RAISE EXCEPTION 'the trigger accepted an elapsed Mercado Pago paid period update';
+            EXCEPTION WHEN check_violation THEN
+              NULL;
+            END;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM public.subscriptions
+              WHERE id = v_id AND current_period_end > pg_catalog.clock_timestamp()
+            ) THEN
+              RAISE EXCEPTION 'the rejected update changed the valid paid period';
+            END IF;
+
+            BEGIN
+              INSERT INTO public.subscriptions(payment_provider,status,current_period_end)
+              VALUES ('mercadopago','active',pg_catalog.clock_timestamp() - interval '1 second');
+              RAISE EXCEPTION 'the trigger accepted an elapsed Mercado Pago paid period insert';
+            EXCEPTION WHEN check_violation THEN
+              NULL;
+            END;
+
+            INSERT INTO public.subscriptions(payment_provider,status,current_period_end)
+            VALUES ('stripe','active',pg_catalog.clock_timestamp() - interval '1 second');
+          END
+          $;
+          SQL
       - name: Apply checkout-attempt lock migrations and test same-attempt recovery
         run: |
           for migration in \
@@ -217,13 +264,13 @@ jobs:
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/free-ipv6-evidence.sql
       - name: Verify free IPv6 evidence remains visible and Premium stays DNS-only
         run: |
-          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 <<'SQL'
           INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
           VALUES
             ('https://cdn.example/free-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),false,true,'available'),
             ('https://cdn.example/premium-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),true,true,'available');
           SET ROLE anon;
-          DO \$\$
+          DO $
           BEGIN
             IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
               RAISE EXCEPTION 'anonymous viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
@@ -232,11 +279,11 @@ jobs:
               RAISE EXCEPTION 'Premium visibility incorrectly accepted IPv6 evidence under the DNS-only policy';
             END IF;
           END
-          \$\$;
+          $;
           RESET ROLE;
           SET app.is_admin = 'false';
           SET ROLE authenticated;
-          DO \$\$
+          DO $
           BEGIN
             IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
               RAISE EXCEPTION 'authenticated viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
@@ -245,9 +292,9 @@ jobs:
               RAISE EXCEPTION 'authenticated viewers can see Premium with IPv6 evidence under the DNS-only policy';
             END IF;
           END
-          \$\$;
+          $;
           RESET ROLE;
-          "
+          SQL
       - name: Seed Premium member-visibility fixture
         run: |
           docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
