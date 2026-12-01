@@ -200,3 +200,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se conserva `git.deploymentEnabled: false` en `vercel.json`: ningún push a GitHub debe desplegar automáticamente a Vercel mientras la migración comercial siga pendiente.
 - La solicitud #36 proponía volver a habilitar despliegues automáticos desde `main`; se cerró y diferió porque eso podría publicar cambios sobre el proyecto Hobby antes de la migración.
 - No se creó un despliegue nuevo ni se cambió el alias público durante esta sesión.
+
+
+## Estado público y autenticación tras los cambios
+
+- El alias público `noir-vault-psi.vercel.app` sigue asociado al despliegue de Producción `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`. Los commits recientes en `main` no se han publicado.
+- El último despliegue de Vercel observado es una vista previa con error; los últimos intentos automáticos de Producción aparecen cancelados. No se volvió a crear ningún despliegue porque el proyecto alcanzó el límite diario gratuito y `git.deploymentEnabled` continúa desactivado.
+- Consulta agregada de `auth.users`: 1 cuenta, 1 confirmada y 0 pendientes. No se consultaron ni copiaron direcciones de correo. `auth.audit_log_entries` no devolvió eventos en los últimos siete días, por lo que no hay registro reciente para reconstruir la incidencia original del correo.
+- El código de registro, reenvío y recuperación ahora apunta a `/auth/confirm`, que comparte el verificador de `/auth/callback`; build y lint pasaron en CI. No se afirma que el enlace real de correo esté probado ni que la ruta nueva esté publicada.
