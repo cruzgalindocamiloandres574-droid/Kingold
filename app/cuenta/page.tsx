@@ -2,6 +2,7 @@ import Image from "next/image";
 import {createClient} from "@/lib/supabase/server";
 import {redirect} from "next/navigation";
 import Link from "next/link";
+import { isStripeTestRuntimeAllowed } from "@/lib/stripe-test-guard";
 
 const labels:Record<string,string> = {
   active:"Activa",
@@ -38,6 +39,7 @@ export default async function Account() {
     return [{ ...item, movie }];
   });
 
+  const stripePortalAvailable = isStripeTestRuntimeAllowed();
   const mercadoPagoPaidPeriodOpen = typeof subscription?.current_period_end === "string"
     && Date.parse(subscription.current_period_end) > Date.now();
   const mercadoPagoPaused = subscription?.payment_provider === "mercadopago"
@@ -75,7 +77,7 @@ export default async function Account() {
               : null}
         </p>
       ) : mercadoPagoCancellationEnded ? (
-        <p role="status">La suscripción de Mercado Pago está cancelada y el periodo de acceso Premium ya terminó.</p>
+        <p role="status">{subscription?.current_period_end ? "La suscripción de Mercado Pago está cancelada y el periodo de acceso Premium ya terminó." : "La suscripción de Mercado Pago fue cancelada antes de registrar un periodo de pago."}</p>
       ) : subscription?.cancel_at_period_end && ["active","trialing"].includes(subscription.status) ? (
         <p role="status">
           La renovación automática está desactivada.{" "}
@@ -90,7 +92,7 @@ export default async function Account() {
       {subscription?.status === "unpaid" && <p role="alert">El pago no se ha completado. El acceso Premium está suspendido hasta regularizar la suscripción.</p>}
       {!subscription && <p>Elige un plan para acceder al catálogo premium cuando el servicio esté habilitado.</p>}
       <a className="btn" href="/planes">{subscription ? "VER PLANES" : "ELEGIR PLAN"}</a>
-      {subscription?.stripe_customer_id && <form action="/api/portal" method="post" style={{marginTop:12}}><button className="btn" type="submit">GESTIONAR MI SUSCRIPCIÓN</button></form>}
+      {subscription?.stripe_customer_id && stripePortalAvailable && <form action="/api/portal" method="post" style={{marginTop:12}}><button className="btn" type="submit">GESTIONAR MI SUSCRIPCIÓN</button></form>}
       {subscription?.payment_provider === "mercadopago" && subscription.mercadopago_preapproval_id && !subscription.canceled_at && subscription.status !== "canceled" && (
         <form action="/api/mercadopago/cancel" method="post" style={{marginTop:12}}>
           <input type="hidden" name="subscription_id" value={subscription.id} />
