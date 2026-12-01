@@ -130,3 +130,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - La consulta de solo lectura sobre Supabase encontró actualmente 0 fichas disponibles con pistas adicionales en `audio_tracks`; no se alteraron filas ni permisos.
 - Cambio guardado en el commit `0c154fc1190d6521d84b8a0cad67cb8d07b738f5`.
 - El cambio requiere compilación y pruebas en una vista previa antes de llegar a producción. La verificación de despliegues continúa bloqueada por el límite diario gratuito de Vercel descrito arriba.
+
+
+## Calidad de fuentes y límites de la verificación
+
+- La consulta de Supabase identificó las fuentes integradas disponibles repartidas entre Wikimedia Commons, Archive.org, Blender, YouTube no-cookie, Vimeo y otros proveedores. La existencia de una URL HTTPS no se consideró prueba de reproducción completa.
+- Se consultó el esquema actual de `audio_tracks`: no hay fichas disponibles con pistas alternativas registradas. Por eso la corrección anterior es preventiva para los lotes futuros; no certifica reproducción de archivos.
+- No se pudo medir la duración real de todos los vídeos, comprobar todos los códecs, verificar cada URL desde Android ni confirmar que una fuente permanezca disponible durante toda la reproducción.
+- Antes de la publicación comercial debe hacerse una prueba manual de reproducción completa de cada fuente integrada representativa por host y formato, con especial atención a los vídeos Wikimedia/VP9 y los fallbacks QuickTime/MP4.
