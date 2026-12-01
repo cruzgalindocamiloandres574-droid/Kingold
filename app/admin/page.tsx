@@ -35,8 +35,8 @@ function canMarkPremium(movie:Movie):boolean{
  const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
  const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
  const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isPremiumHttpsUrl((track as {url:unknown}).url)));
- const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url,metadata.external_embed_url].some(isHttpsUrl)||audioTrackSource;
- return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
+ const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url,metadata.external_embed_url].some(isPremiumHttpsUrl)||audioTrackSource;
+ return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isPremiumHttpsUrl)&&mediaSource;
 }
 const PAGE_SIZE=50;
 const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
