@@ -156,3 +156,15 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Registro, reenvío de confirmación y recuperación de contraseña ahora usan `/auth/confirm` como destino canónico y mantienen sus parámetros `next`.
 - Commits: `613aa4a7018ca7dd23049e2cb42798961c90706d`, `82feafb05c05cc18cd966e148ecefd3e41382d25`, `01f904cd3ebd34bf53cbf14509b5097ce7c7f3f0` y `8af0d0a99291b064728c6246afbd878d7dea0a20`.
 - Pendiente: confirmar que `/auth/confirm` figure en Redirect URLs permitidas de Supabase y completar una prueba real de registro, confirmación y recuperación desde el dominio final. La modificación de código por sí sola no verifica el correo recibido ni la configuración del panel de Supabase.
+
+
+## Aislamiento de Stripe Test frente a Producción — 1 de diciembre de 2026
+
+- Se detectó que el código previo aceptaba una clave Stripe Test en un despliegue Production y podía sincronizar el resultado del webhook en el proyecto Supabase real si posteriormente se añadían títulos Premium elegibles.
+- Se añadió `lib/stripe-test-config.ts` como guard común: bloquea Vercel/Netlify Production, exige una clave Stripe de prueba, secreto de webhook, precio de prueba y una variable `STRIPE_TEST_SUPABASE_PROJECT_REF` que coincida exactamente con la URL de un proyecto Supabase distinto del proyecto de producción `ptnmewclkvgbzfrlvdow`.
+- Checkout, portal, webhook y la pantalla de planes usan ahora este guard. En producción, el estado de Stripe de prueba se informa como deshabilitado y los endpoints de prueba responden sin escribir datos.
+- Se añadieron ocho pruebas automatizadas de configuración de entorno y el workflow de CI ahora las ejecuta con Node.js 22 además de build y lint. No se cambió la versión Node de los entornos de despliegue.
+- Se documentó la nueva variable en `.env.example`, `README.md` y `docs/NETLIFY_MIGRATION.md`.
+- Commits principales: `c3fb56df857b23d572e4dcef496500347ef03732` (guard), `5bde4d32d47ca2bb1036c2657a368f66cdb4bcf3` (pruebas), `60a5c072e7e9737a6d3c5c7b881c99a97a97344a` (Checkout), `22ac244e651fec1bf5ecd8c7d33532c4c99f0893` (portal), `390e9657c15d479ec205099e5e017f611268b6f2` (webhook), `103b58a5c24946cde6c38c93460d34e1ccdb3290` (planes) y `85b3c2551e02e3166b9a3eac5b5ae2d026717fa3` (CI).
+- Estado de prueba: no se creó un proyecto Supabase adicional ni se configuraron credenciales Preview. Por tanto Stripe Test queda cerrado también en Preview hasta que exista una base aislada. Stripe Live no se activa y no se hizo ningún cobro.
+- El build y las pruebas de esta serie de cambios quedan pendientes de la nueva ejecución de GitHub Actions. No se ha desplegado a producción.
