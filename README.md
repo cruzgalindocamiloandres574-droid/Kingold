@@ -2,6 +2,8 @@
 
 Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, documentales, cortometrajes, podcasts y otros formatos. Construida con Next.js 15, React 19, TypeScript, Supabase, Stripe (pruebas heredadas) y Mercado Pago (integración de pruebas preparada).
 
+Antes de fusionar o publicar, sigue la [lista de preparación de liberación](RELEASE_CHECKLIST.md), que registra las validaciones pendientes de dominio, autenticación, base aislada, licencias, hosting y pagos.
+
 ## Funcionalidades implementadas
 
 - Portada editorial responsive con fondo cinematográfico animado y soporte para `prefers-reduced-motion`.
