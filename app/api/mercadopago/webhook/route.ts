@@ -47,6 +47,7 @@ type MercadoPagoPayment = {
   status?: string;
   currency_id?: string;
   transaction_amount?: number | string;
+  operation_type?: string;
 };
 
 type AuthorizedPaymentSearch = {
@@ -393,9 +394,19 @@ async function processPaymentNotification(
     (item) => String(item.payment?.id) === paymentId,
   );
   if (!invoice || !invoice.payment) {
-    // An approved payment may become searchable as a subscription invoice
-    // shortly after the payment resource itself is updated. Do not acknowledge
-    // this delivery until it can be reconciled against its canonical invoice.
+    // Mercado Pago can emit a payment notification for its zero-dollar card
+    // validation during credential storage. It is not a recurring invoice and
+    // must never create entitlement. A zero amount plus the provider-returned
+    // operation_type is the required positive identification; every other
+    // approved payment remains retryable until its canonical invoice appears.
+    if (
+      payment.status === "approved"
+      && payment.operation_type === "card_validation"
+      && Number(payment.transaction_amount) === 0
+    ) {
+      console.info("NOIR acknowledged a verified Mercado Pago zero-dollar card-validation payment without granting subscription access.");
+      return;
+    }
     if (payment.status === "approved") {
       throw new Error("Approved payment has no canonical authorized-subscription invoice yet; retry webhook delivery.");
     }
