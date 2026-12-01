@@ -62,6 +62,22 @@ const BILLING_IN_PROGRESS = new Set([
   "incomplete",
 ]);
 
+type BillingSubscription = {
+  status: string;
+  current_period_end?: string | null;
+  canceled_at?: string | null;
+};
+
+function isBlockingSubscription(subscription: BillingSubscription): boolean {
+  if (!BILLING_IN_PROGRESS.has(subscription.status)) return false;
+  if (subscription.status === "active" && subscription.canceled_at) {
+    if (typeof subscription.current_period_end !== "string") return true;
+    const periodEnd = Date.parse(subscription.current_period_end);
+    return !Number.isFinite(periodEnd) || periodEnd > Date.now();
+  }
+  return true;
+}
+
 export async function POST() {
   try {
     if (!isStripeTestRuntimeAllowed()) {
@@ -98,7 +114,7 @@ export async function POST() {
     // creating another paid subscription for the same NOIR VAULT account.
     const {data:existingSubscriptions,error:subscriptionError} = await supabase
       .from("subscriptions")
-      .select("status,stripe_customer_id")
+      .select("status,stripe_customer_id,current_period_end,canceled_at")
       .eq("user_id",user.id)
       .order("created_at",{ascending:false})
       .limit(25);
@@ -109,7 +125,7 @@ export async function POST() {
     }
 
     const currentSubscription = (existingSubscriptions || []).find((item) =>
-      BILLING_IN_PROGRESS.has(item.status)
+      isBlockingSubscription(item)
     );
     if (currentSubscription) {
       return NextResponse.json({
@@ -148,12 +164,12 @@ export async function POST() {
     // providers cannot open concurrent subscriptions for the same user.
     const { data: lockedSubscriptions, error: lockedSubscriptionError } = await supabase
       .from("subscriptions")
-      .select("status")
+      .select("status,current_period_end,canceled_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(25);
     if (lockedSubscriptionError || (lockedSubscriptions || []).some((item) =>
-      BILLING_IN_PROGRESS.has(item.status)
+      isBlockingSubscription(item)
     )) {
       const { error: releaseError } = await supabase
         .from("checkout_attempts")
