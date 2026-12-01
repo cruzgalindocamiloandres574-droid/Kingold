@@ -28,18 +28,6 @@ function getSafeSiteOrigin(): string | null {
 
 export async function POST(request: Request) {
   try {
-    const config = getMercadoPagoConfig();
-    if (!config) {
-      return NextResponse.json({ error: "La gestión de Mercado Pago solo está disponible en el entorno de pruebas configurado." }, { status: 503 });
-    }
-    const sellerVerification = await verifyMercadoPagoTestCollector();
-    if (sellerVerification !== "match") {
-      const unavailable = sellerVerification === "unavailable";
-      return NextResponse.json(
-        { error: unavailable ? "No pudimos verificar la cuenta vendedora de prueba. Inténtalo más tarde." : "La cuenta vendedora configurada no es la cuenta de prueba autorizada." },
-        { status: unavailable ? 503 : 403 },
-      );
-    }
     const siteOrigin = getSafeSiteOrigin();
     if (!siteOrigin) return NextResponse.json({ error: "La URL pública de NOIR VAULT no está configurada correctamente." }, { status: 503 });
 
@@ -90,6 +78,21 @@ export async function POST(request: Request) {
         }
       }
       return NextResponse.redirect(new URL("/cuenta?subscription=cancelled", siteOrigin), 303);
+    }
+
+    // A previously confirmed cancellation only needs local lock cleanup.
+    // Keep provider/seller verification immediately before any provider call.
+    const config = getMercadoPagoConfig();
+    if (!config) {
+      return NextResponse.json({ error: "La gestión de Mercado Pago solo está disponible en el entorno de pruebas configurado." }, { status: 503 });
+    }
+    const sellerVerification = await verifyMercadoPagoTestCollector();
+    if (sellerVerification !== "match") {
+      const unavailable = sellerVerification === "unavailable";
+      return NextResponse.json(
+        { error: unavailable ? "No pudimos verificar la cuenta vendedora de prueba. Inténtalo más tarde." : "La cuenta vendedora configurada no es la cuenta de prueba autorizada." },
+        { status: unavailable ? 503 : 403 },
+      );
     }
 
     const currentPreapproval = await mercadoPagoRequest<PreapprovalUpdate>(
