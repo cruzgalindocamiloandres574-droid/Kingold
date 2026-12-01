@@ -153,7 +153,7 @@ export default function Login() {
             CONTRASEÑA
             <input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Tu contraseña" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
           </label>
-          {message && <p role="alert" style={{ margin: "4px 0", color: message.kind === "error" ? "#ffb0a8" : "#c7a675", lineHeight: 1.6 }}>{message.text}</p>}
+          {message && <p role={message.kind === "error" ? "alert" : "status"} aria-live={message.kind === "error" ? "assertive" : "polite"} style={{ margin: "4px 0", color: message.kind === "error" ? "#ffb0a8" : "#c7a675", lineHeight: 1.6 }}>{message.text}</p>}
           <button className="btn" type="submit" disabled={busy || resending} style={{ width: "100%", minHeight: 48, opacity: busy || resending ? .65 : 1 }}>{busy ? "CONECTANDO…" : "INICIAR SESIÓN"}</button>
           {canResendConfirmation && (
             <button
