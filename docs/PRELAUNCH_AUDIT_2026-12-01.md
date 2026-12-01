@@ -176,3 +176,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Las ocho pruebas de `lib/stripe-test-config.test.ts` validaron Preview de Vercel/Netlify con Supabase aislado, bloqueo de Production, rechazo de base de datos de producción, validación de URL/ref, rechazo de claves Live y compatibilidad controlada con la variable heredada.
 - El cambio está en `main`; el PR de validación #45 se cerró sin fusionarse porque solo contenía un comentario temporal de CI. El PR #41 que originó la propuesta también se cerró como sustituido por la adaptación ya validada en `main`.
 - Esta comprobación automatizada no incluye un registro real, un correo real ni una compra Stripe. Tampoco implica que la versión pública esté actualizada.
+
+
+## Endurecimiento adicional de Checkout — 1 de diciembre de 2026
+
+- Se endureció la elegibilidad Premium para exigir que las URLs de evidencia de derechos y los medios comiencen con `https://` seguido de un host no vacío, en lugar de aceptar cualquier texto después del esquema.
+- Se agregó una segunda consulta de suscripción inmediatamente después de adquirir el bloqueo atómico de Checkout. Esto cubre la ventana en que un webhook puede guardar una suscripción pagada y liberar el bloqueo mientras otra solicitud ya pasó la comprobación inicial.
+- Si la comprobación posterior detecta una suscripción en curso o falla, se libera únicamente el UUID del bloqueo que acaba de adquirir esta solicitud y Checkout se cierra con 409/503.
+- Cambio en commit `5007d2d7163b7f9fb264bfa108c12628a75891b8`. Pendiente de nueva ejecución CI; no se desplegó a Producción.
