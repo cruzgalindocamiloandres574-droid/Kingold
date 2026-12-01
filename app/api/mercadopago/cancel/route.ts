@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { getMercadoPagoConfig, mercadoPagoRequest, parseNOIRExternalReference } from "@/lib/mercadopago";
+import { getMercadoPagoConfig, mercadoPagoRequest, parseNOIRExternalReference, verifyMercadoPagoTestCollector } from "@/lib/mercadopago";
 
 export const runtime = "nodejs";
 
@@ -31,6 +31,14 @@ export async function POST(request: Request) {
     const config = getMercadoPagoConfig();
     if (!config) {
       return NextResponse.json({ error: "La gestión de Mercado Pago solo está disponible en el entorno de pruebas configurado." }, { status: 503 });
+    }
+    const sellerVerification = await verifyMercadoPagoTestCollector();
+    if (sellerVerification !== "match") {
+      const unavailable = sellerVerification === "unavailable";
+      return NextResponse.json(
+        { error: unavailable ? "No pudimos verificar la cuenta vendedora de prueba. Inténtalo más tarde." : "La cuenta vendedora configurada no es la cuenta de prueba autorizada." },
+        { status: unavailable ? 503 : 403 },
+      );
     }
     const siteOrigin = getSafeSiteOrigin();
     if (!siteOrigin) return NextResponse.json({ error: "La URL pública de NOIR VAULT no está configurada correctamente." }, { status: 503 });
