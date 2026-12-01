@@ -52,7 +52,7 @@ export default function Login() {
     setMessage(null);
     try {
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/callback", siteUrl);
+      const callbackUrl = new URL("/auth/confirm", siteUrl);
       callbackUrl.searchParams.set("next", nextPath);
       const supabase = createBrowserClient(url, key);
       const { error } = await supabase.auth.resend({
