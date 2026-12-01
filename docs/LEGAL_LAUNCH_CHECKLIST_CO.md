@@ -1,5 +1,7 @@
-# NOIR VAULT — Lista interna de requisitos legales para Colombia
+# NOIR VAULT — Lista operativa de requisitos legales para Colombia
 
+> AVISO DE VISIBILIDAD: el repositorio de GitHub está configurado como público; este archivo también es visible externamente. No incluir aquí datos personales, contactos privados, credenciales ni secretos.
+> 
 > Estado: **pendiente de completar antes de habilitar ventas o suscripciones reales**.  
 > Este documento es una lista operativa de preparación, no una política pública ni asesoría jurídica. No publicar versiones con campos pendientes.
 
