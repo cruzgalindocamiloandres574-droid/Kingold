@@ -38,7 +38,17 @@ test("caps a retried invoice's paid window at the next scheduled installment", (
   );
 });
 
-test("keeps the normal monthly boundary when the next installment is later", () => {
+test("uses the next scheduled installment even when a retry would shift the monthly anniversary", () => {
+  assert.equal(
+    getInvoicePaidPeriodEnd(
+      "2026-01-12T11:00:00-05:00",
+      "2026-03-01T11:00:00-05:00",
+    ),
+    "2026-03-01T16:00:00.000Z",
+  );
+});
+
+test("preserves the scheduled monthly boundary when it follows the paid debit", () => {
   assert.equal(
     getInvoicePaidPeriodEnd(
       "2026-01-10T11:00:00-05:00",
