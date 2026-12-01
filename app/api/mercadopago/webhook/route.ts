@@ -6,6 +6,7 @@ import {
   isValidMercadoPagoWebhookSignature,
   mercadoPagoRequest,
   verifyMercadoPagoTestCollector,
+  isMercadoPagoZeroDollarCardValidation,
   parseNOIRExternalReference,
   MERCADOPAGO_MONTHLY_AMOUNT_COP,
   MERCADOPAGO_CURRENCY,
@@ -401,8 +402,7 @@ async function processPaymentNotification(
     // approved payment remains retryable until its canonical invoice appears.
     if (
       payment.status === "approved"
-      && payment.operation_type === "card_validation"
-      && Number(payment.transaction_amount) === 0
+      && isMercadoPagoZeroDollarCardValidation(payment)
     ) {
       console.info("NOIR acknowledged a verified Mercado Pago zero-dollar card-validation payment without granting subscription access.");
       return;
