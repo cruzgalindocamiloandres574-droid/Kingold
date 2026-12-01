@@ -69,7 +69,7 @@ export default async function Account() {
         <p role="status">
           Tu suscripción está pausada en Mercado Pago y no se renovará automáticamente. Puedes cancelarla definitivamente desde aquí.
           {subscription?.current_period_end && Date.parse(subscription.current_period_end) > Date.now()
-            ? <> Conservas el acceso NOIR PREMIUM hasta {new Date(subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long"})}.</>
+            ? <> Conservas el acceso NOIR PREMIUM hasta {new Date(subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long",timeZone:"America/Bogota"})}.</>
             : subscription?.current_period_end
               ? " Tu periodo de acceso ya terminó."
               : null}
@@ -80,11 +80,11 @@ export default async function Account() {
         <p role="status">
           La renovación automática está desactivada.{" "}
           {subscription.cancel_at || subscription.current_period_end
-            ? <>Conservas el acceso NOIR PREMIUM hasta {new Date(subscription.cancel_at || subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long"})}.</>
+            ? <>Conservas el acceso NOIR PREMIUM hasta {new Date(subscription.cancel_at || subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long",timeZone:"America/Bogota"})}.</>
             : "Conservas el acceso hasta el final del periodo de facturación."}
         </p>
       ) : subscription?.current_period_end ? (
-        <p>Periodo hasta: {new Date(subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long"})}</p>
+        <p>Periodo hasta: {new Date(subscription.current_period_end).toLocaleDateString("es-CO",{dateStyle:"long",timeZone:"America/Bogota"})}</p>
       ) : null}
       {subscription?.status === "past_due" && <p role="alert">Hay un pago pendiente. Actualiza tu método de pago desde el portal de facturación para recuperar el acceso Premium.</p>}
       {subscription?.status === "unpaid" && <p role="alert">El pago no se ha completado. El acceso Premium está suspendido hasta regularizar la suscripción.</p>}
@@ -109,7 +109,7 @@ export default async function Account() {
           <div style={{flex:1,minWidth:0}}>
             <strong>{item.movie.title}</strong>
             <p style={{margin:"6px 0",opacity:.75}}>{!item.movie.video_url && Array.isArray(item.movie.audio_tracks) && item.movie.audio_tracks.length > 1 ? "Capítulo " + (Math.min(Number(item.track_index || 0), item.movie.audio_tracks.length - 1) + 1) + " · " + (item.movie.audio_tracks[Math.min(Number(item.track_index || 0), item.movie.audio_tracks.length - 1)]?.label || "Pista") : item.movie.audio_url && !item.movie.video_url ? "Escuchado hasta" + (item.movie.chapter_count ? " · " + item.movie.chapter_count + " capítulos" : "") : "Visto hasta"} {Math.floor(item.seconds_watched / 60)}:{String(item.seconds_watched % 60).padStart(2,"0")}</p>
-            <small>{new Date(item.updated_at).toLocaleDateString("es-CO",{dateStyle:"medium"})}</small>
+            <small>{new Date(item.updated_at).toLocaleDateString("es-CO",{dateStyle:"medium",timeZone:"America/Bogota"})}</small>
           </div>
           <a className="btn" href={"/?watch="+encodeURIComponent(item.movie_id)+"&track="+encodeURIComponent(String(item.track_index || 0))+"#catalogo"}>CONTINUAR</a>
         </div>)}
