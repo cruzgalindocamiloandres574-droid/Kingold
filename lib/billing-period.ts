@@ -70,8 +70,8 @@ export function getInvoicePaidPeriodEnd(
 ): string | null {
   const nominalEnd = addOneMonthPreservingLocalTime(invoiceDebitDate);
   if (!nominalEnd) return null;
-  if (nextInstallmentDate === undefined || nextInstallmentDate === null || nextInstallmentDate === "") {
-    return nominalEnd;
+  if (typeof nextInstallmentDate !== "string" || nextInstallmentDate.trim() === "") {
+    return null;
   }
 
   const debitTime = Date.parse(invoiceDebitDate);
@@ -81,8 +81,10 @@ export function getInvoicePaidPeriodEnd(
     return null;
   }
 
-  // Ignore a stale schedule date at/before this invoice's own debit date.
-  if (nextInstallmentTime <= debitTime) return nominalEnd;
+  // A next-installment date at or before the paid invoice's actual debit date
+  // is stale or contradictory. Fail closed rather than granting a fresh month
+  // that may overlap an unpaid installment. The caller may retry reconciliation
+  // after the provider exposes its current schedule.
   return nextInstallmentTime < nominalEndTime
     ? new Date(nextInstallmentTime).toISOString()
     : nominalEnd;
