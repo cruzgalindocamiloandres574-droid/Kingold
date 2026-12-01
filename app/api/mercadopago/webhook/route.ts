@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { getInvoicePaidPeriodEnd } from "@/lib/billing-period";
+import { addOneMonthPreservingLocalTime, getInvoicePaidPeriodEnd } from "@/lib/billing-period";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getMercadoPagoConfig,
@@ -120,6 +120,13 @@ function getInvoicePeriodEnd(
     return null;
   }
 
+  // Paused/canceled subscriptions have no next unpaid installment to bound
+  // against; preserve only the single monthly interval actually paid. For an
+  // authorized recurring subscription, require the provider's next scheduled
+  // installment. If it is missing or stale, retry instead of extending access.
+  if (preapproval.status === "paused" || preapproval.status === "canceled" || preapproval.status === "cancelled") {
+    return addOneMonthPreservingLocalTime(invoice.debit_date);
+  }
   return getInvoicePaidPeriodEnd(invoice.debit_date, preapproval.next_payment_date);
 }
 
