@@ -80,6 +80,15 @@ test("blocks explicit Vercel and Netlify Production contexts", async () => {
   });
 });
 
+test("blocks non-preview runtimes unless Node is explicitly in development", async () => {
+  await withTestEnvironment({ NODE_ENV: "test" }, () => {
+    assert.equal(isStripeTestRuntimeAllowed(), false);
+  });
+  await withTestEnvironment({ NODE_ENV: "" }, () => {
+    assert.equal(isStripeTestRuntimeAllowed(), false);
+  });
+});
+
 test("blocks production Node runtime outside an explicit Preview context", async () => {
   await withTestEnvironment({ NODE_ENV: "production" }, () => {
     assert.equal(isStripeTestRuntimeAllowed(), false);
