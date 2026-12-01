@@ -46,8 +46,13 @@ export default async function Account() {
     && subscription.status === "active"
     && Boolean(subscription.cancel_at_period_end)
     && !subscription.canceled_at;
+  const mercadoPagoCancellationReconciliationPending = subscription?.payment_provider === "mercadopago"
+    && subscription.status === "incomplete"
+    && Boolean(subscription.canceled_at)
+    && !mercadoPagoPaidPeriodOpen;
   const mercadoPagoCancellationEnded = subscription?.payment_provider === "mercadopago"
     && Boolean(subscription.canceled_at)
+    && subscription.status !== "incomplete"
     && !mercadoPagoPaidPeriodOpen;
 
   return <main className="section">
@@ -60,8 +65,10 @@ export default async function Account() {
       <small>NOIR PREMIUM</small>
       <h2>{mercadoPagoPaused
         ? "Pausada"
-        : mercadoPagoCancellationEnded
-          ? "Cancelada"
+        : mercadoPagoCancellationReconciliationPending
+          ? "Cancelación en verificación"
+          : mercadoPagoCancellationEnded
+            ? "Cancelada"
           : subscription
             ? subscription.cancel_at_period_end && ["active","trialing"].includes(subscription.status)
               ? "Cancelación programada"
@@ -76,6 +83,8 @@ export default async function Account() {
               ? " Tu periodo de acceso ya terminó."
               : null}
         </p>
+      ) : mercadoPagoCancellationReconciliationPending ? (
+        <p role="status">Mercado Pago confirmó la cancelación, pero todavía se está conciliando si existe una factura aprobada pendiente de notificación. No se abrirá otra suscripción hasta resolver ese estado.</p>
       ) : mercadoPagoCancellationEnded ? (
         <p role="status">{subscription?.current_period_end ? "La suscripción de Mercado Pago está cancelada y el periodo de acceso Premium ya terminó." : "La suscripción de Mercado Pago fue cancelada antes de registrar un periodo de pago."}</p>
       ) : subscription?.cancel_at_period_end && ["active","trialing"].includes(subscription.status) ? (
@@ -98,7 +107,7 @@ export default async function Account() {
           <input type="hidden" name="subscription_id" value={subscription.id} />
           <button className="btn" type="submit">
             {subscription.canceled_at || subscription.status === "canceled"
-              ? "REINTENTAR SINCRONIZACIÓN DE CANCELACIÓN"
+              ? "REINTENTAR LIBERAR EL BLOQUEO DE PAGO"
               : "CANCELAR SUSCRIPCIÓN DE MERCADO PAGO"}
           </button>
         </form>
