@@ -1,0 +1,97 @@
+# Auditoría de prepublicación — NOIR VAULT
+
+**Fecha de verificación:** 1 de diciembre de 2026  
+**Alcance:** comprobaciones de solo lectura sobre la versión pública de Vercel, la API de catálogo, Supabase, GitHub y el endpoint de preparación de Checkout.
+
+> Este informe describe el estado comprobado. No equivale a una certificación legal, una prueba completa de extremo a extremo ni una confirmación de despliegue en Netlify.
+
+## Estado de publicación
+
+- La URL pública verificada durante esta auditoría fue `https://noir-vault-psi.vercel.app`.
+- El último despliegue de producción confirmado como `READY` sigue asociado al commit `731e51c96796c1b05ff767847d18f33543789b79`.
+- Los cambios de preparación para Netlify están en GitHub, pero no se confirmó un sitio Netlify conectado ni un despliegue exitoso.
+- `vercel.json` tiene desactivados los despliegues automáticos desde Git. Los commits posteriores no deben considerarse publicados por el solo hecho de existir en `main`.
+- La versión Hobby de Vercel no debe usarse como alojamiento de producción de un servicio comercial. Mantener la migración a un alojamiento compatible con el uso comercial antes de cobrar.
+
+## Comprobaciones públicas
+
+Las siguientes páginas devolvieron HTTP 200 en la versión pública verificada:
+
+- `/`
+- `/login`
+- `/registro`
+- `/recuperar`
+- `/planes`
+- `/admin`
+- `/mi-lista`
+- `/cuenta`
+- `/auth/callback`
+
+También devolvieron HTTP 200 `/robots.txt`, `/sitemap.xml` y `/api/catalog`.
+
+No se detectaron errores de ejecución agrupados por Vercel en las últimas 24 horas de la consulta.
+
+## Catálogo público
+
+La API pública `GET /api/catalog` informó 352 registros visibles en 18 páginas, con páginas de 20 registros y 12 en la última página. Los contadores comunicados por la API fueron:
+
+| Estado de acceso | Registros |
+|---|---:|
+| Disponibles | 226 |
+| Con medio integrado en NOIR | 175 |
+| Enlace de proveedor externo | 51 |
+| Próximamente | 4 |
+| Fuente pendiente | 122 |
+
+Desglose por formato devuelto por `GET /api/catalog?type=<formato>`:
+
+| Formato | Total visible | Disponibles | Medio integrado | Fuente externa | Próximos | Pendientes |
+|---|---:|---:|---:|---:|---:|---:|
+| Películas | 144 | 19 | 3 | 16 | 3 | 122 |
+| Series | 12 | 11 | 11 | 0 | 1 | 0 |
+| Anime | 23 | 23 | 0 | 23 | 0 | 0 |
+| Manga | 2 | 2 | 0 | 2 | 0 | 0 |
+| Podcasts | 6 | 6 | 0 | 6 | 0 | 0 |
+| Documentales | 44 | 44 | 43 | 1 | 0 | 0 |
+| Audiolibros | 3 | 3 | 0 | 3 | 0 | 0 |
+| Conciertos | 2 | 2 | 2 | 0 | 0 | 0 |
+| Cortometrajes | 116 | 116 | 116 | 0 | 0 | 0 |
+
+Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `external`, `soon` y `pending` devolvieron HTTP 200. Los IDs de los registros de cada página probada fueron únicos.
+
+**Interpretación importante:** “medio integrado” indica que la ficha tiene un campo de medio reconocido por la API; no certifica por sí solo que el archivo siga disponible, que todas las pistas reproduzcan en todos los dispositivos ni que exista licencia comercial. Los enlaces externos salen del sitio y dependen del proveedor. En películas, la API solo informa 3 medios integrados y 16 enlaces externos disponibles.
+
+## Pagos y derechos
+
+- `GET /api/checkout` respondió `ready: false` y `premiumContentCount: 0`.
+- La ruta de Checkout exige usuario autenticado, clave Stripe de prueba, precio configurado y al menos una ficha Premium disponible con evidencia HTTPS y base de reutilización comercial registrada.
+- No se debe activar Stripe Live ni anunciar una membresía cobrable mientras el catálogo Premium no cumpla esos requisitos y el flujo de compra/webhook no haya sido probado de extremo a extremo.
+- Una base de derechos registrada en metadatos no sustituye una revisión real del contrato, licencia o permiso de distribución.
+
+## Bloqueos antes del lanzamiento
+
+1. **Alojamiento comercial:** confirmar el sitio Netlify, el despliegue y las variables de entorno; no se confirmó aún una URL `.netlify.app`.
+2. **Políticas y contacto:** `/privacidad`, `/terminos`, `/contacto` y `/aviso-legal` devolvieron HTTP 404. Las páginas definitivas requieren la identidad legal del operador, datos de contacto y términos reales de tratamiento de datos, pagos, cancelaciones, derechos y reclamaciones. No completar esos datos con valores inventados.
+3. **Reproducción de películas:** solo 3 películas visibles tienen un medio integrado; 16 de las disponibles llevan a fuentes externas y 122 están pendientes.
+4. **Pruebas de compilación:** el repositorio no contiene `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock`. La CI usa `npm install`, por lo que la instalación no queda fijada mediante un lockfile. No se recibió un estado de CI satisfactorio para los commits preparatorios.
+5. **Auth:** las rutas de login, registro y callback responden HTTP 200, pero esto no demuestra que el correo de confirmación real complete el recorrido correctamente en el nuevo dominio. Repetir la prueba de correo tras fijar la URL final y los redirects de Supabase.
+6. **Supabase Auth:** el asesor de seguridad reporta que la protección contra contraseñas filtradas está desactivada. Revisar su disponibilidad en el plan vigente y habilitarla cuando sea posible sin incurrir en un coste no autorizado.
+
+## Criterios para cerrar la publicación
+
+- URL Netlify final confirmada y despliegue de producción verificado.
+- Variables de entorno configuradas en Netlify, sin secretos en el repositorio y manteniendo Stripe en modo de prueba.
+- URL de sitio y callback de Supabase actualizados y prueba real de registro, confirmación, inicio y recuperación de contraseña completada.
+- Páginas definitivas de privacidad, términos, contacto y aviso legal publicadas con los datos correctos del operador.
+- Reproducción probada por tipo de fuente y dispositivo; solo activar material con derechos y evidencia verificados.
+- Lockfile agregado y CI verde para una compilación y lint reproducibles.
+- Checkout, webhook, portal, cancelación y sincronización de suscripción probados en Stripe Test.
+- Stripe Live solo después de una autorización explícita y revisión de derechos, impuestos, identidad comercial y condiciones de alojamiento.
+
+## Referencias internas
+
+- Configuración Netlify: `netlify.toml`
+- Guía de migración: `docs/NETLIFY_MIGRATION.md`
+- Checkout: `app/api/checkout/route.ts`
+- Catálogo: `app/api/catalog/route.ts`
+- CI: `.github/workflows/ci.yml`
