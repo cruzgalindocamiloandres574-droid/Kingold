@@ -151,7 +151,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 
 ## Compatibilidad de enlaces de autenticación — 1 de diciembre de 2026
 
-- Se verificó que la solicitud de cambio #42 apuntaba los correos a `/auth/confirm`, pero esa ruta no existía en la rama principal ni en la rama de esa solicitud. No se integró esa solicitud incompleta.
+- Se revisó la rama correcta de la solicitud #42: sí incluía `/auth/confirm` y un helper compartido, pero estaba muy atrasada respecto a `main` (57 commits) y no actualizaba el reenvío ni la recuperación con la URL canónica. Se cerró como sustituida después de portar el comportamiento necesario directamente a `main`, no porque faltara la ruta en su propia rama.
 - Se añadió `app/auth/confirm/route.ts` como ruta de compatibilidad que reutiliza el manejador existente de `/auth/callback`; por tanto conserva el intercambio PKCE, la verificación allowlist de `token_hash` y la protección de destinos internos.
 - Registro, reenvío de confirmación y recuperación de contraseña ahora usan `/auth/confirm` como destino canónico y mantienen sus parámetros `next`.
 - Commits: `613aa4a7018ca7dd23049e2cb42798961c90706d`, `82feafb05c05cc18cd966e148ecefd3e41382d25`, `01f904cd3ebd34bf53cbf14509b5097ce7c7f3f0` y `8af0d0a99291b064728c6246afbd878d7dea0a20`.
