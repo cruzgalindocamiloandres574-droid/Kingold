@@ -208,3 +208,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - El último despliegue de Vercel observado es una vista previa con error; los últimos intentos automáticos de Producción aparecen cancelados. No se volvió a crear ningún despliegue porque el proyecto alcanzó el límite diario gratuito y `git.deploymentEnabled` continúa desactivado.
 - Consulta agregada de `auth.users`: 1 cuenta, 1 confirmada y 0 pendientes. No se consultaron ni copiaron direcciones de correo. `auth.audit_log_entries` no devolvió eventos en los últimos siete días, por lo que no hay registro reciente para reconstruir la incidencia original del correo.
 - El código de registro, reenvío y recuperación ahora apunta a `/auth/confirm`, que comparte el verificador de `/auth/callback`; build y lint pasaron en CI. No se afirma que el enlace real de correo esté probado ni que la ruta nueva esté publicada.
+
+
+## Revisión de variables Vercel sin revelar secretos
+
+- Se inspeccionaron únicamente nombres, destinos y tipos de variables; no se solicitaron ni expusieron valores sensibles.
+- `stripe_secret_client` está asignada solo a Production; `SUPABASE_SECRET_KEY` y `SUPABASE_SERVICE_ROLE_KEY` también están asignadas solo a Production. `STRIPE_SECRET_KEY` no aparece configurada.
+- `STRIPE_WEBHOOK_SECRET` y `STRIPE_PRICE_ID` aparecen en Production, Preview y Development. La configuración pública de Supabase está presente en los tres destinos, pero no existe `STRIPE_TEST_SUPABASE_PROJECT_REF` ni un proyecto Supabase separado.
+- Por diseño, el guard añadido no habilita Stripe Test en Preview sin clave de prueba en ese entorno y sin una referencia de Supabase aislada que coincida exactamente con la URL. No se copiaron variables, no se modificaron destinos y no se leyeron valores.
