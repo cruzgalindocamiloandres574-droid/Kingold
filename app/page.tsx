@@ -225,10 +225,11 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
   const metadata = movie.content_metadata && typeof movie.content_metadata === "object"
     ? movie.content_metadata as Record<string, unknown>
     : null;
+  const audioUrl = String(movie.audio_url ?? "").trim() || undefined;
   const hasPlayableMedia = Boolean(
     String(movie.video_url ?? "").trim()
     || String(movie.fallback_video_url ?? "").trim()
-    || String(movie.audio_url ?? "").trim()
+    || audioUrl
     || String(movie.reader_url ?? "").trim()
     || hasPlayableExternalEmbed(metadata)
     || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((value) =>
@@ -247,7 +248,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     posterUrl: String(movie.poster_url || ""),
     videoUrl: String(movie.video_url ?? "").trim() || undefined,
     fallbackVideoUrl: String(movie.fallback_video_url ?? "").trim() || undefined,
-    audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
+    audioUrl,
     readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
     externalEmbedUrl: metadata && typeof metadata.external_embed_url === "string" ? metadata.external_embed_url : undefined,
     licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
