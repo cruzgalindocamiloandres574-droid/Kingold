@@ -130,7 +130,7 @@ async function getNextScheduledInvoiceDate(
     // Each provider request has a 6-second timeout; preserve time for the
     // webhook's database compare-and-swap and acknowledgement.
     if (Date.now() + 6_500 >= deadline) return null;
-    const response = await mercadoPagoRequest<AuthorizedPaymentSearch>(
+    const response: AuthorizedPaymentSearch = await mercadoPagoRequest<AuthorizedPaymentSearch>(
       `/authorized_payments/search?preapproval_id=${encodeURIComponent(invoice.preapproval_id)}&limit=${pageSize}&offset=${offset}`,
       { method: "GET" },
     );
