@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import { getActiveVideoUrl, hasIndependentAudioChapters } from "@/lib/player-source";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -215,20 +216,35 @@ function parseAudioChapters(metadata: unknown): AudioChapter[] {
   });
 }
 
-function hasPlayableExternalEmbed(metadata: unknown) {
-  if (!metadata || typeof metadata !== "object") return false;
-  const url = (metadata as Record<string, unknown>).external_embed_url;
-  return typeof url === "string" && /^https:\/\//i.test(url.trim());
+function getPlayableExternalEmbedUrl(metadata: unknown): string | undefined {
+  if (!metadata || typeof metadata !== "object") return undefined;
+  const value = (metadata as Record<string, unknown>).external_embed_url;
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  try {
+    const parsed = new URL(value.trim());
+    if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) return undefined;
+    return parsed.href;
+  } catch {
+    return undefined;
+  }
 }
 
 function mapCatalogMovie(movie: Record<string, unknown>): Film {
   const metadata = movie.content_metadata && typeof movie.content_metadata === "object"
     ? movie.content_metadata as Record<string, unknown>
     : null;
+  const audioUrl = String(movie.audio_url ?? "").trim() || undefined;
+  const externalEmbedUrl = getPlayableExternalEmbedUrl(metadata);
   const hasPlayableMedia = Boolean(
-    movie.video_url || movie.fallback_video_url || movie.audio_url || movie.reader_url ||
-    hasPlayableExternalEmbed(metadata) ||
-    (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0)
+    String(movie.video_url ?? "").trim()
+    || String(movie.fallback_video_url ?? "").trim()
+    || audioUrl
+    || String(movie.reader_url ?? "").trim()
+    || externalEmbedUrl
+    || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.slice(0, 1).some((value) =>
+      Boolean(value && typeof value === "object" && typeof (value as Record<string, unknown>).url === "string"
+        && ((value as Record<string, unknown>).url as string).trim())
+    ))
   );
   return {
     id: String(movie.id),
@@ -239,11 +255,11 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     duration: movie.duration ? String(movie.duration) : movie.runtime_minutes ? String(movie.runtime_minutes) + " min" : "—",
     synopsis: String(movie.synopsis || ""),
     posterUrl: String(movie.poster_url || ""),
-    videoUrl: movie.video_url ? String(movie.video_url) : undefined,
-    fallbackVideoUrl: movie.fallback_video_url ? String(movie.fallback_video_url) : undefined,
-    audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
+    videoUrl: String(movie.video_url ?? "").trim() || undefined,
+    fallbackVideoUrl: String(movie.fallback_video_url ?? "").trim() || undefined,
+    audioUrl,
     readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
-    externalEmbedUrl: metadata && typeof metadata.external_embed_url === "string" ? metadata.external_embed_url : undefined,
+    externalEmbedUrl,
     licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
     silentFilm: Boolean(metadata?.silent_film),
     subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
@@ -261,7 +277,19 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     license: String(movie.license || "Licencia por confirmar"),
     credit: String(movie.credit || ""),
     sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
-    audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks as Film["audioTracks"] : [],
+    audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks.map((value, index) => {
+      const track = value && typeof value === "object"
+        ? value as Record<string, unknown>
+        : {};
+      return {
+        label: typeof track.label === "string" && track.label.trim()
+          ? track.label.trim()
+          : "Pista " + (index + 1),
+        language: typeof track.language === "string" && track.language.trim() ? track.language.trim() : "",
+        url: typeof track.url === "string" ? track.url.trim() : "",
+        verified: track.verified === true,
+      };
+    }) : [],
     subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
     audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
     audioChapters: parseAudioChapters(metadata),
@@ -350,7 +378,7 @@ export default function Home() {
     // A late progress response must never seek a different title after the
     // viewer has opened another item or closed the player.
     const requestId = ++openFilmRequestRef.current;
-    const hasMultipleAudioTracks = !film.videoUrl && (film.audioTracks?.length ?? 0) > 1;
+    const hasMultipleAudioTracks = !film.videoUrl && !film.fallbackVideoUrl && (film.audioTracks?.length ?? 0) > 1;
     const initialTrackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(film.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
       : 0;
@@ -383,8 +411,22 @@ export default function Home() {
       if (requestId !== openFilmRequestRef.current || error) return;
       const savedSeconds = Number(data?.seconds_watched || 0);
       const storedTrackIndex = data?.track_index == null ? initialTrackIndex : Number(data.track_index);
-      const savedTrackIndex = hasMultipleAudioTracks
+      const preferredTrackIndex = hasMultipleAudioTracks
         ? Math.max(0, Math.min(film.audioTracks!.length - 1, Number.isInteger(storedTrackIndex) ? storedTrackIndex : 0))
+        : 0;
+      const preferredTrackIsPlayable = Boolean(film.audioTracks?.[preferredTrackIndex]?.url.trim());
+      const nextPlayableTrackIndex = film.audioTracks?.findIndex((track, index) =>
+        index >= preferredTrackIndex && Boolean(track.url.trim())
+      ) ?? -1;
+      const firstPlayableTrackIndex = film.audioTracks?.findIndex((track) => Boolean(track.url.trim())) ?? -1;
+      const savedTrackIndex = hasMultipleAudioTracks
+        ? preferredTrackIsPlayable
+          ? preferredTrackIndex
+          : nextPlayableTrackIndex >= 0
+            ? nextPlayableTrackIndex
+            : firstPlayableTrackIndex >= 0
+              ? firstPlayableTrackIndex
+              : 0
         : 0;
       activeAudioTrackIndexRef.current = savedTrackIndex;
       setSelectedAudioIndex(savedTrackIndex);
@@ -632,7 +674,7 @@ export default function Home() {
     const userId = viewerId;
     const movie = selected;
     if (!db || !userId || !movie || completedProgressMoviesRef.current.has(movie.id)) return;
-    const hasMultipleAudioTracks = !movie.videoUrl && (movie.audioTracks?.length ?? 0) > 1;
+    const hasMultipleAudioTracks = hasIndependentAudioChapters(movie.videoUrl, movie.fallbackVideoUrl, movie.audioTracks?.length ?? 0);
     const trackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(movie.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
       : 0;
@@ -728,13 +770,13 @@ export default function Home() {
     setVideoState("error");
   }
 
-  const activeVideoUrl = selected
-    ? selectedAudioIndex > 0 && selected.audioTracks?.[selectedAudioIndex - 1]?.url
-      ? selected.audioTracks[selectedAudioIndex - 1].url
-      : sourceIndex === 1 && selected.videoUrl && selected.fallbackVideoUrl
-        ? selected.fallbackVideoUrl
-        : selected.videoUrl || selected.fallbackVideoUrl
-    : undefined;
+  const activeVideoUrl = selected ? getActiveVideoUrl({
+    videoUrl: selected.videoUrl,
+    fallbackVideoUrl: selected.fallbackVideoUrl,
+    audioTrackUrl: selected.audioTracks?.[selectedAudioIndex - 1]?.url,
+    selectedAudioIndex,
+    sourceIndex,
+  }) : undefined;
   const activeAudioUrl = selected?.audioTracks?.[selectedAudioIndex]?.url || selected?.audioUrl;
 
   return (
@@ -892,7 +934,7 @@ export default function Home() {
         <p>Crea tu cuenta y acompaña el crecimiento de una biblioteca dedicada a las buenas historias.</p>
         <div className="membershipPrice"><strong>$20.000</strong><span>COP / MES</span></div>
         <a className="buttonPrimary membershipButton" href="/planes">VER MEMBRESÍA <span>↗</span></a>
-        <small>Stripe está conectado en modo de prueba. NOIR VAULT aún no realiza cobros reales; el lanzamiento comercial está pendiente de validar el recorrido de pago y la biblioteca con licencias de distribución.</small>
+        <small>Los pagos de NOIR VAULT aún están en preparación. Mercado Pago se integrará primero en modo de prueba; no se realizan cobros reales y la membresía depende de validar pagos, notificaciones y licencias comerciales.</small>
       </section>
 
       <footer className="siteFooter">
@@ -901,11 +943,22 @@ export default function Home() {
         <span>© 2026 NOIR VAULT · THE CINEMA CLUB</span>
       </footer>
 
-      {selected && (activeVideoUrl || activeAudioUrl || selected.readerUrl) && (
+      {selected && (activeVideoUrl || activeAudioUrl || selected.readerUrl || selected.externalEmbedUrl) && (
         <div className="playerOverlay" onMouseDown={(event) => { if (event.target === event.currentTarget) closePlayer(); }}>
           <section className="playerDialog" role="dialog" aria-modal="true" aria-label={"Reproductor " + selected.name}>
             <div className="playerHeader"><div><span className="playerBrandDot">N</span><span>NOIR VAULT <i>/</i> OPEN CINEMA</span></div><button onClick={() => closePlayer()} aria-label="Cerrar reproductor">×</button></div>
             <div className="videoStage">
+              {selected.contentAdvisory && contentConsentId !== selected.id ? (
+                <div className="contentWarning" role="note">
+                  <span>AVISO DE CONTENIDO · {selected.ageGuidance || "CONTENIDO SENSIBLE"}</span>
+                  <strong>Antes de reproducir</strong>
+                  <p>{selected.contentAdvisory}</p>
+                  <button type="button" onClick={() => { setContentConsentId(selected.id); setVideoState("loading"); }}>
+                    ENTIENDO · CONTINUAR
+                  </button>
+                </div>
+              ) : (
+                <>
               {activeVideoUrl ? (
                 selected.contentAdvisory && contentConsentId !== selected.id ? (
                   <div className="contentWarning" role="note">
@@ -958,7 +1011,7 @@ export default function Home() {
                       <span>CAPÍTULO / PISTA ({selectedAudioIndex + 1} DE {selected.audioTracks?.length})</span>
                       <select value={String(selectedAudioIndex)} onChange={(event) => { const nextIndex = Number(event.target.value); activeAudioTrackIndexRef.current = nextIndex; setResumeAt(0); void saveProgress(0, true, nextIndex); setSelectedAudioIndex(nextIndex); setVideoState("loading"); }}>
                         {(selected.audioTracks || []).map((track, index) => (
-                          <option key={track.url} value={String(index)}>{track.label}</option>
+                          <option key={`${track.url}-${index}`} value={String(index)} disabled={!track.url.trim()}>{track.label}</option>
                         ))}
                       </select>
                     </label>
@@ -979,8 +1032,10 @@ export default function Home() {
                     onLoadedData={() => setVideoState("ready")} onCanPlay={() => setVideoState("ready")}
                     onPlaying={() => setVideoState("ready")} onError={handleAudioError}
                     onEnded={() => {
-                      if (selected.audioTracks?.length && selectedAudioIndex < selected.audioTracks.length - 1) {
-                        const nextIndex = selectedAudioIndex + 1;
+                      const nextIndex = selected.audioTracks?.findIndex((track, index) =>
+                        index > selectedAudioIndex && Boolean(track.url.trim())
+                      ) ?? -1;
+                      if (nextIndex >= 0) {
                         activeAudioTrackIndexRef.current = nextIndex;
                         setResumeAt(0);
                         void saveProgress(0, true, nextIndex);
@@ -1036,6 +1091,8 @@ export default function Home() {
                   )}
                 </div>
               )}
+                </>
+              )}
               {(activeVideoUrl || activeAudioUrl) && videoState === "loading" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoLoading"><span className="loadingRing" /><strong>Preparando la reproducción</strong><small>{sourceIndex === 1 ? "Usando una fuente alternativa de respaldo para el mismo contenido" : "Conectando con la fuente multimedia"}</small></div>}
               {(activeVideoUrl || activeAudioUrl) && videoState === "error" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoError"><strong>No se pudo iniciar esta fuente.</strong><span>Comprueba tu conexión o abre la fuente original.</span><a href={selected.sourcePageUrl || activeAudioUrl || activeVideoUrl || selected.readerUrl} target="_blank" rel="noreferrer">ABRIR FUENTE ORIGINAL ↗</a><button onClick={() => { setVideoDiagnostic(null); setSourceIndex(0); setSelectedAudioIndex(0); setVideoAttempt((attempt) => attempt + 1); setVideoState("loading"); }}>VOLVER A INTENTAR</button>{videoDiagnostic && <details className="videoDiagnostics"><summary>DETALLES TÉCNICOS</summary><p>Código del navegador: {videoDiagnostic.code || "no disponible"} · {videoDiagnostic.code === 1 ? "Reproducción cancelada" : videoDiagnostic.code === 2 ? "Error de red" : videoDiagnostic.code === 3 ? "Error al decodificar el medio" : videoDiagnostic.code === 4 ? "Formato o códec no compatible" : "Error no identificado"}</p><p>Archivo: <code>{videoDiagnostic.source.split("/").pop()?.split("?")[0] || videoDiagnostic.source}</code></p>{videoDiagnostic.message !== "El navegador no proporcionó más detalles." && <p>{videoDiagnostic.message}</p>}</details>}</div>}
             </div>
@@ -1085,7 +1142,7 @@ export default function Home() {
                     <label>PISTA DE AUDIO
                       <select value={String(selectedAudioIndex)} onChange={(event) => { setSelectedAudioIndex(Number(event.target.value)); setSourceIndex(0); setVideoState("loading"); }}>
                         <option value="0">{selected.audioLanguages?.includes("es-AR") ? "Audio original · Español rioplatense" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio original · Español" : selected.audioLanguages?.[0] ? "Audio original · " + selected.audioLanguages[0].toUpperCase() : "Audio de la fuente (idioma por verificar)"}</option>
-                        {(selected.audioTracks || []).map((track, index) => <option key={track.url} value={String(index + 1)}>{track.label} · {track.language.toUpperCase()}</option>)}
+                        {(selected.audioTracks || []).map((track, index) => <option key={`${track.url}-${index}`} value={String(index + 1)} disabled={!track.url.trim()}>{track.label} · {typeof track.language === "string" && track.language.trim() ? track.language.trim().toUpperCase() : "idioma por verificar"}</option>)}
                       </select>
                     </label>
                     <div className="playerLanguageNote">{selected.audioLanguages?.includes("es-AR") ? "Audio latino original (rioplatense); no es doblaje." : selected.hasLatinSpanish ? "Audio latino verificado" : selected.audioLanguages?.some((language) => language.startsWith("es")) ? "Audio en español disponible" : "No hay una pista de español verificada para este título."}</div>

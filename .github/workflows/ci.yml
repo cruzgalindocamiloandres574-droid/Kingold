@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/mercadopago-test-subscriptions]
 
 permissions:
   contents: read
@@ -18,10 +18,424 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Check TypeScript and build
         run: npm run build
       - name: Lint
         run: npm run lint
+      - name: Test billing period timezone arithmetic
+        run: npm run test:billing-period
+      - name: Test Mercado Pago environment and seller guards
+        run: npm run test:mercadopago-config
+      - name: Test Stripe test-mode environment and Supabase isolation
+        run: npm run test:stripe-config
+      - name: Test auth redirect validation
+        run: npm run test:auth-redirect
+      - name: Test video and audio source selection
+        run: npm run test:player-source
+
+  validate-supabase-migration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: noir_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d noir_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Prepare isolated PostgreSQL roles, schema, and catalogue fixture
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          CREATE ROLE anon;
+          CREATE ROLE authenticated;
+          CREATE ROLE service_role BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid
+            LANGUAGE sql STABLE
+            AS \$\$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid \$\$;
+          GRANT USAGE ON SCHEMA auth TO authenticated;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+          CREATE SCHEMA private;
+          CREATE TABLE public.subscriptions (
+            id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            payment_provider text,
+            status text,
+            current_period_end timestamptz
+          );
+          CREATE TABLE public.movies (
+            id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            video_url text,
+            fallback_video_url text,
+            audio_url text,
+            audio_tracks jsonb,
+            content_metadata jsonb,
+            requires_premium boolean,
+            published boolean,
+            status text
+          );
+          ALTER TABLE public.movies ENABLE ROW LEVEL SECURITY;
+          CREATE FUNCTION private.is_admin() RETURNS boolean
+            LANGUAGE sql STABLE SET search_path = '' AS \$\$ SELECT COALESCE(current_setting('app.is_admin', true), 'false') = 'true' \$\$;
+          CREATE POLICY \"Published movies visible\" ON public.movies FOR SELECT USING (published IS TRUE);
+          GRANT SELECT, INSERT, UPDATE ON public.movies TO authenticated;
+          GRANT SELECT ON public.movies TO anon, service_role;
+          "
+      - name: Apply and test Mercado Pago paid-period database guard
+        run: |
+          docker cp supabase/migrations/20261201153000_reject_elapsed_mercadopago_paid_periods.sql "${{ job.services.postgres.id }}:/tmp/reject-elapsed-paid-periods.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/reject-elapsed-paid-periods.sql
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 <<'SQL'
+          DO $
+          DECLARE
+            v_id integer;
+          BEGIN
+            INSERT INTO public.subscriptions(payment_provider,status,current_period_end)
+            VALUES ('mercadopago','active',pg_catalog.clock_timestamp() + interval '1 day')
+            RETURNING id INTO v_id;
+
+            BEGIN
+              UPDATE public.subscriptions
+              SET current_period_end = pg_catalog.clock_timestamp() - interval '1 second'
+              WHERE id = v_id;
+              RAISE EXCEPTION 'the trigger accepted an elapsed Mercado Pago paid period update';
+            EXCEPTION WHEN check_violation THEN
+              NULL;
+            END;
+
+            IF NOT EXISTS (
+              SELECT 1 FROM public.subscriptions
+              WHERE id = v_id AND current_period_end > pg_catalog.clock_timestamp()
+            ) THEN
+              RAISE EXCEPTION 'the rejected update changed the valid paid period';
+            END IF;
+
+            BEGIN
+              INSERT INTO public.subscriptions(payment_provider,status,current_period_end)
+              VALUES ('mercadopago','active',pg_catalog.clock_timestamp() - interval '1 second');
+              RAISE EXCEPTION 'the trigger accepted an elapsed Mercado Pago paid period insert';
+            EXCEPTION WHEN check_violation THEN
+              NULL;
+            END;
+
+            INSERT INTO public.subscriptions(payment_provider,status,current_period_end)
+            VALUES ('stripe','active',pg_catalog.clock_timestamp() - interval '1 second');
+          END
+          $;
+          SQL
+      - name: Apply checkout-attempt lock migrations and test same-attempt recovery
+        run: |
+          for migration in \
+            20261127200000_prevent_duplicate_checkout_sessions.sql \
+            20261127200500_bind_checkout_lock_to_attempt.sql \
+            20261128164047_grant_own_checkout_attempt_read_scope.sql \
+            20261129011338_grant_checkout_attempt_server_permissions.sql \
+            20261201170000_reuse_provider_checkout_attempt_lock.sql; do
+            docker cp "supabase/migrations/$migration" "${{ job.services.postgres.id }}:/tmp/$migration"
+            docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f "/tmp/$migration"
+          done
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          INSERT INTO auth.users(id) VALUES
+            ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+            ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+          SET ROLE authenticated;
+          SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+          DO \$\$
+          DECLARE
+            v_original uuid;
+            v_other uuid := '22222222-2222-4222-8222-222222222222';
+            v_new uuid;
+          BEGIN
+            v_original := public.acquire_checkout_attempt();
+            IF v_original IS NULL THEN
+              RAISE EXCEPTION 'the initial checkout lock was not acquired';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_original) IS NOT TRUE THEN
+              RAISE EXCEPTION 'the same unexpired provider attempt could not renew its lock';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_other) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a different provider attempt reused an active checkout lock';
+            END IF;
+            UPDATE public.checkout_attempts
+            SET expires_at = pg_catalog.clock_timestamp() - interval '1 second'
+            WHERE user_id = auth.uid() AND attempt_id = v_original;
+            IF public.acquire_checkout_attempt_for_id(v_original) IS NOT FALSE THEN
+              RAISE EXCEPTION 'an expired provider attempt recreated its lock';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_other) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a different attempt acquired a lock through the renewal RPC';
+            END IF;
+
+            v_new := public.acquire_checkout_attempt();
+            IF v_new IS NULL OR v_new = v_original THEN
+              RAISE EXCEPTION 'a fresh checkout did not acquire a new attempt after expiry';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_original) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a stale attempt renewed after a newer lock was acquired';
+            END IF;
+            IF public.acquire_checkout_attempt_for_id(v_new) IS NOT TRUE THEN
+              RAISE EXCEPTION 'the current provider attempt could not renew its own lock';
+            END IF;
+
+            DELETE FROM public.checkout_attempts
+            WHERE user_id = auth.uid() AND attempt_id = v_new;
+            IF public.acquire_checkout_attempt_for_id(v_new) IS NOT FALSE THEN
+              RAISE EXCEPTION 'a released provider attempt recreated its lock';
+            END IF;
+          END
+          \$\$;
+          RESET ROLE;
+          SET ROLE authenticated;
+          SET request.jwt.claim.sub = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+          DO \$\$
+          BEGIN
+            IF public.acquire_checkout_attempt() IS NULL THEN
+              RAISE EXCEPTION 'a separate user could not acquire an independent checkout lock';
+            END IF;
+            IF EXISTS (
+              SELECT 1 FROM public.checkout_attempts
+              WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+            ) THEN
+              RAISE EXCEPTION 'one user can read another account checkout lock';
+            END IF;
+          END
+          \$\$;
+          RESET ROLE;
+          "
+      - name: Apply and test account-scoped Mercado Pago attempt ledger
+        run: |
+          docker cp supabase/migrations/20261201200000_add_mercadopago_checkout_attempt_ledger.sql "${{ job.services.postgres.id }}:/tmp/mercadopago-checkout-ledger.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/mercadopago-checkout-ledger.sql
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE service_role;
+          INSERT INTO public.mercadopago_checkout_attempts(user_id,attempt_id,external_reference)
+          VALUES (
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            '44444444-4444-4444-8444-444444444444',
+            'noir-vault:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:44444444-4444-4444-8444-444444444444'
+          );
+          UPDATE public.mercadopago_checkout_attempts
+          SET preapproval_id = 'preapproval-test-1', status = 'pending'
+          WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+            AND attempt_id = '44444444-4444-4444-8444-444444444444';
+          DO $
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM public.mercadopago_checkout_attempts
+              WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+                AND preapproval_id = 'preapproval-test-1'
+                AND status = 'pending'
+            ) THEN
+              RAISE EXCEPTION 'service_role could not persist a provider checkout attempt';
+            END IF;
+          END
+          $;
+          RESET ROLE;
+          SET ROLE authenticated;
+          DO $
+          BEGIN
+            BEGIN
+              PERFORM 1 FROM public.mercadopago_checkout_attempts;
+              RAISE EXCEPTION 'authenticated users can read the provider checkout ledger';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+          END
+          $;
+          RESET ROLE;
+          SQL
+      - name: Apply shared Premium eligibility and strict URL migrations
+        run: |
+          docker cp supabase/migrations/20261129040500_shared_premium_catalog_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/shared-premium-eligibility.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/shared-premium-eligibility.sql
+          docker cp supabase/migrations/20261129043000_validate_full_https_authorities_for_premium.sql "${{ job.services.postgres.id }}:/tmp/premium-media-migration.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/premium-media-migration.sql
+      - name: Prepare isolated admin-policy fixture
+        run: echo "Base catalogue table, RLS, and role grants were prepared before applying shared policies."
+      - name: Apply strict admin Premium write migration
+        run: |
+          docker cp supabase/migrations/20261129050000_align_admin_premium_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/admin-premium-policy.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/admin-premium-policy.sql
+      - name: Verify admin Premium write policy
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          SET app.is_admin = 'true';
+          SET ROLE authenticated;
+          DO \$\$
+          DECLARE
+            v_metadata jsonb := jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license');
+            v_movie_id integer;
+            v_updated_rows integer;
+          BEGIN
+            BEGIN
+              INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
+              VALUES ('https://cdn.example/video.mp4','https://cdn.example:bad/fallback.mp4',v_metadata,true,true,'available');
+              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin insert policy';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+            INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
+            VALUES ('https://cdn.example/video.mp4',v_metadata,true,true,'available')
+            RETURNING id INTO v_movie_id;
+            UPDATE public.movies SET fallback_video_url = 'https://cdn.example/valid-fallback.mp4'
+            WHERE id = v_movie_id;
+            GET DIAGNOSTICS v_updated_rows = ROW_COUNT;
+            IF v_updated_rows <> 1 THEN RAISE EXCEPTION 'admin Premium update policy rejected a valid fallback URL'; END IF;
+            BEGIN
+              UPDATE public.movies SET fallback_video_url = 'https://cdn.example:bad/fallback.mp4';
+              RAISE EXCEPTION 'invalid Premium fallback URL was accepted by admin update policy';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+          END
+          \$\$;
+          RESET ROLE;
+          "
+      - name: Apply free-title IPv6 rights-evidence policy migration
+        run: |
+          docker cp supabase/migrations/20261201190000_preserve_ipv6_free_rights_evidence.sql "${{ job.services.postgres.id }}:/tmp/free-ipv6-evidence.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/free-ipv6-evidence.sql
+      - name: Verify free IPv6 evidence remains visible and Premium stays DNS-only
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.movies(video_url,content_metadata,requires_premium,published,status)
+          VALUES
+            ('https://cdn.example/free-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),false,true,'available'),
+            ('https://cdn.example/premium-ipv6.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://[2001:db8::10]/license'),true,true,'available');
+          SET ROLE anon;
+          DO $
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
+              RAISE EXCEPTION 'anonymous viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
+            END IF;
+            IF EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/premium-ipv6.mp4') THEN
+              RAISE EXCEPTION 'Premium visibility incorrectly accepted IPv6 evidence under the DNS-only policy';
+            END IF;
+          END
+          $;
+          RESET ROLE;
+          SET app.is_admin = 'false';
+          SET ROLE authenticated;
+          DO $
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/free-ipv6.mp4') THEN
+              RAISE EXCEPTION 'authenticated viewers cannot see a free title with valid IPv6 HTTPS rights evidence';
+            END IF;
+            IF EXISTS (SELECT 1 FROM public.movies WHERE video_url = 'https://cdn.example/premium-ipv6.mp4') THEN
+              RAISE EXCEPTION 'authenticated viewers can see Premium with IPv6 evidence under the DNS-only policy';
+            END IF;
+          END
+          $;
+          RESET ROLE;
+          SQL
+      - name: Seed Premium member-visibility fixture
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          INSERT INTO public.movies(video_url,fallback_video_url,content_metadata,requires_premium,published,status)
+          VALUES
+            ('https://cdn.example/eligible.mp4',NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license'),true,true,'available'),
+            ('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4',jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license'),true,true,'available');
+          "
+      - name: Verify service-role readiness count matches entitled member catalogue
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          SET app.is_admin = 'false';
+          SET ROLE authenticated;
+          DO \$\$
+          DECLARE
+            v_metadata jsonb := jsonb_build_object(
+              'commercial_reuse_permitted', 'true',
+              'commercial_reuse_basis', 'Commercial reuse permission and supporting evidence have been verified.',
+              'license_basis', 'Verified public-domain source',
+              'license_url', 'https://rights.example/license'
+            );
+            v_member_count integer;
+            v_valid_visible_count integer;
+            v_invalid_visible_count integer;
+          BEGIN
+            SELECT COUNT(*) INTO v_member_count FROM public.movies
+            WHERE published IS TRUE AND status = 'available' AND requires_premium IS TRUE;
+            SELECT
+              COUNT(*) FILTER (WHERE video_url IN ('https://cdn.example/video.mp4','https://cdn.example/eligible.mp4')),
+              COUNT(*) FILTER (WHERE video_url = 'https://cdn.example/primary.mp4')
+            INTO v_valid_visible_count, v_invalid_visible_count
+            FROM public.movies
+            WHERE published IS TRUE AND status = 'available' AND requires_premium IS TRUE;
+            RAISE NOTICE 'member-role diagnostic: current_user=%, is_admin=%, visible_premium_count=%, invalid_fallback_valid=%, invalid_fallback_eligible=%, bypassrls=%',
+              current_user,
+              private.is_admin(),
+              v_member_count,
+              private.is_valid_https_url('https://cdn.example:bad/fallback.mp4'),
+              private.premium_media_is_eligible(
+                'https://cdn.example/primary.mp4',
+                'https://cdn.example:bad/fallback.mp4',
+                NULL,
+                NULL,
+                NULL,
+                jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')
+              ),
+              (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user);
+            IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
+            IF private.is_valid_https_url('https://cdn.example:25/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'browser-blocked HTTPS port 25 accepted'; END IF;
+            IF private.is_valid_https_url('https://cdn.example:8443/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'supported custom HTTPS port rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.example/Chapter One.mp3') IS NOT TRUE THEN RAISE EXCEPTION 'valid path containing a space rejected'; END IF;
+            IF private.is_valid_https_url(E'\thttps://cdn.example/audio.mp3\t') IS NOT TRUE THEN RAISE EXCEPTION 'outer URL tabs were not trimmed'; END IF;
+            IF private.is_valid_https_url(E'https://cdn.example/audio\ttrack.mp3') IS NOT FALSE THEN RAISE EXCEPTION 'tab inside URL accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4',NULL,NULL,NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')) IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback media accepted by Premium predicate'; END IF;
+            IF private.premium_media_is_eligible(NULL,NULL,NULL,jsonb_build_array(jsonb_build_object('label','Valid first track','url','https://cdn.example/first.mp3'),jsonb_build_object('label','Missing second URL')),NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')) IS NOT FALSE THEN RAISE EXCEPTION 'audio track without a playable URL accepted by Premium predicate'; END IF;
+            IF v_member_count <> 2 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 2', v_member_count; END IF;
+            IF v_valid_visible_count <> 2 THEN RAISE EXCEPTION 'member role saw % of 2 expected valid titles', v_valid_visible_count; END IF;
+            IF v_invalid_visible_count <> 0 THEN RAISE EXCEPTION 'member role exposed % title(s) with an invalid fallback', v_invalid_visible_count; END IF;
+          END
+          \$\$;
+          RESET ROLE;
+          SET ROLE service_role;
+          DO \$\$
+          DECLARE v_checkout_count integer;
+          BEGIN
+            SELECT public.count_checkout_eligible_premium_content() INTO v_checkout_count;
+            RAISE NOTICE 'service-role diagnostic: current_user=%, checkout_eligible_count=%', current_user, v_checkout_count;
+            IF v_checkout_count IS DISTINCT FROM 2 THEN RAISE EXCEPTION 'service-role checkout readiness count was %, expected 2 valid titles', v_checkout_count; END IF;
+          END
+          \$\$;
+          RESET ROLE;
+          "
+      - name: Verify URL policy and audio-track validation
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -c "
+          DO \$\$
+          DECLARE
+            v_metadata jsonb := jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license');
+          BEGIN
+            IF private.is_valid_https_url('https://cdn.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid HTTPS URL rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.example./video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'valid DNS root dot URL rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.09./video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'numeric final label with DNS root dot accepted'; END IF;
+            IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
+            IF private.is_valid_https_url('https://cdn.09/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'all-digit final DNS label accepted'; END IF;
+            IF private.is_valid_https_url('https://cdn09.example/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'ordinary numeric DNS label rejected'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/primary.mp4', 'https://cdn.example:bad/fallback.mp4', NULL, NULL, NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'Premium title with invalid fallback URL accepted by shared eligibility predicate'; END IF;
+            IF private.is_valid_https_url('https://xn--a.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid Punycode host accepted'; END IF;
+            IF private.is_valid_https_url('https://user@cdn.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'userinfo URL accepted'; END IF;
+            IF private.is_valid_https_url('https://127.1/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'abbreviated IPv4 host accepted'; END IF;
+            IF private.is_valid_https_url('https://' || repeat('a',64) || '.example/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'overlong DNS label accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, jsonb_build_object('url','http://insecure.example/audio.mp3'), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'non-array audio_tracks accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, jsonb_build_array('http://insecure.example/audio.mp3'), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'non-object audio track accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, jsonb_build_array(jsonb_build_object('url','https://cdn.example/audio.mp3')), NULL, v_metadata) IS NOT TRUE THEN RAISE EXCEPTION 'valid Premium media rejected'; END IF;
+            IF private.premium_media_is_eligible(NULL, NULL, NULL, jsonb_build_array(jsonb_build_object('label','Intro'),jsonb_build_object('url','https://cdn.example/audio.mp3')), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'track-only title without a first playable track accepted'; END IF;
+            IF private.premium_media_is_eligible(NULL, NULL, NULL, jsonb_build_array(jsonb_build_object('url','http://insecure.example/audio.mp3')), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'well-formed HTTP audio track was accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{commercial_reuse_basis}', to_jsonb(repeat(E'\t', 40)), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only commercial reuse basis accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{license_basis}', to_jsonb(E'\t'::text), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only license basis accepted'; END IF;
+          END
+          \$\$;
+          "

@@ -3,9 +3,29 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
-function isHttpsUrl(value:unknown):boolean{
- if(typeof value!=="string"||!value.trim())return false;
- try{return new URL(value).protocol==="https:";}catch{return false;}
+function parseHttpsUrl(value:unknown):string|null{
+ if(typeof value!=="string"||!value.trim())return null;
+ try{
+  const parsed=new URL(value.trim());
+  if(parsed.protocol!=="https:"||!parsed.hostname||parsed.username||parsed.password)return null;
+  return parsed.href;
+ }catch{return null;}
+}
+function isPremiumHttpsUrl(value:unknown):boolean{
+ const normalized=parseHttpsUrl(value);
+ if(!normalized)return false;
+ try{
+  const parsed=new URL(normalized);
+  const hostname=parsed.hostname.toLowerCase().replace(/[.]$/,"");
+  if(!hostname||hostname.includes(":")||hostname.length>253)return false;
+  const labels=hostname.split(".");
+  if(labels.some((label)=>!label||label.length>63||label.startsWith("xn--")||!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label)))return false;
+  const lastLabel=labels[labels.length-1];
+  if(/^\d+$|^0x[0-9a-f]*$/i.test(lastLabel))return false;
+  const blockedPorts=new Set([0,1,7,9,11,13,15,17,19,20,21,22,23,25,37,42,43,53,69,77,79,87,95,101,102,103,104,109,110,111,113,115,117,119,123,135,137,139,143,161,179,389,427,465,512,513,514,515,526,530,531,532,540,548,554,556,563,587,601,636,989,990,993,995,1719,1720,1723,2049,3659,4045,4190,5060,5061,6000,6566,6665,6666,6667,6668,6669,6697,10080]);
+  if(parsed.port&&blockedPorts.has(Number(parsed.port)))return false;
+  return true;
+ }catch{return false;}
 }
 function canMarkPremium(movie:Movie):boolean{
  const metadata=movie.content_metadata||{};
@@ -13,9 +33,9 @@ function canMarkPremium(movie:Movie):boolean{
  const rightsBasis=typeof metadata.commercial_reuse_basis==="string"&&metadata.commercial_reuse_basis.trim().length>0;
  const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
  const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
- const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isHttpsUrl((track as {url:unknown}).url)));
- const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url,metadata.external_embed_url].some(isHttpsUrl)||audioTrackSource;
- return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
+ const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isPremiumHttpsUrl((track as {url:unknown}).url)));
+ const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url,metadata.external_embed_url].some(isPremiumHttpsUrl)||audioTrackSource;
+ return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isPremiumHttpsUrl)&&mediaSource;
 }
 const PAGE_SIZE=50;
 const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
@@ -39,10 +59,12 @@ export default function AdminPage(){
   ] as const;
   for(const [label,value] of mediaSources){
    if(!value.trim())continue;
-   try{
-    if(new URL(value.trim()).protocol!=="https:")throw new Error("HTTPS requerido");
-   }catch{
-    setMessage("La fuente de "+label+" debe ser una URL HTTPS válida.");
+   if(!parseHttpsUrl(value)){
+    setMessage("La fuente de "+label+" debe ser una URL HTTPS absoluta y válida.");
+    return;
+   }
+   if(form.requires_premium&&!isPremiumHttpsUrl(value)){
+    setMessage("NOIR PREMIUM solo admite hosts DNS ASCII válidos y puertos HTTPS permitidos en la fuente de "+label+". Revisa la URL.");
     return;
    }
   }
@@ -54,10 +76,12 @@ export default function AdminPage(){
     setMessage("Para autorizar la reproducción debes indicar la licencia, la URL HTTPS de evidencia y un fundamento concreto de al menos 40 caracteres que cubra la copia y sus componentes.");
     return;
    }
-   try{
-    if(new URL(rightsEvidenceUrl).protocol!=="https:")throw new Error("HTTPS requerido");
-   }catch{
-    setMessage("La evidencia de derechos debe ser una URL HTTPS válida.");
+   if(!parseHttpsUrl(rightsEvidenceUrl)){
+    setMessage("La evidencia de derechos debe ser una URL HTTPS absoluta y válida.");
+    return;
+   }
+   if(form.requires_premium&&!isPremiumHttpsUrl(rightsEvidenceUrl)){
+    setMessage("La evidencia de derechos de NOIR PREMIUM debe usar un host DNS ASCII válido y un puerto HTTPS permitido.");
     return;
    }
   }
@@ -72,8 +96,17 @@ export default function AdminPage(){
    return;
   }
 
-  setBusy(true);
-  setMessage("Guardando…");
+  const invalidAudioTrackNumbers=audioTracks.flatMap((track:unknown,index:number)=>{
+   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return [index+1];
+   const validUrl=form.requires_premium?isPremiumHttpsUrl(track.url):Boolean(parseHttpsUrl(track.url));
+   if(!validUrl)return [index+1];
+   return [];
+  });
+  if(invalidAudioTrackNumbers.length){
+   setMessage("Corrige las pistas de audio "+invalidAudioTrackNumbers.join(", ")+": cada pista debe incluir una URL HTTPS absoluta y válida. No se guardó el contenido.");
+   return;
+  }
+
   const base:Record<string,unknown>={...form};
   delete base.audio_tracks_json;
   delete base.subtitle_tracks_json;
@@ -83,12 +116,12 @@ export default function AdminPage(){
   delete base.commercial_reuse_permitted;
   delete base.commercial_reuse_basis_text;
 
-  const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.filter((track:unknown)=>{
-   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return false;
-   try{return new URL(track.url).protocol==="https:";}catch{return false;}
-  }):[];
+  const playableAudioTracks=audioTracks.map((track:unknown)=>({
+   ...(track as Record<string,unknown>),
+   url:parseHttpsUrl((track as Record<string,unknown>).url)!,
+  }));
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
-  const embedUrl=form.external_embed_url.trim();
+  const embedUrl=parseHttpsUrl(form.external_embed_url)||"";
   const hasInternalMediaSource=Boolean(form.video_url.trim()||form.audio_url.trim()||embedUrl||hasPlayableAudioTrack);
   if(form.requires_premium&&(
    !form.published||
@@ -102,6 +135,8 @@ export default function AdminPage(){
    setMessage("NOIR PREMIUM requiere publicar el título como disponible, añadir vídeo/audio/reproductor HTTPS y completar la licencia, URL HTTPS de evidencia y fundamento específico de derechos (mínimo 40 caracteres).");
    return;
   }
+  setBusy(true);
+  setMessage("Guardando…");
   const contentMetadata:Record<string,unknown>={};
   if(embedUrl)contentMetadata.external_embed_url=embedUrl;
   if(rightsEvidenceUrl)contentMetadata.rights_evidence_url=rightsEvidenceUrl;
