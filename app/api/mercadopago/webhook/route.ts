@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { addOneMonthPreservingLocalTime } from "@/lib/billing-period";
+import { getInvoicePaidPeriodEnd } from "@/lib/billing-period";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getMercadoPagoConfig,
@@ -107,10 +107,9 @@ function getInvoicePeriodEnd(
   invoice: AuthorizedPayment,
   preapproval: Preapproval,
 ): string | null {
-  // Anchor entitlement to this specific invoice's debit date, not the
-  // subscription-wide next_payment_date (which can belong to a later cycle).
-  // Preserve the provider's local calendar date/time and offset when adding
-  // one month; converting to UTC first can shift the billing day at midnight.
+  // The paid interval starts from this invoice's actual debit date. A retry
+  // may move that date, while the provider's next_payment_date still marks
+  // the next scheduled installment. Never grant access across that boundary.
   if (
     preapproval.auto_recurring?.frequency !== 1
     || preapproval.auto_recurring?.frequency_type !== "months"
@@ -119,7 +118,7 @@ function getInvoicePeriodEnd(
     return null;
   }
 
-  return addOneMonthPreservingLocalTime(invoice.debit_date);
+  return getInvoicePaidPeriodEnd(invoice.debit_date, preapproval.next_payment_date);
 }
 
 function getEventDataId(request: NextRequest): string | null {
