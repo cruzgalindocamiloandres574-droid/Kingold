@@ -1,5 +1,5 @@
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import { addOneMonthPreservingLocalTime, getInvoicePaidPeriodEnd } from "@/lib/billing-period";
+import { addOneMonthPreservingLocalTime, getInvoicePaidPeriodEnd, getNextUnpaidInstallmentDate } from "@/lib/billing-period";
 import { NextRequest, NextResponse } from "next/server";
 import {
   getMercadoPagoConfig,
@@ -35,6 +35,9 @@ type Preapproval = {
 type AuthorizedPayment = {
   id: number | string;
   preapproval_id?: string;
+  type?: string;
+  status?: string;
+  summarized?: string;
   external_reference?: string;
   date_created?: string;
   debit_date?: string;
@@ -53,6 +56,11 @@ type MercadoPagoPayment = {
 
 type AuthorizedPaymentSearch = {
   results?: AuthorizedPayment[];
+  paging?: {
+    offset?: number;
+    limit?: number;
+    total?: number;
+  };
 };
 
 function getAdminClient() {
@@ -105,13 +113,80 @@ function nextPreapprovalVersion(
   return storedVersion === null ? incomingVersion : Math.max(storedVersion, incomingVersion);
 }
 
-function getInvoicePeriodEnd(
+async function getNextScheduledInvoiceDate(
+  invoice: AuthorizedPayment,
+): Promise<string | null> {
+  if (!invoice.preapproval_id || !invoice.debit_date) return null;
+
+  const pageSize = 100;
+  const maximumPages = 2;
+  const deadline = Date.now() + 14_000;
+  const seenIds = new Set<string>();
+  const invoices: AuthorizedPayment[] = [];
+  let offset = 0;
+  let expectedTotal: number | null = null;
+
+  for (let page = 0; page < maximumPages; page += 1) {
+    // Each provider request has a 6-second timeout; preserve time for the
+    // webhook's database compare-and-swap and acknowledgement.
+    if (Date.now() + 6_500 >= deadline) return null;
+    const response = await mercadoPagoRequest<AuthorizedPaymentSearch>(
+      `/authorized_payments/search?preapproval_id=${encodeURIComponent(invoice.preapproval_id)}&limit=${pageSize}&offset=${offset}`,
+      { method: "GET" },
+    );
+    if (
+      !Array.isArray(response.results)
+      || !response.paging
+      || !Number.isSafeInteger(response.paging.offset)
+      || response.paging.offset !== offset
+      || !Number.isSafeInteger(response.paging.total)
+      || (response.paging.total as number) < 0
+      || (expectedTotal !== null && response.paging.total !== expectedTotal)
+    ) {
+      return null;
+    }
+
+    expectedTotal = response.paging.total as number;
+    if (response.results.length === 0 && invoices.length < expectedTotal) return null;
+    for (const item of response.results) {
+      if (
+        !item
+        || item.id === null
+        || item.id === undefined
+        || !item.preapproval_id
+        || item.preapproval_id !== invoice.preapproval_id
+      ) {
+        return null;
+      }
+      const id = String(item.id);
+      if (!id || seenIds.has(id)) return null;
+      seenIds.add(id);
+      invoices.push(item);
+    }
+
+    if (invoices.length > expectedTotal) return null;
+    if (invoices.length === expectedTotal) {
+      return getNextUnpaidInstallmentDate(
+        {
+          id: invoice.id,
+          preapproval_id: invoice.preapproval_id,
+          debit_date: invoice.debit_date,
+        },
+        invoices,
+      );
+    }
+
+    offset += response.results.length;
+  }
+
+  // Do not infer an entitlement boundary from a partial invoice history.
+  return null;
+}
+
+async function getInvoicePeriodEnd(
   invoice: AuthorizedPayment,
   preapproval: Preapproval,
-): string | null {
-  // The paid interval starts from this invoice's actual debit date. A retry
-  // may move that date, while the provider's next_payment_date still marks
-  // the next scheduled installment. Never grant access across that boundary.
+): Promise<string | null> {
   if (
     preapproval.auto_recurring?.frequency !== 1
     || preapproval.auto_recurring?.frequency_type !== "months"
@@ -120,14 +195,17 @@ function getInvoicePeriodEnd(
     return null;
   }
 
-  // Paused/canceled subscriptions have no next unpaid installment to bound
-  // against; preserve only the single monthly interval actually paid. For an
-  // authorized recurring subscription, require the provider's next scheduled
-  // installment. If it is missing or stale, retry instead of extending access.
+  // When recurring charges are stopped, preserve only the month actually paid.
   if (preapproval.status === "paused" || preapproval.status === "canceled" || preapproval.status === "cancelled") {
     return addOneMonthPreservingLocalTime(invoice.debit_date);
   }
-  return getInvoicePaidPeriodEnd(invoice.debit_date, preapproval.next_payment_date);
+  if (preapproval.status !== "authorized") return null;
+
+  // On an active subscription, use the provider's next unpaid scheduled
+  // invoice, not the preapproval's mutable next_payment_date. Retry attempts
+  // can move this invoice's debit date without moving the remaining schedule.
+  const nextInstallmentDate = await getNextScheduledInvoiceDate(invoice);
+  return getInvoicePaidPeriodEnd(invoice.debit_date, nextInstallmentDate);
 }
 
 function getEventDataId(request: NextRequest): string | null {
@@ -481,7 +559,7 @@ async function processAuthorizedPayment(
   const providerPaused = preapproval.status === "paused";
   const providerCanceled = preapproval.status === "canceled" || preapproval.status === "cancelled";
   const invoicePeriodEnd = approved && correctAmount
-    ? getInvoicePeriodEnd(invoice, preapproval)
+    ? await getInvoicePeriodEnd(invoice, preapproval)
     : null;
 
   if (isOlderPreapprovalSnapshot(preapproval, owner.existing)) {
@@ -652,7 +730,7 @@ async function processAuthorizedPayment(
     return;
   }
 
-  const periodEnd = getInvoicePeriodEnd(invoice, preapproval);
+  const periodEnd = invoicePeriodEnd;
   if (!periodEnd) {
     // An approved invoice without its own valid billing date cannot safely
     // identify the period it paid. Keep the webhook retryable.
