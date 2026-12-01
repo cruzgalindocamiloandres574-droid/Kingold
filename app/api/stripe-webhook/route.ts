@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
+import { getStripeTestConfig } from "@/lib/stripe-test-config";
 
 export const runtime = "nodejs";
 
@@ -100,22 +101,21 @@ async function syncLatestSubscription(stripe:Stripe, subscriptionId:string) {
 }
 
 export async function POST(request:Request) {
-  const secret = process.env.STRIPE_SECRET_KEY || process.env.stripe_secret_client;
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-  if (!secret || !webhookSecret || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
-    return NextResponse.json({error:"Webhook no configurado."},{status:503});
-  }
-  if (!/^(?:sk|rk)_test_/.test(secret)) {
-    return NextResponse.json({error:"NOIR VAULT permanece en modo de prueba. El webhook real está deshabilitado."},{status:503});
+  const stripeConfig = getStripeTestConfig();
+  if (!stripeConfig || !(process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)) {
+    return NextResponse.json({
+      error: "El webhook de Stripe solo está habilitado en una vista previa con Supabase aislado.",
+      code: "STRIPE_TEST_ENVIRONMENT_NOT_CONFIGURED",
+    }, { status: 503 });
   }
 
-  const stripe = new Stripe(secret);
+  const stripe = new Stripe(stripeConfig.secretKey);
   const signature = request.headers.get("stripe-signature");
   if (!signature) return NextResponse.json({error:"Falta firma."},{status:400});
 
   let event:Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(await request.text(),signature,webhookSecret);
+    event = stripe.webhooks.constructEvent(await request.text(),signature,stripeConfig.webhookSecret);
   } catch {
     return NextResponse.json({error:"Firma inválida."},{status:400});
   }
