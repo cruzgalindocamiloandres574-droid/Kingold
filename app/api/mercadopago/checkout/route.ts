@@ -553,6 +553,38 @@ export async function POST() {
           code: "SUBSCRIPTION_ALREADY_EXISTS",
         }, { status: 409 });
       }
+
+      // Reconcile a cancellation already confirmed by the provider immediately,
+      // rather than waiting for a possibly delayed webhook. Preserve a still-
+      // paid period and release only this preapproval's matching checkout lock.
+      if (!await reconcileAbandonedPreapprovalIfProviderCanceled(storedPending, user.id, false)) {
+        return NextResponse.json({
+          error: "Mercado Pago confirmó la cancelación, pero NOIR VAULT todavía no pudo sincronizarla de forma segura. Inténtalo de nuevo.",
+          code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+        }, { status: 503 });
+      }
+      const { data: refreshedSubscriptions, error: refreshError } = await supabase
+        .from("subscriptions")
+        .select("status,current_period_end,canceled_at,payment_provider,mercadopago_preapproval_id,mercadopago_external_reference,mercadopago_preapproval_version,created_at")
+        .eq("user_id", user.id)
+        .in("status", ["active", "trialing", "past_due", "unpaid", "paused", "incomplete"])
+        .order("created_at", { ascending: false });
+      if (refreshError) {
+        console.error("NOIR subscription refresh after confirmed Mercado Pago cancellation failed:", refreshError);
+        return NextResponse.json({ error: "No pudimos verificar tu suscripción después de la cancelación." }, { status: 503 });
+      }
+      accountSubscriptions = refreshedSubscriptions || [];
+      if (accountSubscriptions.some((item) =>
+        isBlockingSubscription(item)
+        && !(item.status === "incomplete"
+          && item.payment_provider === "mercadopago"
+          && Boolean(item.mercadopago_preapproval_id))
+      )) {
+        return NextResponse.json({
+          error: "La cancelación quedó sincronizada, pero todavía conservas un periodo Premium pagado. Podrás iniciar otra suscripción cuando termine.",
+          code: "SUBSCRIPTION_ALREADY_EXISTS",
+        }, { status: 409 });
+      }
     }
 
     // Recover a provider preapproval when Mercado Pago created it but the
