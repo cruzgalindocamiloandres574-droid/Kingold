@@ -28,7 +28,7 @@ export default function RecoverAccount() {
       // Match the canonical redirect used by registration so recovery emails
       // always return to the production site, even when opened from a preview.
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/callback", siteUrl);
+      const callbackUrl = new URL("/auth/confirm", siteUrl);
       callbackUrl.searchParams.set("next", "/restablecer");
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: callbackUrl.toString(),
