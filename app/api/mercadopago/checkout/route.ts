@@ -65,8 +65,13 @@ async function searchAllPreapprovalsByPayerEmail(payerEmail: string): Promise<Pr
   const seenPreapprovalIds = new Set<string>();
   let offset = 0;
   let expectedTotal: number | null = null;
+  // Leave headroom for the remainder of the checkout handler on hosts with a
+  // 60-second function limit. An incomplete scan must fail closed, never create
+  // a second preapproval from partial payer history.
+  const scanDeadline = Date.now() + 42_000;
 
   for (let pageNumber = 0; pageNumber < maximumPages; pageNumber += 1) {
+    if (Date.now() + 6_500 >= scanDeadline) return null;
     const response = await mercadoPagoRequest<PreapprovalSearchResponse>(
       `/preapproval/search?payer_email=${encodeURIComponent(payerEmail)}&limit=${pageSize}&offset=${offset}`,
       { method: "GET" },
