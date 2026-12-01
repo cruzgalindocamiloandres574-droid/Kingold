@@ -111,3 +111,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se añadieron los enlaces a esas cuatro páginas en el pie de página de la portada.
 - Las páginas se marcaron `noindex, nofollow` y no se incluyeron en el sitemap mientras no se completen y revisen como documentos legales definitivos.
 - Los cambios están en la rama `main` de GitHub; no están confirmados en la versión pública porque no hay un despliegue nuevo verificado.
+
+
+## Resultado de la vista previa posterior a los cambios legales
+
+- Se creó una vista previa desde el commit `43c2ed16d4c8e5729650ecf12bf75505ef5ccbc6`. Next.js completó la compilación optimizada, pero la verificación de tipos detuvo el build: la propiedad `paragraphs` estaba marcada como obligatoria en secciones que solo contienen listas.
+- Se corrigió el tipo en `app/legal-page.tsx` haciendo opcional `paragraphs`. El arreglo quedó guardado en el commit `088bc826ef4dd03d229e01d5c690b504783dd03c`.
+- La comprobación de estados de CI de GitHub no devolvió estados para ese commit.
+- No se pudo crear una segunda vista previa para verificar el arreglo: Vercel devolvió `402 payment_required` por el límite diario gratuito de despliegues de API (más de 100; reintento indicado por Vercel en 24 horas). No se subió el plan ni se intentó eludir el límite.
+- La vista previa que falló no es producción. El dominio público y el alias de producción permanecen sin cambios. La corrección de tipos necesita un nuevo build cuando el límite de vistas previas permita reintentar.
