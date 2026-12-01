@@ -183,7 +183,10 @@ export async function POST(request: Request) {
       const retainsAccess = typeof periodEnd === "string" && Date.parse(periodEnd) > Date.now();
       let updateQuery = admin.from("subscriptions")
         .update({
-          status: retainsAccess ? "active" : "canceled",
+          // A canceled provider subscription without a recorded paid period
+          // remains incomplete until the webhook reconciles any delayed
+          // approved invoice. Do not let replacement checkout overlap it.
+          status: retainsAccess ? "active" : "incomplete",
           cancel_at_period_end: retainsAccess,
           cancel_at: retainsAccess ? periodEnd : null,
           canceled_at: latest.canceled_at || new Date().toISOString(),
