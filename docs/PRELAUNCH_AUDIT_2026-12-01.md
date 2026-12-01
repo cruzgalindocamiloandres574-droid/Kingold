@@ -168,3 +168,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Commits principales: `c3fb56df857b23d572e4dcef496500347ef03732` (guard), `5bde4d32d47ca2bb1036c2657a368f66cdb4bcf3` (pruebas), `60a5c072e7e9737a6d3c5c7b881c99a97a97344a` (Checkout), `22ac244e651fec1bf5ecd8c7d33532c4c99f0893` (portal), `390e9657c15d479ec205099e5e017f611268b6f2` (webhook), `103b58a5c24946cde6c38c93460d34e1ccdb3290` (planes) y `85b3c2551e02e3166b9a3eac5b5ae2d026717fa3` (CI).
 - Estado de prueba: no se creó un proyecto Supabase adicional ni se configuraron credenciales Preview. Por tanto Stripe Test queda cerrado también en Preview hasta que exista una base aislada. Stripe Live no se activa y no se hizo ningún cobro.
 - El build y las pruebas de esta serie de cambios quedan pendientes de la nueva ejecución de GitHub Actions. No se ha desplegado a producción.
+
+
+### Validación automatizada de aislamiento Stripe
+
+- GitHub Actions run **#713** completó correctamente los pasos de instalación, Next.js/TypeScript build, ESLint y pruebas del guard; todos terminaron `success`.
+- Las ocho pruebas de `lib/stripe-test-config.test.ts` validaron Preview de Vercel/Netlify con Supabase aislado, bloqueo de Production, rechazo de base de datos de producción, validación de URL/ref, rechazo de claves Live y compatibilidad controlada con la variable heredada.
+- El cambio está en `main`; el PR de validación #45 se cerró sin fusionarse porque solo contenía un comentario temporal de CI. El PR #41 que originó la propuesta también se cerró como sustituido por la adaptación ya validada en `main`.
+- Esta comprobación automatizada no incluye un registro real, un correo real ni una compra Stripe. Tampoco implica que la versión pública esté actualizada.
