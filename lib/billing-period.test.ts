@@ -48,10 +48,17 @@ test("keeps the normal monthly boundary when the next installment is later", () 
   );
 });
 
-test("uses the invoice month when no next installment is published yet", () => {
+test("fails closed when the active subscription has no next installment date", () => {
+  assert.equal(getInvoicePaidPeriodEnd("2026-01-10T11:00:00-05:00"), null);
+});
+
+test("fails closed when the published next installment predates a retried debit", () => {
   assert.equal(
-    getInvoicePaidPeriodEnd("2026-01-10T11:00:00-05:00"),
-    "2026-02-10T16:00:00.000Z",
+    getInvoicePaidPeriodEnd(
+      "2026-01-12T11:00:00-05:00",
+      "2026-01-10T11:00:00-05:00",
+    ),
+    null,
   );
 });
 
