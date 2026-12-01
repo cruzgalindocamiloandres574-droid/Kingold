@@ -120,3 +120,13 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - La comprobación de estados de CI de GitHub no devolvió estados para ese commit.
 - No se pudo crear una segunda vista previa para verificar el arreglo: Vercel devolvió `402 payment_required` por el límite diario gratuito de despliegues de API (más de 100; reintento indicado por Vercel en 24 horas). No se subió el plan ni se intentó eludir el límite.
 - La vista previa que falló no es producción. El dominio público y el alias de producción permanecen sin cambios. La corrección de tipos necesita un nuevo build cuando el límite de vistas previas permita reintentar.
+
+
+## Corrección preventiva del reproductor de audio
+
+- Se detectó en `app/page.tsx` que, al seleccionar una pista alternativa de `audio_tracks`, el código podía asignar su URL al elemento de vídeo HTML.
+- Se corrigió la selección para mantener por separado las fuentes de vídeo y las de audio. El reproductor de vídeo ya no recibe archivos de audio como fuente.
+- La selección de varias pistas se considera solo para fichas sin vídeo principal ni vídeo alternativo. En fichas de vídeo, las pistas de audio adicionales registradas se señalan como pendientes de sincronización en vez de ofrecer un selector que no puede funcionar correctamente.
+- La consulta de solo lectura sobre Supabase encontró actualmente 0 fichas disponibles con pistas adicionales en `audio_tracks`; no se alteraron filas ni permisos.
+- Cambio guardado en el commit `0c154fc1190d6521d84b8a0cad67cb8d07b738f5`.
+- El cambio requiere compilación y pruebas en una vista previa antes de llegar a producción. La verificación de despliegues continúa bloqueada por el límite diario gratuito de Vercel descrito arriba.
