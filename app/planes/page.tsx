@@ -102,20 +102,47 @@ export default function Plans() {
         fetch("/api/checkout", { cache: "no-store" }).catch(() => null),
       ]);
       const [mercadoPagoData, stripeData] = await Promise.all([
-        mercadoPagoResponse ? mercadoPagoResponse.json().catch(() => ({})) : Promise.resolve({}),
-        stripeResponse ? stripeResponse.json().catch(() => ({})) : Promise.resolve({}),
+        mercadoPagoResponse ? mercadoPagoResponse.json().catch(() => null) : Promise.resolve(null),
+        stripeResponse ? stripeResponse.json().catch(() => null) : Promise.resolve(null),
       ]);
       if (!mercadoPagoResponse && !stripeResponse) {
         throw new Error("No se pudo comprobar la membresía.");
       }
       if (readinessRequestId.current !== requestId) return;
-      const mercadoPagoReady = Boolean(mercadoPagoResponse?.ok && mercadoPagoData.catalogReady === true);
-      const stripeReady = Boolean(stripeResponse?.ok && stripeData.ready === true);
+
+      // A 200 response is not enough: an HTML error page or malformed JSON
+      // must not be presented as a valid (but merely unconfigured) provider.
+      const mercadoPagoPayloadValid = Boolean(
+        mercadoPagoResponse?.ok
+        && mercadoPagoData
+        && typeof mercadoPagoData.ready === "boolean"
+        && typeof mercadoPagoData.providerConfigured === "boolean"
+        && typeof mercadoPagoData.catalogReady === "boolean"
+      );
+      const stripePayloadValid = Boolean(
+        stripeResponse?.ok
+        && stripeData
+        && typeof stripeData.ready === "boolean"
+        && typeof stripeData.stripeConfigured === "boolean"
+      );
+      const mercadoPagoReady = Boolean(mercadoPagoPayloadValid && mercadoPagoData.catalogReady === true);
+      const stripeReady = Boolean(stripePayloadValid && stripeData.ready === true);
       setProviderPremiumReady(mercadoPagoReady);
       setStripePremiumReady(stripeReady);
       setPremiumReady(mercadoPagoReady || stripeReady);
-      setProviderConfigured(Boolean(mercadoPagoResponse?.ok && mercadoPagoData.providerConfigured === true));
-      setStripeConfigured(Boolean(stripeResponse?.ok && stripeData.stripeConfigured === true));
+      setProviderConfigured(Boolean(mercadoPagoPayloadValid && mercadoPagoData.providerConfigured === true));
+      setStripeConfigured(Boolean(stripePayloadValid && stripeData.stripeConfigured === true));
+
+      const failedChecks = [
+        !mercadoPagoPayloadValid ? "Mercado Pago" : "",
+        !stripePayloadValid ? "Stripe" : "",
+      ].filter(Boolean);
+      if (failedChecks.length > 0) {
+        setReadinessError(
+          "No pudimos validar la respuesta de " + failedChecks.join(" y ")
+          + ". La comprobación no se considera exitosa; vuelve a intentarlo.",
+        );
+      }
     } catch {
       if (readinessRequestId.current !== requestId) return;
       setPremiumReady(false);
