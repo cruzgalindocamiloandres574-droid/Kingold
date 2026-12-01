@@ -237,6 +237,11 @@ jobs:
               ),
               (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user);
             IF private.is_valid_https_url('https://cdn.example:bad/fallback.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback URL accepted by shared validator'; END IF;
+            IF private.is_valid_https_url('https://cdn.example:25/video.mp4') IS NOT FALSE THEN RAISE EXCEPTION 'browser-blocked HTTPS port 25 accepted'; END IF;
+            IF private.is_valid_https_url('https://cdn.example:8443/video.mp4') IS NOT TRUE THEN RAISE EXCEPTION 'supported custom HTTPS port rejected'; END IF;
+            IF private.is_valid_https_url('https://cdn.example/Chapter One.mp3') IS NOT TRUE THEN RAISE EXCEPTION 'valid path containing a space rejected'; END IF;
+            IF private.is_valid_https_url(E'\thttps://cdn.example/audio.mp3\t') IS NOT TRUE THEN RAISE EXCEPTION 'outer URL tabs were not trimmed'; END IF;
+            IF private.is_valid_https_url(E'https://cdn.example/audio\ttrack.mp3') IS NOT FALSE THEN RAISE EXCEPTION 'tab inside URL accepted'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/primary.mp4','https://cdn.example:bad/fallback.mp4',NULL,NULL,NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')) IS NOT FALSE THEN RAISE EXCEPTION 'invalid fallback media accepted by Premium predicate'; END IF;
             IF private.premium_media_is_eligible(NULL,NULL,NULL,jsonb_build_array(jsonb_build_object('label','Valid first track','url','https://cdn.example/first.mp3'),jsonb_build_object('label','Missing second URL')),NULL,jsonb_build_object('commercial_reuse_permitted','true','commercial_reuse_basis','Commercial reuse permission and supporting evidence have been verified.','license_basis','Verified public-domain source','license_url','https://rights.example/license')) IS NOT FALSE THEN RAISE EXCEPTION 'audio track without a playable URL accepted by Premium predicate'; END IF;
             IF v_member_count <> 2 THEN RAISE EXCEPTION 'member-visible Premium count was %, expected 2', v_member_count; END IF;
@@ -278,6 +283,9 @@ jobs:
             IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, jsonb_build_array('http://insecure.example/audio.mp3'), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'non-object audio track accepted'; END IF;
             IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, jsonb_build_array(jsonb_build_object('url','https://cdn.example/audio.mp3')), NULL, v_metadata) IS NOT TRUE THEN RAISE EXCEPTION 'valid Premium media rejected'; END IF;
             IF private.premium_media_is_eligible(NULL, NULL, NULL, jsonb_build_array(jsonb_build_object('label','Intro'),jsonb_build_object('url','https://cdn.example/audio.mp3')), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'track-only title without a first playable track accepted'; END IF;
+            IF private.premium_media_is_eligible(NULL, NULL, NULL, jsonb_build_array(jsonb_build_object('url','http://insecure.example/audio.mp3')), NULL, v_metadata) IS NOT FALSE THEN RAISE EXCEPTION 'well-formed HTTP audio track was accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{commercial_reuse_basis}', to_jsonb(repeat(E'\t', 40)), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only commercial reuse basis accepted'; END IF;
+            IF private.premium_media_is_eligible('https://cdn.example/video.mp4', NULL, NULL, NULL, NULL, jsonb_set(v_metadata, '{license_basis}', to_jsonb(E'\t'), true)) IS NOT FALSE THEN RAISE EXCEPTION 'whitespace-only license basis accepted'; END IF;
           END
           \$\$;
           "
