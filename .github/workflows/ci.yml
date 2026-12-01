@@ -211,6 +211,48 @@ jobs:
           \$\$;
           RESET ROLE;
           "
+      - name: Apply and test account-scoped Mercado Pago attempt ledger
+        run: |
+          docker cp supabase/migrations/20261201200000_add_mercadopago_checkout_attempt_ledger.sql "${{ job.services.postgres.id }}:/tmp/mercadopago-checkout-ledger.sql"
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 -f /tmp/mercadopago-checkout-ledger.sql
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d noir_test -v ON_ERROR_STOP=1 <<'SQL'
+          SET ROLE service_role;
+          INSERT INTO public.mercadopago_checkout_attempts(user_id,attempt_id,external_reference)
+          VALUES (
+            'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+            '44444444-4444-4444-8444-444444444444',
+            'noir-vault:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa:44444444-4444-4444-8444-444444444444'
+          );
+          UPDATE public.mercadopago_checkout_attempts
+          SET preapproval_id = 'preapproval-test-1', status = 'pending'
+          WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+            AND attempt_id = '44444444-4444-4444-8444-444444444444';
+          DO $
+          BEGIN
+            IF NOT EXISTS (
+              SELECT 1 FROM public.mercadopago_checkout_attempts
+              WHERE user_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+                AND preapproval_id = 'preapproval-test-1'
+                AND status = 'pending'
+            ) THEN
+              RAISE EXCEPTION 'service_role could not persist a provider checkout attempt';
+            END IF;
+          END
+          $;
+          RESET ROLE;
+          SET ROLE authenticated;
+          DO $
+          BEGIN
+            BEGIN
+              PERFORM 1 FROM public.mercadopago_checkout_attempts;
+              RAISE EXCEPTION 'authenticated users can read the provider checkout ledger';
+            EXCEPTION WHEN insufficient_privilege THEN
+              NULL;
+            END;
+          END
+          $;
+          RESET ROLE;
+          SQL
       - name: Apply shared Premium eligibility and strict URL migrations
         run: |
           docker cp supabase/migrations/20261129040500_shared_premium_catalog_media_eligibility.sql "${{ job.services.postgres.id }}:/tmp/shared-premium-eligibility.sql"
