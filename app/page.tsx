@@ -897,7 +897,14 @@ export default function Home() {
 
       <footer className="siteFooter">
         <Brand footer />
-        <div className="footerLinks"><a href="#catalogo">Cartelera</a><a href="/mi-lista">Mi lista</a><a href="/cuenta">Mi cuenta</a><a href="/registro">Crear cuenta</a></div>
+        <div className="footerLinks" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }}>
+            <a href="#catalogo">Cartelera</a><a href="/mi-lista">Mi lista</a><a href="/cuenta">Mi cuenta</a><a href="/registro">Crear cuenta</a>
+          </div>
+          <div aria-label="Información legal" style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }}>
+            <a href="/privacidad">Privacidad</a><a href="/terminos">Términos</a><a href="/aviso-legal">Aviso legal</a><a href="/contacto">Contacto</a>
+          </div>
+        </div>
         <span>© 2026 NOIR VAULT · THE CINEMA CLUB</span>
       </footer>
 
