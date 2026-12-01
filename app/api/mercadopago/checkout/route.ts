@@ -217,7 +217,11 @@ async function reconcileAbandonedPreapprovalIfProviderCanceled(
     const canceledAt = subscription.canceled_at || new Date().toISOString();
     let updateQuery = admin.from("subscriptions")
       .update({
-        status: retainsAccess ? "active" : "canceled",
+        // A canceled provider subscription with no known paid period is
+        // still a reconciliation hold: a delayed approved invoice may arrive.
+        // Keep the row blocking until the webhook records that period or a
+        // terminal notification confirms no entitlement is due.
+        status: retainsAccess ? "active" : "incomplete",
         current_period_end: periodEnd,
         cancel_at_period_end: retainsAccess,
         cancel_at: retainsAccess ? periodEnd : null,
