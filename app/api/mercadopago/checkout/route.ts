@@ -594,14 +594,32 @@ export async function POST() {
         }, { status: 409 });
       }
       const canonicalReference = parseNOIRExternalReference(latestOrphan.external_reference);
-      if (!canonicalReference || canonicalReference.userId !== user.id) {
+      if (
+        !canonicalReference
+        || canonicalReference.userId !== user.id
+        || canonicalReference.attemptId !== parsedReference.attemptId
+      ) {
         return NextResponse.json({
-          error: "La referencia confirmada por Mercado Pago no coincide con esta cuenta. Se requiere reconciliación manual.",
+          error: "La referencia confirmada por Mercado Pago no coincide con esta cuenta y este intento. Se requiere reconciliación manual.",
           code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
         }, { status: 409 });
       }
       if (latestOrphan.external_reference !== orphan.external_reference) {
-        const { data: updatedBinding, error: bindingError } = await admin.from("subscriptions")
+        const { data: bindingSnapshot, error: snapshotError } = await admin.from("subscriptions")
+          .select("mercadopago_preapproval_version")
+          .eq("user_id", user.id)
+          .eq("payment_provider", "mercadopago")
+          .eq("mercadopago_preapproval_id", orphan.id)
+          .eq("mercadopago_external_reference", orphan.external_reference)
+          .eq("status", "incomplete")
+          .maybeSingle();
+        if (snapshotError || !bindingSnapshot) {
+          return NextResponse.json({
+            error: "No pudimos verificar la versión local de la suscripción previa.",
+            code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
+          }, { status: 409 });
+        }
+        let bindingUpdate = admin.from("subscriptions")
           .update({
             mercadopago_external_reference: latestOrphan.external_reference,
             mercadopago_preapproval_version: typeof latestOrphan.version === "number" && Number.isSafeInteger(latestOrphan.version)
@@ -612,13 +630,17 @@ export async function POST() {
           .eq("payment_provider", "mercadopago")
           .eq("mercadopago_preapproval_id", orphan.id)
           .eq("mercadopago_external_reference", orphan.external_reference)
-          .eq("status", "incomplete")
+          .eq("status", "incomplete");
+        bindingUpdate = bindingSnapshot.mercadopago_preapproval_version === null
+          ? bindingUpdate.is("mercadopago_preapproval_version", null)
+          : bindingUpdate.eq("mercadopago_preapproval_version", bindingSnapshot.mercadopago_preapproval_version);
+        const { data: updatedBinding, error: bindingError } = await bindingUpdate
           .select("id")
           .maybeSingle();
         if (bindingError || !updatedBinding) {
           console.error("NOIR Mercado Pago canonical preapproval binding update failed:", bindingError);
           return NextResponse.json({
-            error: "No pudimos actualizar de forma segura la referencia de esta suscripción previa.",
+            error: "La suscripción previa cambió durante la reconciliación. Actualiza la página antes de continuar.",
             code: "MERCADOPAGO_PREAPPROVAL_RECONCILIATION_REQUIRED",
           }, { status: 409 });
         }
