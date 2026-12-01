@@ -38,10 +38,15 @@ export default async function Account() {
     return [{ ...item, movie }];
   });
 
+  const mercadoPagoPaidPeriodOpen = typeof subscription?.current_period_end === "string"
+    && Date.parse(subscription.current_period_end) > Date.now();
   const mercadoPagoPaused = subscription?.payment_provider === "mercadopago"
     && subscription.status === "active"
     && Boolean(subscription.cancel_at_period_end)
     && !subscription.canceled_at;
+  const mercadoPagoCancellationEnded = subscription?.payment_provider === "mercadopago"
+    && Boolean(subscription.canceled_at)
+    && !mercadoPagoPaidPeriodOpen;
 
   return <main className="section">
     <Link href="/">NOIR VAULT</Link>
