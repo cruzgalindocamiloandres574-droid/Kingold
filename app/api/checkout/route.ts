@@ -185,6 +185,27 @@ export async function POST() {
       }, { status: lockedSubscriptionError ? 503 : 409 });
     }
 
+    // Revalidate and renew the exact lock immediately before asking Stripe
+    // to create a session. A stalled request must not proceed after its lock
+    // expired and another provider/request acquired a different attempt.
+    const { data: renewedLock, error: renewLockError } = await supabase.rpc(
+      "acquire_checkout_attempt_for_id",
+      { p_attempt_id: lockAttemptId },
+    );
+    if (renewLockError || renewedLock !== true) {
+      const { error: releaseError } = await supabase.from("checkout_attempts")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("attempt_id", lockAttemptId);
+      if (releaseError) console.error("NOIR Stripe stale checkout lock cleanup failed:", releaseError);
+      return NextResponse.json({
+        error: renewLockError
+          ? "No pudimos confirmar que el intento de pago siga protegido. Inténtalo de nuevo."
+          : "El bloqueo de pago cambió mientras preparábamos Stripe. Inténtalo de nuevo.",
+        code: renewLockError ? "CHECKOUT_LOCK_UNAVAILABLE" : "CHECKOUT_IN_PROGRESS",
+      }, { status: renewLockError ? 503 : 409 });
+    }
+
     const stripe = new Stripe(secret);
     try {
       const session = await stripe.checkout.sessions.create({
