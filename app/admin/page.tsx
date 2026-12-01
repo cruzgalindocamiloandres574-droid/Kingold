@@ -73,8 +73,6 @@ export default function AdminPage(){
    return;
   }
 
-  setBusy(true);
-  setMessage("Guardando…");
   const base:Record<string,unknown>={...form};
   delete base.audio_tracks_json;
   delete base.subtitle_tracks_json;
@@ -84,9 +82,10 @@ export default function AdminPage(){
   delete base.commercial_reuse_permitted;
   delete base.commercial_reuse_basis_text;
 
-  const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.filter((track:unknown)=>{
-   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return false;
-   try{return new URL(track.url).protocol==="https:";}catch{return false;}
+  const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.flatMap((track:unknown)=>{
+   if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return [];
+   const canonicalUrl=parseHttpsUrl(track.url);
+   return canonicalUrl?[{...(track as Record<string,unknown>),url:canonicalUrl}]:[];
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
   const embedUrl=parseHttpsUrl(form.external_embed_url)||"";
@@ -103,6 +102,8 @@ export default function AdminPage(){
    setMessage("NOIR PREMIUM requiere publicar el título como disponible, añadir vídeo/audio/reproductor HTTPS y completar la licencia, URL HTTPS de evidencia y fundamento específico de derechos (mínimo 40 caracteres).");
    return;
   }
+  setBusy(true);
+  setMessage("Guardando…");
   const contentMetadata:Record<string,unknown>={};
   if(embedUrl)contentMetadata.external_embed_url=embedUrl;
   if(rightsEvidenceUrl)contentMetadata.rights_evidence_url=rightsEvidenceUrl;
