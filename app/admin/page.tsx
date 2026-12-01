@@ -100,6 +100,7 @@ export default function AdminPage(){
    !hasInternalMediaSource
   )){
    setMessage("NOIR PREMIUM requiere publicar el título como disponible, añadir vídeo/audio/reproductor HTTPS y completar la licencia, URL HTTPS de evidencia y fundamento específico de derechos (mínimo 40 caracteres).");
+   setBusy(false);
    return;
   }
   const contentMetadata:Record<string,unknown>={};
