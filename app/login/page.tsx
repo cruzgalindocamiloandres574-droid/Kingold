@@ -13,6 +13,8 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<Notice>(null);
   const [busy, setBusy] = useState(false);
+  const [canResendConfirmation, setCanResendConfirmation] = useState(false);
+  const [resending, setResending] = useState(false);
   const [nextPath, setNextPath] = useState("/cuenta");
 
   useEffect(() => {
@@ -25,11 +27,62 @@ export default function Login() {
       : "/cuenta";
     setNextPath(safeNext);
     if (params.get("error") === "confirmation") {
-      setMessage({ kind: "error", text: "No pudimos confirmar el correo. Solicita un enlace nuevo o vuelve a registrarte." });
+      setCanResendConfirmation(true);
+      setMessage({ kind: "error", text: "No pudimos confirmar el correo. Puedes solicitar un enlace nuevo desde aquí." });
     } else if (params.get("error") === "auth") {
       setMessage({ kind: "error", text: "El enlace de acceso no es válido o ya venció. Inténtalo de nuevo." });
     }
   }, []);
+
+  async function resendConfirmation() {
+    if (resending) return;
+    if (!email.trim()) {
+      setMessage({ kind: "error", text: "Escribe primero el correo con el que creaste tu cuenta." });
+      return;
+    }
+
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) {
+      setMessage({ kind: "error", text: "No se encuentra la configuración pública de Supabase." });
+      return;
+    }
+
+    setResending(true);
+    setMessage(null);
+    try {
+      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
+      const callbackUrl = new URL("/auth/callback", siteUrl);
+      callbackUrl.searchParams.set("next", nextPath);
+      const supabase = createBrowserClient(url, key);
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: { emailRedirectTo: callbackUrl.toString() },
+      });
+
+      if (error) {
+        const detail = error.message.toLowerCase();
+        setMessage({
+          kind: "error",
+          text: detail.includes("too many requests")
+            ? "Se solicitaron demasiados correos. Espera un momento antes de volver a intentarlo."
+            : "No pudimos reenviar el correo. Comprueba la dirección e inténtalo de nuevo.",
+        });
+        return;
+      }
+
+      setCanResendConfirmation(false);
+      setMessage({
+        kind: "info",
+        text: "Si la cuenta sigue pendiente de confirmación, enviamos un nuevo enlace. Revisa tu bandeja y el correo no deseado.",
+      });
+    } catch {
+      setMessage({ kind: "error", text: "No pudimos conectar para reenviar el correo. Inténtalo de nuevo." });
+    } finally {
+      setResending(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,6 +97,7 @@ export default function Login() {
 
     setBusy(true);
     setMessage(null);
+    setCanResendConfirmation(false);
     try {
       const supabase = createBrowserClient(url, key);
       const { error } = await supabase.auth.signInWithPassword({
@@ -53,13 +107,16 @@ export default function Login() {
 
       if (error) {
         const detail = error.message.toLowerCase();
+        if (detail.includes("email not confirmed")) {
+          setCanResendConfirmation(true);
+          setMessage({ kind: "error", text: "Tu correo todavía no está confirmado. Puedes solicitar un nuevo enlace." });
+          return;
+        }
         const friendly = detail.includes("invalid login credentials")
           ? "El correo o la contraseña no son correctos."
-          : detail.includes("email not confirmed")
-            ? "Primero confirma tu correo desde el enlace que te enviamos."
-            : detail.includes("too many requests")
-              ? "Hubo demasiados intentos. Espera un momento y vuelve a intentarlo."
-              : error.message;
+          : detail.includes("too many requests")
+            ? "Hubo demasiados intentos. Espera un momento y vuelve a intentarlo."
+            : error.message;
         setMessage({ kind: "error", text: friendly });
         return;
       }
@@ -97,7 +154,18 @@ export default function Login() {
             <input type="password" autoComplete="current-password" required value={password} onChange={event => setPassword(event.target.value)} placeholder="Tu contraseña" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
           </label>
           {message && <p role="alert" style={{ margin: "4px 0", color: message.kind === "error" ? "#ffb0a8" : "#c7a675", lineHeight: 1.6 }}>{message.text}</p>}
-          <button className="btn" type="submit" disabled={busy} style={{ width: "100%", minHeight: 48, opacity: busy ? .65 : 1 }}>{busy ? "CONECTANDO…" : "INICIAR SESIÓN"}</button>
+          <button className="btn" type="submit" disabled={busy || resending} style={{ width: "100%", minHeight: 48, opacity: busy || resending ? .65 : 1 }}>{busy ? "CONECTANDO…" : "INICIAR SESIÓN"}</button>
+          {canResendConfirmation && (
+            <button
+              className="btn"
+              type="button"
+              disabled={busy || resending || !email.trim()}
+              onClick={() => void resendConfirmation()}
+              style={{ width: "100%", minHeight: 44, opacity: busy || resending || !email.trim() ? .55 : 1 }}
+            >
+              {resending ? "REENVIANDO CORREO…" : "REENVIAR CORREO DE CONFIRMACIÓN"}
+            </button>
+          )}
         </form>
         <p style={{ margin: "16px 0 0", fontSize: 13 }}><Link href="/recuperar" style={{ color: "#c7a675" }}>¿Olvidaste tu contraseña?</Link></p>
         <p style={{ color: "#aaa", marginTop: 24 }}>¿Aún no tienes cuenta? <Link href={"/registro?next=" + encodeURIComponent(nextPath)} style={{ color: "#e6cea9" }}>Crear cuenta</Link></p>
