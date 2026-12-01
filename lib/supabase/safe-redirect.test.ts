@@ -15,10 +15,10 @@ test("falls back for missing, absolute, or protocol-relative destinations", () =
 });
 
 test("rejects backslash-based URL authority ambiguity", () => {
-  assert.equal(getSafeNext("/\\\\attacker.example/path", origin), "/cuenta");
+  assert.equal(getSafeNext("/\\attacker.example/path", origin), "/cuenta");
 });
 
-test("checks the resolved URL origin after URL normalization", () => {
-  assert.equal(getSafeNext("/%2e%2e//attacker.example/path", origin), "//attacker.example/path");
+test("rejects destinations that normalize into protocol-relative paths", () => {
+  assert.equal(getSafeNext("/%2e%2e//attacker.example/path", origin), "/cuenta");
   assert.equal(getSafeNext("/%2f%2fattacker.example/path", origin), "/%2f%2fattacker.example/path");
 });
