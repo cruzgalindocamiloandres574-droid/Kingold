@@ -12,7 +12,7 @@
 
 ## Build configuration
 
-The root `netlify.toml` sets the build command and Node.js 20. Netlify's current Next.js adapter is automatically applied; do not pin the legacy `@netlify/plugin-nextjs` plugin unless a future compatibility investigation specifically requires it.
+The root `netlify.toml` sets the build command and Node.js 22. Netlify's current Next.js adapter is automatically applied; do not pin the legacy `@netlify/plugin-nextjs` plugin unless a future compatibility investigation specifically requires it.
 
 ## Environment variables to configure in Netlify
 
