@@ -80,7 +80,7 @@ async function fetchCommonsImages(titles: string[]) {
 
 
 const LIBRIVOX_SOURCE = "librivox";
-const LIBRIVOX_BATCH_SIZE = 500;
+const LIBRIVOX_BATCH_SIZE = 100;
 
 
 
@@ -152,8 +152,7 @@ async function runCatalogSync(request: NextRequest) {
       const query = new URLSearchParams({
         format: "json",
         coverart: "1",
-        extended: "1",
-        fields: "{id,title,description,language,copyright_year,num_sections,url_rss,url_zip_file,url_librivox,totaltime,totaltimesecs,authors,sections,coverart_jpg,coverart_thumbnail}",
+        fields: "{id,title,description,language,copyright_year,num_sections,url_rss,url_zip_file,url_librivox,totaltime,totaltimesecs,authors,coverart_jpg,coverart_thumbnail}",
         limit: String(LIBRIVOX_BATCH_SIZE),
         offset: String(offset),
         sort_order: "asc",
@@ -163,8 +162,17 @@ async function runCatalogSync(request: NextRequest) {
         cache: "no-store",
         signal: AbortSignal.timeout(35000),
       });
-      if (!response.ok) throw new Error("LibriVox API status " + response.status);
-      const payload = await response.json();
+      const responseText = await response.text();
+      if (!response.ok) {
+        const detail = responseText.replace(/\s+/g, " ").slice(0, 240);
+        throw new Error("LibriVox API status " + response.status + (detail ? " · " + detail : ""));
+      }
+      let payload: { books?: unknown };
+      try {
+        payload = JSON.parse(responseText) as { books?: unknown };
+      } catch {
+        throw new Error("LibriVox API devolvió una respuesta JSON no válida.");
+      }
       const books = Array.isArray(payload.books) ? payload.books : [];
       const cleanUrl = (value: unknown, host: string) => {
         if (typeof value !== "string") return null;
@@ -191,21 +199,7 @@ async function runCatalogSync(request: NextRequest) {
         };
         const bookLanguage = languageMap[language] || "";
         const seconds = Number(book.totaltimesecs) || 0;
-        const rawSections = Array.isArray(book.sections) ? book.sections as Record<string, unknown>[] : [];
-        const audioTracks = rawSections.flatMap((section, index) => {
-          const url = cleanUrl(section.listen_url, "archive.org");
-          if (!url) return [];
-          const sectionLanguage = safeText(String(section.language || language));
-          const trackTitle = safeText(String(section.title || ""));
-          const sectionNumber = safeText(String(section.section_number || index + 1));
-          const label = [String(sectionNumber).padStart(2, "0"), trackTitle || ("Capítulo " + sectionNumber)].filter(Boolean).join(" · ");
-          return [{
-            label,
-            language: languageMap[sectionLanguage] || bookLanguage || "und",
-            url,
-            verified: true,
-          }];
-        });
+
          return [{
           title,
           synopsis: safeText(String(book.description || "")) || "Audiolibro grabado por voluntarios de LibriVox.",
@@ -231,9 +225,9 @@ async function runCatalogSync(request: NextRequest) {
             recording_license: "public_domain_us",
             local_rights_review: "required",
             source_language: language || null,
-            number_of_audio_sections: Number(book.num_sections) || rawSections.length || null,
+            number_of_audio_sections: Number(book.num_sections) || null,
             playable_audio_sections: 0,
-            official_audio_sections: audioTracks.length,
+            official_audio_sections: Number(book.num_sections) || null,
             direct_playback_enabled: false,
             playback_mode: "official_external_page_pending_local_rights_review",
           },
