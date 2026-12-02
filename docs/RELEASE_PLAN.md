@@ -197,3 +197,14 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - El filtro `audio=latin` devuelve 47 fichas marcadas con `has_latin_spanish`; ese dato es una marca de catálogo y **no prueba** que exista una pista de audio latino reproducible. No se ha certificado un número de pistas latinas reales.
 - Estos contadores son resultados del filtro de API y la sesión/RLS actual; no equivalen a una auditoría de licencia ni a una prueba de reproducción completa.
 - La primera publicación debe rotular cada ficha según su acceso real. No anunciar todas las 352 como películas reproducibles: películas con fuente interna reconocida son 3; el grueso de las fuentes internas visibles está en cortometrajes y documentales.
+
+
+## Revisión de estado de PR #56 — 2 de diciembre de 2026 (comprobación adicional)
+
+- Se volvió a consultar GitHub para el commit `f405d7f370752d488a43c711e79449b25032f9b3`: la API de ejecuciones para el evento `pull_request` continúa devolviendo cero ejecuciones.
+- El estado combinado del commit devuelve únicamente el check de Vercel en estado `success`. No hay un check de GitHub Actions que permita declarar CI verde.
+- Se inspeccionó `.github/workflows/ci.yml` en la rama de la PR: sí declara `pull_request` hacia `main`; las únicas rutas ignoradas son documentación y archivos Markdown. La PR cambia además código TypeScript, `package.json` y el propio workflow, por lo que esos filtros de rutas no explican la ausencia de ejecución.
+- No se puede confirmar desde la conexión disponible si Actions está desactivado a nivel del repositorio o si existe otro ajuste administrativo; no se modifican permisos ni configuración de cuenta para intentar forzar una ejecución.
+- Repetición independiente de la suite LibriVox en Node.js 22: **7 pruebas aprobadas, 0 fallidas**.
+- Se volvió a consultar el deployment de staging: sigue `READY` y corresponde exactamente al head SHA de la PR. La consulta de errores de ejecución de Vercel para la última hora no encontró errores.
+- La PR #56 permanece abierta y sin fusionar hasta disponer de CI verificable. Producción, DNS, secretos, base de datos productiva y pagos permanecen sin cambios.
