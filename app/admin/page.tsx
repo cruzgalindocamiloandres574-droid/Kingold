@@ -15,7 +15,7 @@ function canMarkPremium(movie:Movie):boolean{
  const rightsBasis=typeof metadata.commercial_reuse_basis==="string"&&metadata.commercial_reuse_basis.trim().length>0;
  const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
  const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
- const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isHttpsUrl((track as {url:unknown}).url)));
+ const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&getSafeAudioUrl((track as {url:unknown}).url)));
  const mediaSource=Boolean(getSafeVideoUrl(movie.video_url)||getSafeVideoUrl(movie.fallback_video_url)||getSafeAudioUrl(movie.audio_url)||getSafeExternalEmbedUrl(metadata.external_embed_url)||audioTrackSource);
  return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
 }
