@@ -69,7 +69,7 @@ const initialFilms: Film[] = [
     }],
     subtitleNote: "Pista parcial: contiene subtítulos desde 01:47 hasta 10:29.8; no cubre los 14:48 completos del cortometraje.",
     subtitleCredit: "Texto original: Neohitokiri~commonswiki, Wikimedia Commons, CC BY-SA; conversión SRT a WebVTT por NOIR VAULT.",
-    subtitleDownloadUrl: "https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt",
+    subtitleDownloadUrl: "https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=raw",
   },
   {
     id: "tears-of-steel", name: "TEARS OF STEEL", genre: "Ciencia ficción", year: 2012, duration: "12 min 14 s",
