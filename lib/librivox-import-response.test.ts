@@ -12,17 +12,23 @@ test("uses a conservative batch size below the provider maximum", () => {
   assert.ok(LIBRIVOX_IMPORT_BATCH_SIZE <= 500);
 });
 
-test("parses a valid list of LibriVox books", () => {
-  const books = parseLibriVoxBooks(JSON.stringify({
+test("parses a valid list of LibriVox books and preserves provider page length", () => {
+  const page = parseLibriVoxBooks(JSON.stringify({
     books: [{ id: "42", title: "Example", url_librivox: "https://librivox.org/example" }],
   }));
 
-  assert.equal(books.length, 1);
-  assert.equal(books[0].id, "42");
+  assert.equal(page.books.length, 1);
+  assert.equal(page.books[0].id, "42");
+  assert.equal(page.fetchedCount, 1);
+  assert.equal(page.skippedInvalidCount, 0);
 });
 
 test("accepts a valid empty final page", () => {
-  assert.deepEqual(parseLibriVoxBooks('{"books":[]}'), []);
+  assert.deepEqual(parseLibriVoxBooks('{"books":[]}'), {
+    books: [],
+    fetchedCount: 0,
+    skippedInvalidCount: 0,
+  });
 });
 
 test("rejects invalid JSON rather than completing the import", () => {
@@ -37,9 +43,32 @@ test("rejects a missing or non-array books field", () => {
   assert.throws(() => parseLibriVoxBooks('{"books":null}'), /lista válida/);
 });
 
-test("rejects malformed entries inside the books array", () => {
-  assert.throws(() => parseLibriVoxBooks('{"books":[null]}'), /registro de audiolibro no válido/);
-  assert.throws(() => parseLibriVoxBooks('{"books":[[]]}'), /registro de audiolibro no válido/);
+test("skips malformed entries but preserves valid books and the raw offset count", () => {
+  const page = parseLibriVoxBooks(JSON.stringify({
+    books: [
+      { id: "42", title: "Valid entry" },
+      null,
+      "unexpected string",
+      17,
+      [],
+      { id: "43", title: "Another valid entry" },
+    ],
+  }));
+
+  assert.deepEqual(page.books.map((book) => book.id), ["42", "43"]);
+  assert.equal(page.fetchedCount, 6);
+  assert.equal(page.skippedInvalidCount, 4);
+});
+
+test("a full page of malformed entries still advances by the provider page length", () => {
+  const page = parseLibriVoxBooks(JSON.stringify({
+    books: Array.from({ length: LIBRIVOX_IMPORT_BATCH_SIZE }, (_, index) => index),
+  }));
+
+  assert.equal(page.books.length, 0);
+  assert.equal(page.fetchedCount, LIBRIVOX_IMPORT_BATCH_SIZE);
+  assert.equal(page.skippedInvalidCount, LIBRIVOX_IMPORT_BATCH_SIZE);
+  assert.equal(page.fetchedCount < LIBRIVOX_IMPORT_BATCH_SIZE, false);
 });
 
 test("formats provider errors without control characters and caps diagnostic detail", () => {
