@@ -58,20 +58,24 @@ export async function GET() {
 
     const vtt = srtToVtt(source);
     const lastCueSeconds = getLastCueEndSeconds(vtt);
-    // The Commons Spanish track currently stops at 10:29 although the film is 14:48.
-    // Never publish a partial track as complete subtitles.
-    if (lastCueSeconds < 888 * 0.9) {
-      return new NextResponse("The available Spanish subtitle file is incomplete and is not enabled for playback.", {
+    // A partial track may be served only as a partial track. The player labels
+    // this source explicitly; do not silently imply that it covers the full film.
+    if (lastCueSeconds <= 0) {
+      return new NextResponse("The official Spanish subtitle file has no valid cue timings.", {
         status: 422,
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
       });
     }
+    const completeness = lastCueSeconds >= 888 * 0.9 ? "complete" : "partial";
     return new NextResponse(vtt, {
       headers: {
         "content-type": "text/vtt; charset=utf-8",
         "content-disposition": 'inline; filename="sintel-es.vtt"',
         "cache-control": "public, max-age=3600, s-maxage=86400",
         "x-content-type-options": "nosniff",
+        "x-subtitle-completeness": completeness,
+        "x-subtitle-last-cue-seconds": String(lastCueSeconds),
+        Link: '<https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt>; rel="source", <https://creativecommons.org/licenses/by-sa/4.0/>; rel="license", <https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=history>; rel="history",',
       },
     });
   } catch (error) {
