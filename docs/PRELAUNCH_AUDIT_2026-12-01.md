@@ -284,3 +284,11 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Pasos: instalación de dependencias, compilación optimizada de Next.js/TypeScript, ESLint, pruebas del guard Stripe y prueba de duración de subtítulos; todos en `success`.
 - Las cinco pruebas de `lib/subtitle-duration.test.ts` pasaron, incluida la cobertura del último cue real de Sintel a 10:29.8.
 - Esta validación confirma el código en GitHub, no un despliegue. Producción y el alias público continúan sin cambios.
+
+
+## Estado de dominio de Producción comprobado tras la validación CI — 2 de diciembre de 2026
+
+- La consulta de dominios de Producción del proyecto Vercel devolvió un único dominio adjunto y verificado: `noir-vault-psi.vercel.app`.
+- No aparece un dominio personalizado adicional adjunto a este proyecto de Vercel. El dominio que el propietario tiene por fuera de Vercel aún no se ha identificado ni conectado en la configuración consultada.
+- El último intento de despliegue de Producción que devolvió Vercel sigue `CANCELED`; la validación de GitHub Actions exitosa no publica ni actualiza el sitio.
+- No se asignó ningún dominio, no se cambió DNS y no se modificó ningún alias durante la consulta.
