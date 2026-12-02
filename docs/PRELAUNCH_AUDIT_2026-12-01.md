@@ -617,3 +617,14 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
 - SSO de Preview permanece habilitado y staging apunta a Supabase Producción; por seguridad no se eludió SSO ni se usó Preview para crear usuarios de prueba.
 - Faltan pruebas E2E en navegador autorizado de registro/login, administración, catálogo, reproducción HTML5 y embeds externos.
 - El catálogo Premium comercialmente verificado sigue en 0; checkout permanece bloqueado y no hay cobros reales.
+
+
+## Auditoría de integridad de metadatos de licencias — 2 de diciembre de 2026
+
+- Consulta de solo lectura en `public.movies`: 381 fichas publicadas.
+- Las 381 tienen texto de licencia, crédito y referencia de fuente de catálogo no vacíos.
+- 196 contienen `source_page_url` explícita; 212 contienen al menos uno de `license_url`, `rights_evidence_url` o `source_page_url` con HTTPS.
+- 175 tienen `commercial_reuse_permitted=true`, fundamento comercial no vacío, base de licencia no vacía y una referencia HTTPS de evidencia/fuente.
+- Una búsqueda literal de términos habituales como `NonCommercial`, `CC BY-NC`, `CC BY-ND` o `NoDerivatives` no encontró conflictos obvios dentro de las fichas marcadas con permiso comercial, ni resultados publicados con esos términos en `license`/`license_basis`. Esta búsqueda es heurística: no sustituye la lectura de la licencia original, la verificación de autoría/territorio, términos de proveedores o asesoramiento legal.
+- `requires_premium=true`: 0. El contenido no se habilitó para cobro, aunque algunos registros dispongan de metadatos de reutilización comercial.
+- La consulta fue de solo lectura; no cambió disponibilidad, licencias, registros, usuarios, RLS ni cobros.
