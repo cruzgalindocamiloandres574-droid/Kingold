@@ -54,3 +54,6 @@ jobs:
 
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
+
+      - name: Test LibriVox import response validation
+        run: npm run test:librivox-import
