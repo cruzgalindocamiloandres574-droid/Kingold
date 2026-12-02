@@ -464,3 +464,36 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Las cuatro pruebas de `lib/safe-external-embed.test.ts` se ejecutaron localmente con Node.js 22.16.0 y finalizaron correctamente (4/4). El workflow contiene el paso `test:safe-external-embed`; no hay confirmación de una ejecución GitHub Actions para el último commit.
 - La comprobación de Supabase sigue mostrando un único aviso: `auth_leaked_password_protection`. No se habilitó porque podría requerir un plan de pago.
 - No se modificaron tablas, permisos RLS, usuarios, datos de catálogo, credenciales ni dominios. No se activó Stripe Live ni se procesaron cobros.
+
+
+## Validación de formatos multimedia directos y pistas de audio — 2 de diciembre de 2026
+
+### Código
+- Se agregó `lib/safe-media-url.ts` con `getSafeVideoUrl` (HTTPS directo MP4/WebM) y `getSafeAudioUrl` (HTTPS directo MP3/M4A/M4B/OGG/OPUS/WAV). Rechaza páginas web, HTTP, credenciales, puertos no estándar, fragmentos, formatos desconocidos y URLs excesivamente largas.
+- `app/page.tsx` sanea las URLs de vídeo, fallback, audio y cada pista antes de crear el modelo que consume el reproductor. Un registro con URL no admitida ya no se considera reproducible por tener simplemente una cadena HTTPS.
+- `app/api/catalog/route.ts` actualiza los filtros SQL de reproducción interna para extensiones de medios directas y conserva los tres patrones permitidos de embed externo.
+- `app/admin/page.tsx` exige formatos directos válidos para vídeo y audio, valida embeds con el allowlist y usa esos mismos validadores para calcular disponibilidad y elegibilidad Premium. Las pistas de audio inválidas detienen el guardado con un mensaje concreto, en vez de descartarse silenciosamente.
+- Se retiró una función obsoleta sin uso de `app/page.tsx` que Vercel había señalado como warning de ESLint.
+- El último commit de aplicación comprobado es `53a4e7c6f84ff1f5e56201bfda2ae65bde48da2f` (validación explícita de pistas de audio del panel). El commit de limpieza de código muerto inmediatamente anterior fue `401d88fba6f3a17df200d0046b8d6582e91b506a`.
+
+### Pruebas y datos
+- GitHub Actions run **#751** finalizó `success`: build/TypeScript, ESLint, protección Stripe, pruebas de subtítulos, redirecciones de Auth, allowlist de embeds y formatos multimedia directos. URL: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/46800002543
+- La PR #49, con cobertura adicional para extensiones en mayúsculas y límites de longitud, se fusionó por squash en el commit `5265307e4751349298275f655841207fdc6e2302`.
+- Consulta de solo lectura de `public.movies`: `video_url` 184/184 formatos permitidos, `fallback_video_url` 183/183 formatos permitidos; 0 fuentes directas fuera de los formatos esperados. No se encontraron pistas `audio_tracks` pobladas en el catálogo actual.
+- Los 20 embeds publicados continúan dentro de la allowlist; 0 fuera de ella.
+- La corrección final de validación de pistas de audio en Admin (`53a4e7c`) se verificó con una compilación Vercel staging; no se obtuvo una nueva ejecución de GitHub Actions específica para ese commit. No afirmar CI Actions verde para `53a4e7c`.
+
+### Staging final
+- Deployment: `dpl_6j1YbLiBL51UqP4yZmTXn7TTHRVC`
+- URL: https://noir-vault-8jw479q51-cruzgalindocamiloandres574-8998.vercel.app
+- Commit: `53a4e7c6f84ff1f5e56201bfda2ae65bde48da2f`
+- Estado final: `READY`. Build completado, tipos/lint comprobados por Next.js, 29 páginas estáticas generadas, middleware y funciones serverless creados. El log de esta compilación no muestra warning de la función obsoleta; permanece la advertencia de Vercel sobre dependencias SWC ausentes del lockfile npm, aunque el build termina correctamente.
+- Vercel no registra errores agrupados de runtime en los últimos 30 minutos consultados, ni logs de error/fatal del entorno Preview en ese intervalo. La ausencia de logs no demuestra que el flujo de la aplicación se haya probado funcionalmente.
+- La protección SSO de Preview continúa activa. No se ha completado una prueba de navegador autenticado de registro, login, panel Admin, playback, APIs privadas ni proveedor externo. No se ha intentado evadir SSO ni se han creado usuarios de prueba en la base de Producción.
+- Producción sigue intacta: `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `noir-vault-psi.vercel.app`. El staging no se promovió.
+
+### Automatización y costes
+- Se dejó el Ignored Build Step del proyecto Vercel en `exit 0`: los despliegues Git automáticos quedan omitidos mientras el proyecto siga en Hobby y no esté resuelta la migración a un hosting apto para una plataforma comercial. Se mantienen despliegues manuales explícitos de staging para validación; el alias de Producción no se cambia.
+- El proyecto Vercel mantiene Node.js 22.x.
+- No se activó Stripe Live, no se crearon pagos ni precios nuevos, no se habilitó Premium y no se modificaron registros, usuarios, RLS, claves ni dominios de Supabase.
+- Bloqueos externos pendientes: conectar GitHub con Netlify Free desde la cuenta del propietario, definir el hostname asignado, aplicar el template/redirects Supabase Auth cuando exista el host final y ejecutar un smoke test en navegador autorizado. Los medios deben servirse desde proveedores/CDN autorizados, no desde Netlify como CDN de películas.
