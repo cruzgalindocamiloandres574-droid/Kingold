@@ -208,3 +208,23 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - Repetición independiente de la suite LibriVox en Node.js 22: **7 pruebas aprobadas, 0 fallidas**.
 - Se volvió a consultar el deployment de staging: sigue `READY` y corresponde exactamente al head SHA de la PR. La consulta de errores de ejecución de Vercel para la última hora no encontró errores.
 - La PR #56 permanece abierta y sin fusionar hasta disponer de CI verificable. Producción, DNS, secretos, base de datos productiva y pagos permanecen sin cambios.
+
+
+## Revisión de Supabase Auth y RLS — 2 de diciembre de 2026
+
+- El proyecto conectado está `ACTIVE_HEALTHY`, se creó el 23 de noviembre de 2026, está en región `us-west-2`, usa PostgreSQL 17.12.0.000 y pertenece a una organización con plan `free`.
+- Supabase publicó el 3 de junio de 2026 una restricción: los proyectos Free nuevos que usan el SMTP predeterminado no pueden personalizar plantillas Auth. Este proyecto fue creado después de esa fecha. Por tanto, la instrucción anterior de cambiar la plantilla `Confirm signup` no es aplicable mientras permanezca el SMTP predeterminado.
+- La ruta de callback existente admite el enlace estándar de Supabase/PKCE (`code`) y el flujo diferido (`token_hash`). El último solo puede usarse cuando el propietario configura un SMTP propio y puede editar la plantilla. Se actualizó `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md` para explicar las dos rutas y no pedir una acción imposible en el SMTP predeterminado Free.
+- El mensaje del login ahora recomienda intentar iniciar sesión cuando un enlace no se puede verificar o ya fue usado; solo si la cuenta sigue sin confirmar debe solicitarse otro correo.
+- El propietario todavía debe fijar el Site URL y Redirect URLs del hostname HTTPS definitivo. No se ha cambiado el panel de Auth ni se ha configurado un SMTP externo.
+- Auditoría de solo lectura: las 7 tablas públicas revisadas tienen RLS activado. Las políticas de `movies` aplican restricciones RLS de tipo `RESTRICTIVE` para exigir base y evidencia de derechos comerciales a material con medios para usuarios anónimos y autenticados (con excepción del administrador). Biblioteca, progreso y perfil tienen condiciones de propiedad por `auth.uid()`; no se modificó ninguna política ni grant.
+- Supabase Advisors: una advertencia de seguridad por protección contra contraseñas filtradas desactivada y cuatro avisos informativos de índices no usados. No se modificó la configuración ni se eliminaron índices; revisar la disponibilidad de la protección sin comprar un plan.
+- Las tablas consultadas y el catálogo siguen respondiendo por Data API. La comprobación de RLS es de configuración; no sustituye las pruebas de recorrido con dos cuentas reales distintas.
+
+## Correcciones adicionales de UX y documentación — 2 de diciembre de 2026
+
+- Se actualizó la guía de correo para distinguir el SMTP predeterminado Free del uso opcional de un SMTP propio. No se ha seleccionado ni conectado proveedor externo.
+- Se aclaró que la confirmación diferida mediante `token_hash` depende de una plantilla editable; con el SMTP predeterminado se conserva el enlace estándar `{{ .ConfirmationURL }}` y se debe probar el callback PKCE y el inicio de sesión.
+- El login ofrece una salida comprensible cuando un enlace fue consumido o venció: intentar iniciar sesión y pedir otro enlace solo si la cuenta continúa pendiente.
+- Cambios hechos en la rama de PR #56; falta desplegar y comprobar el nuevo head antes de considerar esta revisión cerrada.
+- La restricción económica continúa vigente: ningún SMTP de pago, ampliación Supabase, almacenamiento, upgrade, dominio o cobro se activa sin presupuesto y autorización explícita.
