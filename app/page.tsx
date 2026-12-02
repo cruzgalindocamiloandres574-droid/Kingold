@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -233,10 +234,29 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
   const metadata = movie.content_metadata && typeof movie.content_metadata === "object"
     ? movie.content_metadata as Record<string, unknown>
     : null;
+  const videoUrl = getSafeVideoUrl(movie.video_url);
+  const fallbackVideoUrl = getSafeVideoUrl(movie.fallback_video_url);
+  const audioUrl = getSafeAudioUrl(movie.audio_url);
+  const audioTracks = Array.isArray(movie.audio_tracks)
+    ? movie.audio_tracks.flatMap((value) => {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+        const track = value as Record<string, unknown>;
+        const url = getSafeAudioUrl(track.url);
+        if (!url) return [];
+        return [{
+          label: typeof track.label === "string" ? track.label : "Pista de audio",
+          language: typeof track.language === "string" ? track.language : "und",
+          url,
+          verified: track.verified === true,
+        }];
+      })
+    : [];
+  const safeReaderUrl = typeof movie.reader_url === "string" && /^https:\/\//i.test(movie.reader_url.trim())
+    ? movie.reader_url.trim()
+    : undefined;
+  const externalEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
   const hasPlayableMedia = Boolean(
-    movie.video_url || movie.fallback_video_url || movie.audio_url || movie.reader_url ||
-    hasPlayableExternalEmbed(metadata) ||
-    (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0)
+    videoUrl || fallbackVideoUrl || audioUrl || safeReaderUrl || externalEmbedUrl || audioTracks.length
   );
   return {
     id: String(movie.id),
@@ -247,11 +267,11 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     duration: movie.duration ? String(movie.duration) : movie.runtime_minutes ? String(movie.runtime_minutes) + " min" : "—",
     synopsis: String(movie.synopsis || ""),
     posterUrl: String(movie.poster_url || ""),
-    videoUrl: movie.video_url ? String(movie.video_url) : undefined,
-    fallbackVideoUrl: movie.fallback_video_url ? String(movie.fallback_video_url) : undefined,
-    audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
-    readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
-    externalEmbedUrl: getSafeExternalEmbedUrl(metadata?.external_embed_url),
+    videoUrl,
+    fallbackVideoUrl,
+    audioUrl,
+    readerUrl: safeReaderUrl,
+    externalEmbedUrl,
     licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
     silentFilm: Boolean(metadata?.silent_film),
     subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
@@ -269,7 +289,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     license: String(movie.license || "Licencia por confirmar"),
     credit: String(movie.credit || ""),
     sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
-    audioTracks: Array.isArray(movie.audio_tracks) ? movie.audio_tracks as Film["audioTracks"] : [],
+    audioTracks,
     subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
     audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
     audioChapters: parseAudioChapters(metadata),
