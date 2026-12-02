@@ -628,3 +628,19 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
 - Una búsqueda literal de términos habituales como `NonCommercial`, `CC BY-NC`, `CC BY-ND` o `NoDerivatives` no encontró conflictos obvios dentro de las fichas marcadas con permiso comercial, ni resultados publicados con esos términos en `license`/`license_basis`. Esta búsqueda es heurística: no sustituye la lectura de la licencia original, la verificación de autoría/territorio, términos de proveedores o asesoramiento legal.
 - `requires_premium=true`: 0. El contenido no se habilitó para cobro, aunque algunos registros dispongan de metadatos de reutilización comercial.
 - La consulta fue de solo lectura; no cambió disponibilidad, licencias, registros, usuarios, RLS ni cobros.
+
+
+## Revisión adicional de seguridad RLS — 2 de diciembre de 2026
+
+- Inspección SQL de solo lectura: las 7 tablas de la aplicación en el esquema `public` tienen Row Level Security habilitado (`catalog_import_state`, `checkout_attempts`, `movies`, `profiles`, `subscriptions`, `user_library`, `watch_progress`).
+- Las políticas observadas limitan perfiles, biblioteca, progreso, suscripciones y reservas de checkout a la identidad autenticada correspondiente; las operaciones administrativas usan `private.is_admin()`.
+- En `profiles`, el rol `authenticated` solo tiene permiso SQL UPDATE para la columna `display_name`; no se le concedió UPDATE sobre `role`. Esto evita que el permiso de edición del nombre permita autoasignarse rol administrativo mediante esa tabla.
+- Las políticas de lectura de `movies` aplican una regla restrictiva para fuentes multimedia: los medios reproducibles requieren metadatos explícitos de permiso comercial, base de licencia y evidencia HTTPS; los registros sin fuentes multimedia pueden seguir siendo legibles según las políticas de publicación.
+- Esta revisión cubre las tablas/políticas/grants inspeccionados; no equivale a una auditoría integral de seguridad, pruebas de penetración ni revisión legal de licencias. No se modificaron tablas, políticas, grants, perfiles ni usuarios.
+
+## Verificación de CI y runtime — 2 de diciembre de 2026
+
+- GitHub Actions #758 (run `46801120961`): el único job `validate` terminó `success`; build/TypeScript, lint y las cinco suites de pruebas completaron correctamente.
+- El commit funcional de copy `baf41182368228a6d9542922d4ad0a232347472d` tiene build Vercel staging `READY`; los logs muestran compilación correcta, validación de tipos/lint y generación de páginas estáticas. Se mantiene la advertencia no bloqueante de dependencias SWC ausentes en el lockfile.
+- Consulta de errores Vercel de las últimas 24 horas: no se encontraron errores runtime agrupados. La consulta de logs individuales de la última media hora tampoco devolvió errores/fatales. La retención de logs del plan Hobby no permite consultar ventanas mayores; esto no demuestra ausencia de fallos no registrados.
+- Producción sigue apuntando al commit `731e51c96796c1b05ff767847d18f33543789b79`; no se promovió staging ni se modificaron alias, DNS o variables.
