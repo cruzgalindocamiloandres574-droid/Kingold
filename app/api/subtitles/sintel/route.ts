@@ -31,7 +31,14 @@ function srtToVtt(source: string) {
   }
 
   if (!converted.length) throw new Error("The official subtitle file has no valid cues.");
-  return "WEBVTT\n\n" + converted.join("\n\n") + "\n";
+  const attribution = [
+    "NOTE",
+    "Spanish subtitle source: Wikimedia Commons TimedText:Sintel movie - Blender Fondation.ogv.es.srt",
+    "Original contributor: Neohitokiri~commonswiki (page history: https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=history)",
+    "Source license: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/)",
+    "Modification: SRT converted to WebVTT by NOIR VAULT; source captions are partial.",
+  ].join("\n");
+  return "WEBVTT\n\n" + attribution + "\n\n" + converted.join("\n\n") + "\n";
 }
 
 export async function GET() {
