@@ -330,3 +330,33 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - La plantilla **Confirm signup** de Supabase y la URL Configuration son pasos administrativos externos pendientes; no pueden leerse ni editarse desde las conexiones disponibles. Hasta cambiar la plantilla para incluir `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` y verificar el allow-list del callback exacto, no afirmar que el problema del escáner está resuelto.
 - Guía incluida en la rama: `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md`.
 - No se alteraron usuarios, sesiones, configuración Supabase, pagos, datos ni Production.
+
+
+## Verificación posterior de autenticación, hosting y aislamiento de Stripe — 1 de diciembre de 2026 (noche, Colombia)
+
+### GitHub y CI
+- PR #47 quedó integrada en `main`. La cabecera actual de `main` coincide exactamente con el commit `ab805305514da1f826f3d4b192af159128d0adee` (`compare main...ab805` = `identical`). Esto corrige el estado histórico anterior que todavía la describía como abierta.
+- El commit protege los enlaces de confirmación contra escáneres de correo: el GET no consume `token_hash`, la confirmación exige el POST same-origin del usuario, se conserva el flujo PKCE y se valida el destino de redirección.
+- GitHub Actions run #730 terminó `success`: instalación, compilación Next.js/TypeScript, ESLint, protección de Stripe, duración de subtítulos y validación de redirecciones de autenticación.
+- Enlace: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/46795721001
+
+### Vercel
+- Proyecto vinculado: `noir-vault`, repositorio `cruzgalindocamiloandres574-droid/Kingold`, plan Hobby.
+- Se ajustó el Node.js del proyecto de `26.x` a `22.x` para coincidir con el entorno LTS usado por CI.
+- `NEXT_PUBLIC_SITE_URL` sigue configurada como `https://noir-vault-psi.vercel.app`; el deployment Production READY anterior confirma ese host entre sus alias.
+- El deployment Production READY que todavía conserva la web antigua es `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`.
+- Al inspeccionar el commit nuevo `ab805305514da1f826f3d4b192af159128d0adee`, Vercel todavía no mostraba un deployment asociado. La compilación aprobada en GitHub no implica que el sitio público haya cambiado.
+- No se creó un deployment manual: hay un antecedente reciente de respuesta 402 por el límite diario de despliegues de la cuenta Hobby y no se debe forzar un bypass ni contratar un plan. La publicación sigue pendiente.
+
+### Stripe: reducción de exposición de secretos
+- Se cambiaron los alcances de `stripe_secret_client`, `STRIPE_WEBHOOK_SECRET` y `STRIPE_PRICE_ID`: ahora se aplican solo a `preview` y `development`, no a `production`.
+- Se comprobó el resultado volviendo a listar los nombres y destinos de las variables, sin descifrar ni leer sus valores.
+- El código bloquea Stripe en Production mediante `VERCEL_ENV=production`. Además no existe `STRIPE_TEST_SUPABASE_PROJECT_REF` ni un proyecto Supabase aislado para pruebas, así que Stripe de prueba permanece deshabilitado también en Preview.
+- No se creó ningún precio, checkout, webhook nuevo ni cobro; no se activó Stripe Live.
+
+### Supabase y observabilidad
+- Proyecto `ptnmewclkvgbzfrlvdow`: estado `ACTIVE_HEALTHY`.
+- La auditoría de Supabase muestra una advertencia de seguridad: protección contra contraseñas filtradas deshabilitada. No se intentó activar porque podría requerir un plan de pago.
+- Vercel no reportó errores de ejecución agrupados en las últimas 24 horas ni registros `error/fatal` en los últimos 50 minutos consultados.
+- La plantilla privada de correo y los Redirect URLs de Supabase Auth siguen pendientes de comprobar manualmente en el panel; las herramientas conectadas no exponen esa configuración.
+- No se modificaron tablas, usuarios, sesiones, RLS, datos de catálogo ni claves secretas.
