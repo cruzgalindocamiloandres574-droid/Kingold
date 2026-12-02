@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { getLastCueEndSeconds } from "./subtitle-duration.ts";
+
+test("reads the end time of the final Spanish subtitle cue", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:00:01.000 --> 00:00:03.250",
+    "Inicio",
+    "",
+    "00:14:45.000 --> 00:14:48.000",
+    "Fin",
+    "",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 888);
+});
+
+test("supports cue settings and timestamps longer than one hour", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:59:59.000 --> 01:00:01.500 align:end position:90%",
+    "Una hora",
+    "",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 3601.5);
+});
+
+test("returns zero when no cue end timestamp is present", () => {
+  assert.equal(getLastCueEndSeconds("WEBVTT\n\nTexto sin tiempos\n"), 0);
+});
+
+test("uses the last cue rather than the first cue", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:00:01.000 --> 00:00:02.000",
+    "Primero",
+    "",
+    "00:10:00.000 --> 00:10:05.000",
+    "Último",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 605);
+});
