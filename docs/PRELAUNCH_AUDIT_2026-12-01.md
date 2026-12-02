@@ -292,3 +292,29 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - No aparece un dominio personalizado adicional adjunto a este proyecto de Vercel. El dominio que el propietario tiene por fuera de Vercel aún no se ha identificado ni conectado en la configuración consultada.
 - El último intento de despliegue de Producción que devolvió Vercel sigue `CANCELED`; la validación de GitHub Actions exitosa no publica ni actualiza el sitio.
 - No se asignó ningún dominio, no se cambió DNS y no se modificó ningún alias durante la consulta.
+
+
+## Diagnóstico de Vercel, rama de pagos y autenticación — 2 de diciembre de 2026
+
+### Vercel: error histórico del build
+
+- El último error de compilación consultado fue creado desde el commit antiguo `43c2ed16d4c8e5729650ecf12bf75505ef5ccbc6`. Vercel informa que TypeScript esperaba `paragraphs` en una sección legal que solo tenía `title` y `bullets`.
+- En `main`, la interfaz de `app/legal-page.tsx` ahora declara `paragraphs?: string[]` y renderiza la propiedad opcionalmente. El build de GitHub Actions para el código actualizado terminó SUCCESS en run #727.
+- La comparación entre el commit validado por CI `5283aa947009798768f5450d57a89ee505be544d` y `main` muestra cuatro commits posteriores, todos de documentación. Por tanto, el código de la aplicación en el último build de CI coincide con el código de la rama principal; no se debe tratar el error del commit viejo como un fallo del código actual.
+- La producción activa sigue siendo el deployment READY `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, desde el commit `731e51c96796c1b05ff767847d18f33543789b79`. La versión actual de `main` todavía no está desplegada.
+
+### Mercado Pago: protección incorporada solo a la rama experimental
+
+- PR #38 se fusionó mediante squash dentro de `feat/mercadopago-test-subscriptions`, no en `main`. Commit de resultado: `820b683c1adf061e85a318f41b07ced930f2770e`.
+- El cambio exige una referencia Supabase aislada para pruebas de Mercado Pago en todos los entornos, incluido desarrollo local. Los checks del commit de PR #38 antes de la fusión finalizaron SUCCESS. El commit de squash resultante no tiene todavía una ejecución CI propia registrada.
+- PR #35 sigue abierto hacia `main`. Tras la actualización de la rama, GitHub lo reporta `mergeable = false`, `mergeable_state = dirty`. La comparación de ramas indica que la rama experimental está 340 commits adelantada y 89 commits atrasada respecto a `main`, con base común `53e469ff8cf6cd3cd5e5adc4f01b13b44d25bbd1`.
+- No fusionar PR #35 ni migraciones Mercado Pago a Production. Resolver esta divergencia requiere una reconciliación de ramas y revisión de conflictos, seguida de CI y pruebas E2E aisladas.
+
+### Confirmación de correo: código revisado, ajuste de Auth externo pendiente
+
+- En `main`, el registro construye `emailRedirectTo` con la URL canónica `NEXT_PUBLIC_SITE_URL` y la ruta `/auth/confirm`. La ruta de confirmación delega en el mismo handler de `/auth/callback`, que soporta intercambio PKCE mediante `code` y verificación de token hash con los tipos OTP permitidos.
+- El entorno Vercel consultado tiene `NEXT_PUBLIC_SITE_URL=https://noir-vault-psi.vercel.app` configurado para Production, Preview y Development.
+- No fue posible consultar desde las herramientas conectadas la configuración privada de Supabase Auth `Site URL`, `Redirect URLs` ni el template actual de Confirm signup. Los logs unificados visibles tampoco incluyen una fuente de Auth independiente.
+- Por eso el error histórico de confirmación no está resuelto ni diagnosticado hasta verificar en Supabase Authentication → URL Configuration que el Site URL sea el host canónico y que esté permitido el callback exacto `https://noir-vault-psi.vercel.app/auth/confirm`. Si el template de correo es personalizado, debe usar `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` porque el `RedirectTo` enviado por NOIR VAULT ya incluye `/auth/confirm?next=...`; no se debe concatenar una segunda ruta `/auth/confirm`.
+
+- Referencias de documentación oficial: [Supabase Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates), [Supabase Next.js SSR tutorial](https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs).
