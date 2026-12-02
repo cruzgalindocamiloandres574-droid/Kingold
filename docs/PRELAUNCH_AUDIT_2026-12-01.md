@@ -360,3 +360,10 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Vercel no reportó errores de ejecución agrupados en las últimas 24 horas ni registros `error/fatal` en los últimos 50 minutos consultados.
 - La plantilla privada de correo y los Redirect URLs de Supabase Auth siguen pendientes de comprobar manualmente en el panel; las herramientas conectadas no exponen esa configuración.
 - No se modificaron tablas, usuarios, sesiones, RLS, datos de catálogo ni claves secretas.
+
+
+### Aclaración importante sobre cambios de variables Vercel
+- La modificación de alcance de las variables Stripe se aplica a **los próximos despliegues**, no retroactivamente al deployment que ya está publicado. Vercel documenta que los deployments anteriores conservan la instantánea de variables que recibieron al construirse; para aplicar el nuevo alcance se necesita un nuevo deploy.
+- El deployment antiguo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` fue inspeccionado en su código fuente. Sus rutas históricas de Checkout, Portal y Webhook aceptan únicamente claves con prefijo `sk_test_`/`rk_test_`; rechazan claves Live. Checkout requiere además al menos un título Premium con permisos comerciales verificados; la última comprobación del catálogo registró cero títulos elegibles. El nuevo código de `main` añade un bloqueo explícito para Vercel Production y exige una base Supabase aislada para pruebas.
+- Por tanto, la restricción de variables queda preparada para el siguiente despliegue, pero no debe describirse como eliminación instantánea de secretos de la instancia actualmente activa. No hay evidencia de cobros reales ni se ha habilitado Stripe Live.
+- Documentación oficial: https://vercel.com/docs/environment-variables y https://vercel.com/docs/environment-variables/managing-environment-variables.
