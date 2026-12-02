@@ -48,7 +48,7 @@ No habilites importaciones programadas al principio de la migración: los import
 ## Desarrollo local
 
 ```bash
-npm install
+npm ci
 cp .env.example .env.local
 npm run dev
 ```
