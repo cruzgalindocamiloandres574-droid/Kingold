@@ -236,3 +236,13 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - El alias público `noir-vault-psi.vercel.app` sigue asociado al deployment anterior `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, que continúa en estado `READY` y corresponde al commit `731e51c96796c1b05ff767847d18f33543789b79`. Esto confirma que el sitio existente sigue respondiendo desde una versión antigua; no confirma que los cambios actuales estén publicados.
 - La consulta de errores de ejecución de Vercel en Producción para las últimas 24 horas no encontró errores agrupados. Esto no sustituye una prueba funcional de registro, pagos ni reproducción.
 - No se generó un nuevo despliegue ni se modificó el alias, la configuración del proyecto o las variables de entorno durante esta inspección.
+
+
+## Ajustes de documentación de despliegue — 1 de diciembre de 2026
+
+- Se añadió `docs/NETLIFY_CONNECT_FROM_ANDROID.md`, guía de conexión desde teléfono y selección explícita del plan Free.
+- Se aclaró que la aplicación admite `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY` como credencial privada compatible del servidor.
+- Se actualizó el README para identificar Vercel Hobby como alojamiento heredado no apto para el lanzamiento comercial y señalar la migración preparada a Netlify.
+- Se mantienen desactivados los despliegues automáticos y las tareas programadas de importación durante la migración inicial.
+- Commits: `1ab73a5b1f854d1de45819e8a3383ed5c0ef2917`, `6ce2b557455208b01da6b3b1ab53e4786cc2b314` y `34e7fcf8315f3058e303561369ba91752b52a13e`.
+- Estos cambios son documentación únicamente; no contienen secretos ni modifican configuración de hosting, variables o bases de datos.
