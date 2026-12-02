@@ -43,6 +43,8 @@ El proyecto conserva configuración de Vercel por compatibilidad con el sitio he
 
 La migración comercial a Netlify está preparada pero todavía no conectada. Sigue `docs/NETLIFY_CONNECT_FROM_ANDROID.md` para enlazar el repositorio y `docs/NETLIFY_MIGRATION.md` para configurar variables, callbacks y pruebas posteriores. No marques el sitio como publicado hasta comprobar un despliegue correcto y ejecutar las pruebas de humo.
 
+**Plan de salida a producción:** consulta [`docs/RELEASE_PLAN.md`](docs/RELEASE_PLAN.md) para ver el orden de trabajo, el estado comprobado, los bloqueos, los criterios de cierre y las acciones que requieren acceso a las cuentas del propietario.
+
 No habilites importaciones programadas al principio de la migración: los importadores actuales necesitan lotes y límites de tiempo adaptados a Netlify Scheduled Functions. Usa el panel de administración hasta que esa adaptación se pruebe.
 
 ## Desarrollo local
