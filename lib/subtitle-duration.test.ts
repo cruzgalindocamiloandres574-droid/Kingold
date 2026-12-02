@@ -46,3 +46,13 @@ test("uses the last cue rather than the first cue", () => {
 
   assert.equal(getLastCueEndSeconds(vtt), 605);
 });
+test("recognizes the published partial Sintel subtitle end time", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:10:26.200 --> 00:10:29.800",
+    "Scales...",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 629.8);
+});
