@@ -258,3 +258,20 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se comprobó manualmente la lógica de cálculo con fixtures de 14:48, 1:00:01.500, y un último cue de 10:00:05. La ejecución Node de las pruebas y la compilación completa siguen pendientes del resultado de GitHub Actions para el commit final.
 - La corrección de cálculo no habilita automáticamente el archivo de subtítulos: la ruta sigue rechazando las pistas cuyo último cue cubra menos del 90% de 14:48 (umbral 13:19.2). La nota de código existente dice que el archivo actual de Commons termina en 10:29; si continúa así, seguirá bloqueado por estar incompleto.
 - No se modificó el catálogo, la base de datos, los permisos ni el estado de disponibilidad de títulos.
+
+
+## Subtítulos españoles parciales de Sintel — verificación y publicación transparente
+
+- Se verificó la página oficial de subtítulos TimedText de Wikimedia Commons y su historial. La versión actual contiene 26 cues; el primero comienza en 01:47.250 y el último termina en 10:29.800. El creador original indicado en el historial es `Neohitokiri~commonswiki`; la revisión visible más reciente es un traslado de página hecho por `JhsBot` el 11 de octubre de 2024.
+- La ficha de vídeo de Commons informa una duración total de 14 minutos y 48 segundos. El último cue cubre 629.8 segundos, aproximadamente el 70.9% del vídeo; no cubre el final.
+- La página de licencias de Wikimedia Commons aclara que el texto no estructurado de las páginas se licencia bajo CC BY-SA 4.0. La ruta de NOIR transforma el SRT a WebVTT, mantiene atribución al creador, enlaza fuente, historial y licencia, e indica la modificación de formato.
+- Cambio de comportamiento: la ruta `/api/subtitles/sintel` ya no presenta la pista parcial como una respuesta fallida ni como completa. Sirve el WebVTT si encuentra timestamps válidos y declara `X-Subtitle-Completeness: partial|complete` y `X-Subtitle-Last-Cue-Seconds`. La ficha del cortometraje la etiqueta `Español (parcial, hasta 10:30)`, avisa que no cubre los 14:48 y enlaza al SRT original.
+- Se conserva la validación: si no hay timestamps válidos, la ruta devuelve 422; si el contenido es parcial, se entrega solo con etiqueta explícita y atribución.
+- Se agregaron cinco pruebas al helper de duración, incluyendo el timestamp real 00:10:29.800. Las cinco pasaron localmente con Node.js 22. La ejecución de CI para el commit final `5283aa947009798768f5450d57a89ee505be544d` estaba en cola al registrar esta nota; falta su resultado final.
+- Fuentes consultadas:
+  - TimedText/SRT y último cue: https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt
+  - Historial y creador original: https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=history
+  - Duración original de 14:48: https://commons.wikimedia.org/wiki/File:Sintel_movie_-_Blender_Fondation.ogv
+  - Licencia del texto de Commons: https://commons.wikimedia.org/wiki/Commons:Licensing
+  - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- Estos cambios no modificaron archivos audiovisuales, contenido del catálogo, registros de Supabase, pagos ni el despliegue público. El alias de Producción sigue en la versión anterior hasta que exista un alojamiento comercial configurado y una compilación de despliegue verificada.
