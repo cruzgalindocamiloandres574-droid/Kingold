@@ -82,7 +82,7 @@ export async function GET() {
         "x-content-type-options": "nosniff",
         "x-subtitle-completeness": completeness,
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
-        Link: '<https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt>; rel="source", <https://creativecommons.org/licenses/by-sa/4.0/>; rel="license", <https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=history>; rel="history",',
+        Link: '<https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt>; rel="source", <https://creativecommons.org/licenses/by-sa/4.0/>; rel="license", <https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=history>; rel="history"',
       },
     });
   } catch (error) {
