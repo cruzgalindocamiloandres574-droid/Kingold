@@ -67,6 +67,7 @@ npm run test:subtitle-duration
 npm run test:auth-redirect
 npm run test:safe-external-embed
 npm run test:safe-media-url
+npm run test:premium-playback-readiness
 ```
 
 ## Variables de entorno
