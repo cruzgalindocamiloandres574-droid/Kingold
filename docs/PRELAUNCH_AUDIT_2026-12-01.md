@@ -552,3 +552,22 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Staging desde ese commit: `READY`.
 - Producción: todavía el deployment anterior, sin promoción ni cambio de alias.
 - Bloqueos restantes para lanzamiento real: conectar el repositorio a Netlify Free desde una cuenta del propietario; conocer el hostname final; actualizar en Supabase la URL permitida y la plantilla de confirmación; ejecutar pruebas de registro/login y reproducción en navegador autenticado; disponer de evidencia/licencias comerciales para títulos Premium. Stripe real sigue desactivado y no se contrató ningún plan.
+
+
+## Cobertura real de audio latino y subtítulos — consulta de solo lectura — 2 de diciembre de 2026
+
+- En `public.movies` hay 381 registros publicados.
+- 47 registros tienen el indicador `has_latin_spanish=true`; solo 10 de ellos tienen además un vídeo directo disponible en `video_url` o `fallback_video_url`.
+- 122 registros tienen metadatos de idiomas de audio; entre los registros publicados disponibles, 37 declaran `es-419` y 57 declaran algún idioma cuyo código empieza por `es`.
+- **No hay pistas alternativas reales en `audio_tracks` para ninguno de los registros publicados.** Los códigos de idioma son metadatos; no crean por sí solos un selector de doblajes ni una pista reproducible separada.
+- Solo 1 registro publicado contiene una pista en `subtitle_tracks` en la base de datos.
+- La revisión de interfaz encontró que la etiqueta anterior `Audio latino verificado` podía confundirse con una pista alternativa seleccionable. Se actualizó el reproductor para indicar que la ficha declara audio latino y que la reproducción usa la pista integrada de la fuente; para otros códigos de español, la interfaz aclara que el idioma se indica en la ficha y depende del proveedor.
+- Commit del copy: `baf41182368228a6d9542922d4ad0a232347472d`.
+- Staging: `dpl_ARAtxZp35sXy2BZdq4H8Mt7Sf6yp`, URL https://noir-vault-ep3qaycqr-cruzgalindocamiloandres574-8998.vercel.app, estado `READY`; Next.js compiló, validó tipos/lint y generó las 29 páginas estáticas y funciones serverless.
+- Se confirmó que Producción continúa sin cambios en `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` y `https://noir-vault-psi.vercel.app`.
+- No se importaron pistas nuevas ni se inventaron doblajes/subtítulos. Esta comprobación no modifica datos.
+
+### Corrección del commit actual
+- El commit funcional actual de `main` después del ajuste de idioma es `baf41182368228a6d9542922d4ad0a232347472d`; el staging READY asociado es el anterior.
+- CI #758 continúa siendo la ejecución verde del código de catálogo/media y pruebas; el cambio de copy posterior fue validado por el build de Vercel staging, no por una nueva ejecución GitHub Actions.
+- No hay evidencia todavía de una prueba funcional en un navegador autenticado para reproductor, login o administración.
