@@ -571,3 +571,49 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - El commit funcional actual de `main` después del ajuste de idioma es `baf41182368228a6d9542922d4ad0a232347472d`; el staging READY asociado es el anterior.
 - CI #758 continúa siendo la ejecución verde del código de catálogo/media y pruebas; el cambio de copy posterior fue validado por el build de Vercel staging, no por una nueva ejecución GitHub Actions.
 - No hay evidencia todavía de una prueba funcional en un navegador autenticado para reproductor, login o administración.
+
+
+## Idiomas y cobertura real del catálogo reproducible — 2 de diciembre de 2026
+
+### Datos de audio y subtítulos
+- Consulta directa de solo lectura en `public.movies`:
+  - 381 registros publicados.
+  - 47 fichas con `has_latin_spanish=true`.
+  - De esas 47, 10 tienen además fuente de vídeo directa y disponible.
+  - 122 fichas incluyen metadatos `audio_languages`; 37 disponibles declaran `es-419`, y 57 disponibles declaran un idioma con prefijo `es`.
+  - 0 fichas publicadas tienen pistas alternativas en `audio_tracks`.
+  - 1 ficha publicada tiene una pista en `subtitle_tracks`.
+- `audio_languages` y `has_latin_spanish` son datos de catálogo, no archivos de audio ni pistas seleccionables. Se corrigió el texto del reproductor para decir que la ficha declara el idioma y que se utiliza la pista integrada del vídeo. No se promete un selector de doblaje separado.
+- Commit de copy: `baf41182368228a6d9542922d4ad0a232347472d`.
+- Staging READY desde ese commit: `dpl_ARAtxZp35sXy2BZdq4H8Mt7Sf6yp`, URL https://noir-vault-ep3qaycqr-cruzgalindocamiloandres574-8998.vercel.app. Build de Next.js, comprobación de tipos/lint y 29 páginas estáticas completados.
+
+### Fuentes disponibles por sección
+Consulta de solo lectura para los 254 registros publicados con `status='available'`:
+| Sección | Disponibles | Vídeo directo | Embed permitido | Enlace de lector/proveedor |
+|---|---:|---:|---:|---:|
+| Anime | 23 | 0 | 0 | 23 |
+| Audiolibros | 3 | 0 | 0 | 3 |
+| Conciertos | 2 | 2 | 0 | 2 |
+| Documentales | 48 | 44 | 4 | 46 |
+| Manga | 2 | 0 | 0 | 2 |
+| Películas | 23 | 4 | 3 | 20 |
+| Podcasts | 6 | 0 | 0 | 6 |
+| Series | 12 | 11 | 1 | 1 |
+| Cortos | 135 | 123 | 12 | 56 |
+
+- Los totales por columnas de vídeo directo y embeds pueden superponerse en una ficha; el API y la interfaz aplican sus verificadores por separado.
+- Los registros con enlaces de lector/proveedor no se presentan como archivos de vídeo alojados por NOIR VAULT. Los formatos multimedia directos se limitan a MP4/WebM y audio MP3/M4A/M4B/OGG/OPUS/WAV.
+- Para ofrecer archivos o pistas nuevas dentro de NOIR VAULT hacen falta fuentes autorizadas, derechos y URLs reales de esos medios. No se generaron archivos ficticios ni se modificó la base.
+
+### Última validación de staging y Producción
+- La nueva UI de idioma está validada por Vercel staging `dpl_ARAtxZp35sXy2BZdq4H8Mt7Sf6yp`, estado `READY`.
+- Producción continúa sin cambios en `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `https://noir-vault-psi.vercel.app`.
+- Vercel no reportó errores runtime agrupados en los últimos 30 minutos consultados; no había logs de error/fatal de Preview en ese intervalo. Esto no sustituye pruebas de navegador autenticado.
+- No se crearon cuentas de prueba, no se modificaron usuarios/tablas/RLS, no se habilitó Stripe Live y no se cambiaron los dominios.
+
+### Pendientes externos que impiden declarar terminado el lanzamiento
+- La conexión OAuth GitHub → Netlify Free requiere autorización desde la cuenta del propietario. Netlify no está conectado a las herramientas disponibles.
+- Aún falta el hostname final Netlify para configurar Site URL/Redirect URLs y el template de confirmación de Supabase Auth.
+- SSO de Preview permanece habilitado y staging apunta a Supabase Producción; por seguridad no se eludió SSO ni se usó Preview para crear usuarios de prueba.
+- Faltan pruebas E2E en navegador autorizado de registro/login, administración, catálogo, reproducción HTML5 y embeds externos.
+- El catálogo Premium comercialmente verificado sigue en 0; checkout permanece bloqueado y no hay cobros reales.
