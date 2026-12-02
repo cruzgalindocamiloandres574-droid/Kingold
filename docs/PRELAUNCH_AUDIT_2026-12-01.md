@@ -678,3 +678,13 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
 - La validación previa a la fusión, GitHub Actions #765, y la ejecución posterior a la fusión en `main`, #766 (run `46896676501`), terminaron `success`. Ambas ejecutaron instalación, build/TypeScript, ESLint y las cinco suites automatizadas.
 - La alerta anterior de SWC/lockfile corresponde a builds de staging anteriores a la incorporación del archivo. Aún hace falta un nuevo build Preview autorizado para confirmar que Vercel ya no emite esa advertencia; no se creó ese deploy en esta operación.
 - Producción Vercel continúa en `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `https://noir-vault-psi.vercel.app`. No se promovió ni se publicó una nueva versión.
+
+## Cierre estricto del contador Premium y smoke test de staging — 2 de diciembre de 2026
+
+- La PR #53 se fusionó en `main` mediante `ff1339db78f2fee8d04c5eef66ca0d626a24cf4b`.
+- `getPremiumCatalogReadiness()` ya no cuenta cualquier URL HTTPS como reproducción válida. Consulta los registros candidatos que tienen metadatos de derechos comerciales y posibles fuentes multimedia, y valida las URLs con los mismos allowlists del catálogo/reproductor: vídeo HTTPS MP4/WebM, audio HTTPS en formatos soportados y embeds HTTPS únicamente de YouTube no-cookie, Vimeo Player o Archive.org.
+- La comprobación examina todas las pistas de audio, no solo la primera. Se añadió `lib/premium-playback-readiness.test.ts` con cinco pruebas. Las cinco pasaron con Node.js 22 en una ejecución aislada; la compilación Vercel de la rama también pasó TypeScript, lint y generación de 29 páginas.
+- Deployment de staging listo: `dpl_8UHJZmNgxDc6FbQzLF22tyAnMAT4`, URL `https://noir-vault-4ptcw2rl4-cruzgalindocamiloandres574-8998.vercel.app`, código de la rama de la PR. La protección SSO de Preview sigue activada.
+- Smoke tests HTTP en staging: home 200; `/confirmar-correo` 200; `/api/catalog?page=1` 200; ficha de Caminandes 3: Llamigos 200. El GET de `/api/checkout` devuelve 503 porque Preview no tiene una clave secreta de servidor de Supabase y apunta al proyecto de Producción, no a una base aislada. Es el bloqueo esperado: no se deben copiar claves de Producción a Preview ni habilitar Stripe Test hasta preparar un Supabase separado.
+- GitHub Actions no había creado todavía una ejecución para el commit de fusión #53 al momento de esta anotación. Por eso no se declara una CI verde para este cambio: la evidencia disponible es la compilación Vercel lista y las cinco pruebas ejecutadas aparte.
+- No se modificó Supabase, no se agregaron secretos, no se configuraron cargos y no se promovió el staging. Producción Vercel permanece separada y sin cambios.
