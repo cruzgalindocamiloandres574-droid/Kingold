@@ -12,7 +12,7 @@
 - La base de datos Supabase está alojada en la región `us-west-2` (Estados Unidos). Debe analizarse la transferencia/transmisión internacional de datos, los encargados, contratos y garantías aplicables.
 - El sitio muestra una cifra de COP 20.000/mes como precio proyectado; no debe presentarse como oferta vinculante hasta aprobar condiciones, impuestos, renovación, cancelación y prestación.
 - Stripe permanece en modo de prueba y el checkout está cerrado mientras no haya contenido Premium con derechos comerciales verificados.
-- En el árbol de rutas revisado no existen páginas públicas de privacidad, términos/condiciones, retracto o contacto.
+- El árbol de rutas actual sí incluye páginas provisionales de privacidad, términos, aviso legal y contacto. Están marcadas `noindex, nofollow` y explican expresamente que no son políticas ni condiciones definitivas. No existe una página independiente de retracto y las condiciones legales/comerciales completas siguen pendientes; no deben considerarse listas para contratar.
 
 ## Datos reales que debe aportar el responsable antes de publicar
 
