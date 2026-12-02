@@ -2,7 +2,13 @@ export const LIBRIVOX_IMPORT_BATCH_SIZE = 100;
 
 export type LibriVoxBook = Record<string, unknown>;
 
-export function parseLibriVoxBooks(responseText: string): LibriVoxBook[] {
+export type LibriVoxImportPage = {
+  books: LibriVoxBook[];
+  fetchedCount: number;
+  skippedInvalidCount: number;
+};
+
+export function parseLibriVoxBooks(responseText: string): LibriVoxImportPage {
   let payload: unknown;
   try {
     payload = JSON.parse(responseText);
@@ -21,11 +27,24 @@ export function parseLibriVoxBooks(responseText: string): LibriVoxBook[] {
     throw new Error("LibriVox API no devolvió una lista válida de audiolibros.");
   }
 
-  if (books.some((book) => !book || typeof book !== "object" || Array.isArray(book))) {
-    throw new Error("LibriVox API devolvió un registro de audiolibro no válido.");
+  const validBooks: LibriVoxBook[] = [];
+  let skippedInvalidCount = 0;
+  for (const book of books) {
+    if (!book || typeof book !== "object" || Array.isArray(book)) {
+      skippedInvalidCount += 1;
+      continue;
+    }
+    validBooks.push(book as LibriVoxBook);
   }
 
-  return books as LibriVoxBook[];
+  // Keep the raw page length separately from the valid records. The provider's
+  // offset is based on fetched entries, including malformed ones, so the sync
+  // can skip isolated bad records without retrying the same page forever.
+  return {
+    books: validBooks,
+    fetchedCount: books.length,
+    skippedInvalidCount,
+  };
 }
 
 export function formatLibriVoxHttpError(status: number, responseText: string): string {
