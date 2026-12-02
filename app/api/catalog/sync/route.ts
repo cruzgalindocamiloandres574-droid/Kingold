@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
+import { formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks } from "@/lib/librivox-import-response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -80,7 +81,7 @@ async function fetchCommonsImages(titles: string[]) {
 
 
 const LIBRIVOX_SOURCE = "librivox";
-const LIBRIVOX_BATCH_SIZE = 100;
+
 
 
 
@@ -153,7 +154,7 @@ async function runCatalogSync(request: NextRequest) {
         format: "json",
         coverart: "1",
         fields: "{id,title,description,language,copyright_year,num_sections,url_rss,url_zip_file,url_librivox,totaltime,totaltimesecs,authors,coverart_jpg,coverart_thumbnail}",
-        limit: String(LIBRIVOX_BATCH_SIZE),
+        limit: String(LIBRIVOX_IMPORT_BATCH_SIZE),
         offset: String(offset),
         sort_order: "asc",
       });
@@ -164,16 +165,9 @@ async function runCatalogSync(request: NextRequest) {
       });
       const responseText = await response.text();
       if (!response.ok) {
-        const detail = responseText.replace(/\s+/g, " ").slice(0, 240);
-        throw new Error("LibriVox API status " + response.status + (detail ? " · " + detail : ""));
+        throw new Error(formatLibriVoxHttpError(response.status, responseText));
       }
-      let payload: { books?: unknown };
-      try {
-        payload = JSON.parse(responseText) as { books?: unknown };
-      } catch {
-        throw new Error("LibriVox API devolvió una respuesta JSON no válida.");
-      }
-      const books = Array.isArray(payload.books) ? payload.books : [];
+      const books = parseLibriVoxBooks(responseText);
       const cleanUrl = (value: unknown, host: string) => {
         if (typeof value !== "string") return null;
         try {
@@ -247,7 +241,7 @@ async function runCatalogSync(request: NextRequest) {
         if (inserted.error) throw inserted.error;
       }
       const nextOffset = offset + books.length;
-      const complete = books.length < LIBRIVOX_BATCH_SIZE;
+      const complete = books.length < LIBRIVOX_IMPORT_BATCH_SIZE;
       console.info("[catalog-sync:librivox] batch processed", {
         fetched: books.length,
         inserted: newRows.length,

@@ -6,13 +6,11 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "supabase/**"
   pull_request:
     branches: [main]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "supabase/**"
 
 # Keep only the newest validation run for the same branch.
 concurrency:
@@ -54,3 +52,6 @@ jobs:
 
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
+
+      - name: Test LibriVox import response validation
+        run: npm run test:librivox-import
