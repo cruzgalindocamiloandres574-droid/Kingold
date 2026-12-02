@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,13 +13,28 @@ const SAFE_EXTERNAL_EMBED_FILTER = [
   "content_metadata->>external_embed_url.like.https://player.vimeo.com/video/%",
   "content_metadata->>external_embed_url.like.https://archive.org/embed/%",
 ].join(",");
-const PLAYABLE_MEDIA_FILTER = [
-  "video_url.not.is.null",
-  "fallback_video_url.not.is.null",
-  "audio_url.not.is.null",
-  "audio_tracks->0->>url.not.is.null",
-  SAFE_EXTERNAL_EMBED_FILTER,
+const DIRECT_VIDEO_FILTER = [
+  "video_url.ilike.%.mp4%",
+  "video_url.ilike.%.webm%",
+  "fallback_video_url.ilike.%.mp4%",
+  "fallback_video_url.ilike.%.webm%",
 ].join(",");
+const DIRECT_AUDIO_FILTER = [
+  "audio_url.ilike.%.mp3%",
+  "audio_url.ilike.%.m4a%",
+  "audio_url.ilike.%.m4b%",
+  "audio_url.ilike.%.ogg%",
+  "audio_url.ilike.%.opus%",
+  "audio_url.ilike.%.wav%",
+  "audio_tracks->0->>url.ilike.%.mp3%",
+  "audio_tracks->0->>url.ilike.%.m4a%",
+  "audio_tracks->0->>url.ilike.%.m4b%",
+  "audio_tracks->0->>url.ilike.%.ogg%",
+  "audio_tracks->0->>url.ilike.%.opus%",
+  "audio_tracks->0->>url.ilike.%.wav%",
+].join(",");
+const DIRECT_MEDIA_FILTER = [DIRECT_VIDEO_FILTER, DIRECT_AUDIO_FILTER].join(",");
+const PLAYABLE_MEDIA_FILTER = [DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(",");
 const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,poster_url,backdrop_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_number,episode_number,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,status,original_language,vote_average,popularity,runtime_minutes,release_date,audio_tracks,subtitle_tracks,audio_languages,has_latin_spanish,catalog_source,requires_premium";
 
 const PRIVATE_CATALOG_HEADERS = {
@@ -65,11 +81,13 @@ export async function GET(request: NextRequest) {
         ? row.content_metadata as Record<string, unknown>
         : null;
       const safeEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
-      const hasInternalMedia = Boolean(row && (
-        row.video_url || row.fallback_video_url || row.audio_url ||
-        (Array.isArray(row.audio_tracks) && row.audio_tracks.length > 0) ||
-        safeEmbedUrl
+      const hasDirectVideo = Boolean(getSafeVideoUrl(row?.video_url) || getSafeVideoUrl(row?.fallback_video_url));
+      const hasDirectAudio = Boolean(getSafeAudioUrl(row?.audio_url) || (
+        Array.isArray(row?.audio_tracks) && row.audio_tracks.some((track) =>
+          Boolean(track && typeof track === "object" && "url" in track && getSafeAudioUrl((track as {url:unknown}).url))
+        )
       ));
+      const hasInternalMedia = Boolean(row && (hasDirectVideo || hasDirectAudio || safeEmbedUrl));
       const hasExternalReader = Boolean(row?.reader_url && !hasInternalMedia);
       return NextResponse.json({
         results: row ? [row] : [],
@@ -158,16 +176,9 @@ export async function GET(request: NextRequest) {
     const [totalResult, availableResult, internalResult, embedResult, externalResult, upcomingResult, pendingResult] = await Promise.all([
       totalQuery,
       countByStatus("available")
-        .or([
-          "video_url.not.is.null",
-          "fallback_video_url.not.is.null",
-          "audio_url.not.is.null",
-          "audio_tracks->0->>url.not.is.null",
-          "reader_url.not.is.null",
-          SAFE_EXTERNAL_EMBED_FILTER,
-        ].join(",")),
+        .or([DIRECT_MEDIA_FILTER, "reader_url.not.is.null", SAFE_EXTERNAL_EMBED_FILTER].join(",")),
       countByStatus("available")
-        .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null"),
+        .or(DIRECT_MEDIA_FILTER),
       countByStatus("available")
         .is("video_url", null)
         .is("fallback_video_url", null)
