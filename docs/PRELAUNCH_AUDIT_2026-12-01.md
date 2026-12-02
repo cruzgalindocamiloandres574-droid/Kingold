@@ -387,3 +387,21 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Investigación actual de Netlify: el plan Free permite proyectos comerciales y contiene 300 créditos mensuales con límite duro; no permite recargar automáticamente. Netlify debe servir la aplicación y sus funciones, no los archivos de películas/episodios como CDN de medios. Mantener medios autorizados en proveedor/CDN especializado.
 - Enlaces oficiales consultados: https://www.netlify.com/platform/ ; https://docs.netlify.com/manage/accounts-and-billing/billing/credit-based-pricing-plans/ ; https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/ ; https://www.netlify.com/legal/acceptable-use-policy/ .
 - Netlify todavía no está conectado a la cuenta ni al repositorio. La conexión OAuth desde Android y la comprobación de la URL Netlify asignada siguen siendo pasos externos pendientes.
+
+
+## Recuento de catálogo y condición de membresía — consulta directa Supabase — 1 de diciembre de 2026 (noche, Colombia)
+
+- Consulta de solo lectura sobre `public.movies` en el proyecto de Producción `ptnmewclkvgbzfrlvdow`:
+  - Registros totales en `movies`: **385**.
+  - Publicados y disponibles: **254**.
+  - Publicados/disponibles con `requires_premium=true`: **0**.
+  - Premium con permiso comercial explícito, base/licencia/evidencia HTTPS y fuente HTTPS elegible: **0**.
+- La membresía permanece cerrada por falta de contenido Premium con derechos y evidencia verificados. No se creó ni publicó ningún precio de cobro nuevo ni se habilitó checkout.
+- La consulta fue de solo lectura; no modificó registros ni políticas.
+
+## Verificación de no-promoción a Producción tras staging — 1 de diciembre de 2026
+
+- El historial reciente de Vercel sigue identificando `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` como deployment READY de Producción para `noir-vault-psi.vercel.app`.
+- El deployment nuevo `dpl_5JFq4jkk8fxCpFr8JfjsW5yANdKz` es únicamente `staging` y está `READY`; no reemplazó el host de Producción.
+- Los seis commits posteriores al código validado solo modifican `netlify.toml` y documentación. No introducen cambios de aplicación tras el build de autenticación validado.
+- El estado combinado de commit para el cambio Netlify no expuso checks de estado a través del endpoint de GitHub consultado. No se declara un nuevo run CI para `netlify.toml`; el código funcional ya está cubierto por el run #730 exitoso.
