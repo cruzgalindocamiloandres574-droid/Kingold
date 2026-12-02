@@ -179,3 +179,21 @@ NOIR VAULT estará **lista para subir** cuando todos los puntos de la sección 6
 - La página SSR muestra placeholders del catálogo mientras hidrata el cliente. El fetch HTTP no ejecuta JavaScript interactivo: sigue pendiente probar visualmente búsqueda, filtros, ficha, reproductor y cuenta en un navegador real, especialmente Android.
 - GitHub Actions sigue sin reportar ejecuciones ni checks asociados al head de esta PR. No se declara CI Actions verde ni se fusiona todavía. La validación disponible es Vercel build más 7/7 pruebas dirigidas.
 - El SSO de Preview permanece habilitado. Se restauró la regla del proyecto que evita despliegues automáticos desde Git (`commandForIgnoringBuildStep=exit 0`). La vista nueva es solo staging: no se promocionó a producción, no se tocó DNS, Supabase ni pagos.
+
+
+## Desglose de reproducción visible en el catálogo de staging — 2 de diciembre de 2026
+
+Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vista de staging, conservando las reglas RLS del proyecto conectado:
+
+| Formato | Fichas con fuente interna reconocida por la API |
+|---|---:|
+| Películas | 3 |
+| Series | 11 |
+| Anime | 0 |
+| Documentales | 43 |
+| Cortometrajes | 116 |
+
+- El catálogo visible total de la misma API es 352 fichas; 226 figuran como disponibles, 175 como medio integrado y 51 como enlace externo, 4 próximas y 122 pendientes.
+- El filtro `audio=latin` devuelve 47 fichas marcadas con `has_latin_spanish`; ese dato es una marca de catálogo y **no prueba** que exista una pista de audio latino reproducible. No se ha certificado un número de pistas latinas reales.
+- Estos contadores son resultados del filtro de API y la sesión/RLS actual; no equivalen a una auditoría de licencia ni a una prueba de reproducción completa.
+- La primera publicación debe rotular cada ficha según su acceso real. No anunciar todas las 352 como películas reproducibles: películas con fuente interna reconocida son 3; el grueso de las fuentes internas visibles está en cortometrajes y documentales.
