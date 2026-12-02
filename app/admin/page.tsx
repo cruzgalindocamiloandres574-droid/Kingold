@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
 function isHttpsUrl(value:unknown):boolean{
  if(typeof value!=="string"||!value.trim())return false;
@@ -15,7 +16,7 @@ function canMarkPremium(movie:Movie):boolean{
  const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
  const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
  const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&isHttpsUrl((track as {url:unknown}).url)));
- const mediaSource=[movie.video_url,movie.fallback_video_url,movie.audio_url].some(isHttpsUrl)||Boolean(getSafeExternalEmbedUrl(metadata.external_embed_url))||audioTrackSource;
+ const mediaSource=Boolean(getSafeVideoUrl(movie.video_url)||getSafeVideoUrl(movie.fallback_video_url)||getSafeAudioUrl(movie.audio_url)||getSafeExternalEmbedUrl(metadata.external_embed_url)||audioTrackSource);
  return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
 }
 const PAGE_SIZE=50;
@@ -46,6 +47,15 @@ export default function AdminPage(){
     setMessage("La fuente de "+label+" debe ser una URL HTTPS válida.");
     return;
    }
+  }
+
+  if(form.video_url.trim()&&!getSafeVideoUrl(form.video_url)){
+   setMessage("El vídeo debe ser un archivo HTTPS MP4 o WebM directo, no una página web.");
+   return;
+  }
+  if(form.audio_url.trim()&&!getSafeAudioUrl(form.audio_url)){
+   setMessage("El audio debe ser un archivo HTTPS MP3, M4A, M4B, OGG, OPUS o WAV directo.");
+   return;
   }
 
   if(form.external_embed_url.trim()&&!getSafeExternalEmbedUrl(form.external_embed_url)){
@@ -91,12 +101,12 @@ export default function AdminPage(){
 
   const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.filter((track:unknown)=>{
    if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return false;
-   try{return new URL(track.url).protocol==="https:";}catch{return false;}
+   return Boolean(getSafeAudioUrl(track.url));
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
   const embedUrl=form.external_embed_url.trim();
   const safeEmbedUrl=getSafeExternalEmbedUrl(embedUrl);
-  const hasInternalMediaSource=Boolean(form.video_url.trim()||form.audio_url.trim()||safeEmbedUrl||hasPlayableAudioTrack);
+  const hasInternalMediaSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||safeEmbedUrl||hasPlayableAudioTrack);
   if(form.requires_premium&&(
    !form.published||
    form.status!=="available"||
