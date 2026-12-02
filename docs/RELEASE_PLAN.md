@@ -1,0 +1,148 @@
+# Plan de lanzamiento — NOIR VAULT
+
+**Actualizado:** 2 de diciembre de 2026  
+**Objetivo:** preparar una primera publicación estable, segura y sin gastos nuevos. Este documento ordena el trabajo; no afirma que el sitio ya esté publicado ni que todos los contenidos tengan autorización.
+
+## 1. Decisión de producto para la primera publicación
+
+NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción de contenidos con fuentes y permisos comprobados. La primera versión debe priorizar estabilidad y claridad sobre el tamaño anunciado del catálogo.
+
+### Incluido en la primera versión
+
+- Portada premium, navegación y catálogo por formatos.
+- Películas, series, anime, documentales, cortometrajes, podcasts, manga, audiolibros y conciertos, mostrando solo las secciones que tengan fichas reales.
+- Búsqueda, filtros y fichas con descripción, créditos, procedencia y estado de disponibilidad.
+- Cuenta de usuario, biblioteca personal y progreso de reproducción.
+- Reproductor para fuentes compatibles y autorizadas; enlaces oficiales externos cuando la reproducción dentro de NOIR VAULT no esté habilitada.
+- Panel de administración para mantener fichas y metadatos.
+- Audio latino únicamente cuando exista una pista real verificada. Un campo de idioma no demuestra que haya una pista disponible.
+
+### No prometer en la primera versión
+
+- 10.000 títulos por sección ni un catálogo de ese tamaño sin importación, revisión y derechos acreditados.
+- Que todas las fichas se reproducen directamente en NOIR VAULT.
+- Que todo el catálogo tiene audio latino, doblaje o subtítulos completos.
+- Que una URL HTTPS, una ficha en Wikidata o una grabación de dominio público en otro país concede derechos comerciales en Colombia.
+- Membresías Premium cobrables, disponibilidad 24/7, DRM, transcodificación propia o distribución de vídeo a gran escala.
+
+## 2. Estado comprobado del proyecto
+
+| Área | Estado | Decisión |
+|---|---|---|
+| Código y repositorio | Cambios recientes integrados en `main`; las mejoras de importación LibriVox y ritmo del panel están fusionadas en PR #54 y #55 | Continuar sobre `main`; no reconstruir el proyecto desde cero |
+| Build y CI | GitHub Actions #766 validó instalación, build, lint y pruebas del commit de lockfile. Las mejoras posteriores de LibriVox se validaron en staging antes de fusionarse, pero no se confirmó una ejecución CI posterior para cada commit fusionado | Ejecutar CI de nuevo sobre el HEAD actual antes de publicar |
+| Staging | Hay vistas previas Vercel `READY` con SSO activado; la vista previa de PR #55 pasó build, tipos, lint y generación de páginas | Usar solo como previsualización protegida; no equivale a producción |
+| Producción Vercel | El alias `noir-vault-psi.vercel.app` continúa en un deployment anterior, commit `731e51c96796c1b05ff767847d18f33543789b79` | No promoverlo ni cambiar DNS durante esta fase |
+| Netlify | La configuración y las guías existen, pero no se ha confirmado un sitio Netlify conectado ni publicado | Es el alojamiento candidato; falta autorización de GitHub desde la cuenta del propietario |
+| Supabase | Proyecto de producción existente, con RLS habilitado en las tablas públicas revisadas | No reutilizar la base productiva para pruebas destructivas o de pagos |
+| Autenticación | El código contempla confirmación y recuperación; siguen pendientes el template de correo y Redirect URLs en el panel de Supabase, además de una prueba real | No declarar registro completo hasta probar el correo en el hostname final |
+| Catálogo | Existen fichas y varios formatos; las cantidades de API, base de datos y contenido reproducible no son equivalentes | Mostrar contadores reales y estados por ficha; no inflar cifras |
+| Reproductor | Hay allowlists de fuentes y validaciones; falta prueba manual de reproducción completa en Android y escritorio para cada tipo de proveedor relevante | Activar solo fuentes probadas y con derechos verificados |
+| Derechos | Los metadatos ayudan a documentar origen/licencia, pero no sustituyen contratos ni revisión territorial | Revisar cada obra y sus componentes antes de habilitar exhibición comercial |
+| Premium | Última comprobación disponible: cero títulos Premium elegibles | Mantener Checkout cerrado |
+| Stripe | Las pruebas requieren una base Supabase aislada; Stripe Live permanece desactivado | No configurar ni ejecutar cobros |
+| Legal y contacto | Hay páginas provisionales; faltan datos reales del operador y revisión final de privacidad, términos, cancelaciones, pagos y reclamaciones | No publicar condiciones legales inventadas |
+| Importaciones programadas | Los Cron existentes son específicos de Vercel; no se migran automáticamente a Netlify | Mantener importación manual desde el panel al inicio |
+
+## 3. Ruta de trabajo en orden obligatorio
+
+### Fase A — Cerrar y validar el código
+
+1. Mantener `main` como única rama candidata para la primera publicación.
+2. Ejecutar GitHub Actions en el HEAD actual y resolver cualquier fallo de build, TypeScript, ESLint o pruebas.
+3. Revisar que el lockfile y los scripts de prueba correspondan a los tests actuales.
+4. Confirmar que las rutas públicas, catálogo, fichas, login, biblioteca, cuenta y panel no expongan errores.
+5. Mantener SSO en las vistas previas y no promover una vista previa directamente a producción.
+
+**Criterio de salida:** CI verde en el commit exacto que se va a publicar y una vista previa nueva compilada desde ese mismo código.
+
+### Fase B — Dejar el catálogo publicable
+
+1. Separar visualmente títulos reproducibles, enlaces externos, próximos y pendientes.
+2. Verificar cada fuente audiovisual y su disponibilidad real; no basta con que el enlace responda o use HTTPS.
+3. Confirmar licencia, autorización comercial, territorio, atribución y condiciones de cada película, episodio, imagen, pista de audio y subtítulo.
+4. Mantener desactivada la reproducción interna cuando falte una prueba o autorización.
+5. Corregir fichas incompletas y eliminar duplicados o registros sin información útil.
+6. Importar metadatos por lotes moderados. La importación LibriVox ahora usa lotes de 100 y una pausa entre lotes; el primer lote aún debe probarse en un entorno aislado antes de continuar.
+7. No activar Cron en Netlify en la primera publicación; primero hay que adaptar y medir los tiempos de ejecución.
+
+**Criterio de salida:** lista de títulos autorizados y reproducidos completamente en dispositivos reales; los demás siguen identificados como externos, próximos o pendientes.
+
+### Fase C — Completar cuentas y administración
+
+1. Configurar el Site URL y los Redirect URLs exactos de Supabase para el hostname definitivo.
+2. Corregir/verificar la plantilla de confirmación de correo para que use el destino recibido y el token hash correctamente.
+3. Probar registro, confirmación, inicio y cierre de sesión, recuperación y cambio de contraseña con una cuenta de prueba.
+4. Probar que una cuenta normal no pueda abrir el panel ni escribir en el catálogo.
+5. Probar con la cuenta administradora la edición de fichas y la importación manual.
+6. Verificar que biblioteca y progreso de un usuario no sean visibles para otro.
+
+**Criterio de salida:** recorrido real completo de autenticación y control de acceso; no basta con que las páginas devuelvan HTTP 200.
+
+### Fase D — Preparar hosting y dominio
+
+1. El propietario conecta GitHub a Netlify y autoriza solo el repositorio `Kingold`.
+2. Seleccionar el plan Free y no añadir complementos, upgrades, créditos automáticos ni servicios pagos.
+3. Crear el sitio desde `main`; conservar `netlify.toml`, Node.js 22 y `npm run build`.
+4. Antes del primer despliegue utilizable, configurar en Netlify las variables públicas de Supabase y la clave privada server-side correspondiente. Nunca copiar secretos al repositorio ni al chat.
+5. Fijar `NEXT_PUBLIC_SITE_URL` al hostname HTTPS asignado y configurar Supabase Auth con ese hostname.
+6. Ejecutar las pruebas de humo sobre la URL Netlify.
+7. Identificar el dominio propio que ya posee el propietario y conectarlo solo después de confirmar el hostname exacto, HTTPS y callbacks.
+8. Mantener Vercel como referencia de rollback hasta que Netlify pase todos los controles.
+
+**Criterio de salida:** despliegue Netlify correcto, variables presentes, rutas y autenticación comprobadas y dominio HTTPS funcionando. Conectar GitHub por sí solo no significa que el sitio esté listo.
+
+### Fase E — Habilitar pagos solo en una etapa posterior
+
+1. Crear/confirmar una base Supabase aislada para pruebas sin afectar Production y sin incurrir en costes no autorizados.
+2. Probar Checkout, webhook firmado, duplicados, suscripción, cancelación y portal con Stripe Test.
+3. Revisar derechos comerciales del catálogo Premium, identidad del operador, impuestos, políticas y condiciones de alojamiento.
+4. Verificar que el control Premium proteja todas las rutas y medios, no solo el botón de pago.
+5. Solicitar autorización expresa antes de cualquier clave Live, cargo o servicio de pago.
+
+**Criterio de salida:** E2E en entorno aislado, elegibilidad Premium real, revisión legal/comercial y autorización explícita. Hasta entonces, Stripe Live, Mercado Pago y la venta de membresías permanecen apagados.
+
+## 4. Acciones externas que no puede completar el repositorio por sí solo
+
+Estas acciones requieren entrar en las cuentas del propietario; no se deben simular ni sustituir con cambios de código:
+
+- Autorizar Netlify desde GitHub para el repositorio `Kingold` y compartir el hostname que Netlify asigne.
+- Introducir las variables de entorno en el panel de Netlify sin exponer sus valores.
+- Ajustar Site URL, Redirect URLs y plantilla de correo en Supabase.
+- Facilitar el hostname exacto del dominio propio cuando llegue el momento de conectarlo.
+- Confirmar los datos reales del operador para las páginas legales y de contacto.
+- Completar las pruebas que requieren abrir el correo real, navegar como usuario normal/administrador y reproducir medios en Android.
+
+No enviar claves, contraseñas, códigos de autenticación ni secretos por el chat o en capturas.
+
+## 5. Cambios que quedan expresamente bloqueados
+
+- No activar Stripe Live ni Mercado Pago.
+- No fusionar la PR #35 de Mercado Pago: la rama está divergente de `main` y requiere reconciliación y revisión independiente.
+- No usar la base de producción para ensayar webhooks, migraciones o importaciones de prueba.
+- No desplegar ni cambiar DNS sobre la producción heredada de Vercel.
+- No habilitar importaciones programadas en Netlify antes de adaptar y probar sus límites.
+- No alojar archivos de películas/episodios en Netlify ni asumir que funciona como CDN de streaming.
+- No anunciar una biblioteca Premium ni vender acceso a material sin derechos verificados.
+
+## 6. Lista de cierre de publicación
+
+- [ ] CI verde en el commit exacto de release.
+- [ ] Vista previa nueva desde ese mismo commit.
+- [ ] Netlify conectado desde la cuenta del propietario en plan Free.
+- [ ] Variables de entorno configuradas de forma segura.
+- [ ] Site URL, callbacks y correo de Supabase probados.
+- [ ] Home, navegación, búsqueda, filtros y fichas comprobados.
+- [ ] Panel y permisos probados con cuentas distintas.
+- [ ] Biblioteca y progreso aislados por usuario.
+- [ ] Reproducción completa validada en Android y escritorio para cada fuente habilitada.
+- [ ] Derechos y atribuciones revisados para cada contenido habilitado.
+- [ ] Políticas, términos, aviso legal y contacto completados con información real.
+- [ ] Dominio HTTPS y metadatos canónicos verificados.
+- [ ] Stripe Live y cobros siguen apagados hasta una decisión posterior.
+
+## 7. Definición de “lista para subir”
+
+NOIR VAULT estará **lista para subir** cuando todos los puntos de la sección 6 estén comprobados para el mismo commit y el mismo hostname. Mientras falte la conexión de Netlify, la configuración privada de Supabase o las pruebas reales de correo y reproducción, el estado correcto es **preparada para publicación, pendiente de validación externa**, no “publicada” ni “terminada”.
+
+**Restricción económica:** mantener el proyecto en cero gastos nuevos. No comprar planes, dominios, créditos, almacenamiento multimedia ni servicios adicionales. Si un paso requiere dinero, detenerlo y dejarlo documentado hasta que haya ingresos y autorización.
