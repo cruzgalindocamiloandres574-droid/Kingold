@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getLastCueEndSeconds } from "@/lib/subtitle-duration";
 
 export const runtime = "nodejs";
 export const revalidate = 86400;
@@ -56,10 +57,7 @@ export async function GET() {
     }
 
     const vtt = srtToVtt(source);
-    const cueEnds = [...vtt.matchAll(/\\d{2}:(\\d{2}):(\\d{2})\\.(\\d{3})\\s+$/gm)];
-    const lastCue = cueEnds[cueEnds.length - 1];
-    const lastCueSeconds = lastCue
-      ? Number(lastCue[1]) * 60 + Number(lastCue[2]) + Number(lastCue[3]) / 1000
+    const lastCueSeconds = getLastCueEndSeconds(vtt);
       : 0;
     // The Commons Spanish track currently stops at 10:29 although the film is 14:48.
     // Never publish a partial track as complete subtitles.
