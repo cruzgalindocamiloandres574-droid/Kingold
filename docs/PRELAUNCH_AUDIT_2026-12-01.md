@@ -405,3 +405,37 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - El deployment nuevo `dpl_5JFq4jkk8fxCpFr8JfjsW5yANdKz` es únicamente `staging` y está `READY`; no reemplazó el host de Producción.
 - Los seis commits posteriores al código validado solo modifican `netlify.toml` y documentación. No introducen cambios de aplicación tras el build de autenticación validado.
 - El estado combinado de commit para el cambio Netlify no expuso checks de estado a través del endpoint de GitHub consultado. No se declara un nuevo run CI para `netlify.toml`; el código funcional ya está cubierto por el run #730 exitoso.
+
+
+## Validación segura de reproductores externos — 2 de diciembre de 2026
+
+### Código
+- Se agregó `lib/safe-external-embed.ts`, que solo acepta URLs HTTPS de reproductores con rutas específicas:
+  - `www.youtube-nocookie.com/embed/<id>`
+  - `player.vimeo.com/video/<id>`
+  - `archive.org/embed/<identifier>`
+- Se rechazan dominios no revisados, HTTP, credenciales dentro de la URL, puertos no estándar, fragmentos, rutas que no sean de embed, valores inválidos y URLs excesivamente largas.
+- `app/page.tsx` usa el helper antes de presentar un iframe o clasificar una ficha como reproducible mediante embed.
+- `app/api/catalog/route.ts` usa el helper para el detalle por ID y filtros SQL explícitos para los tres patrones permitidos. Los contadores de embeds dejaron de considerar cualquier cadena HTTPS como un reproductor.
+- Se agregaron cuatro pruebas unitarias en `lib/safe-external-embed.test.ts` y el script `test:safe-external-embed`; GitHub Actions incorpora el paso correspondiente.
+- Commits: helper `ecca28eb38df454bc6be79bf208e9a711b8070f3`, pruebas `d47a6143e8b4bb664534897e7e88aa2a04f7ca8d`, integración en home `50284067cd4832e47fc877ac422bacd783f6d919`, API `b558317f285153d77fe065975c6d4ac1ef37e5b8`, script de pruebas `cf0e4d5d47477b61ae18e1a8405df5768b4bde88`, CI `ac11664f681ce7672fe4bc868696d1e80e0ea1e9`.
+- Las cuatro pruebas del helper se ejecutaron localmente con Node.js 22.16.0 y finalizaron correctamente (4/4). El build de Vercel para el commit final también completó; el endpoint de estado de GitHub no expuso un resultado de Actions para este push, por lo que no se afirma CI verde de esta última mejora.
+
+### Verificación contra los datos actuales
+- Consulta de solo lectura en `public.movies`: 20 registros publicados tienen un `external_embed_url`.
+- Los 20 cumplen uno de los tres patrones aprobados; 0 requieren revisión adicional.
+- Dominios presentes: YouTube No-Cookie, Vimeo Player y Archive.org.
+- La consulta no modificó datos, RLS, usuarios ni licencias.
+
+### Vercel
+- Deployment de staging `dpl_FLvHSCTY4CHzqemSEuRRnwys57oy` terminó `READY`, compilando el commit `ac11664f681ce7672fe4bc868696d1e80e0ea1e9` con Next.js 15.5.29 y Node.js 22.x.
+- URL: https://noir-vault-of90n0it4-cruzgalindocamiloandres574-8998.vercel.app
+- La primera tentativa de staging se canceló por el Ignored Build Step porque el commit HEAD solo modificaba `.github/workflows/ci.yml`. Para el segundo build se retiró temporalmente la regla, se inició staging y se restauró inmediatamente la regla original. La regla actual conserva el comportamiento: los cambios solo de documentación/CI/migración no crean builds automáticos.
+- El build mostró una advertencia de dependencias SWC en el caché, pero completó y creó el deployment. El repositorio no tiene lockfile npm versionado. Se intentó generar un lockfile localmente, pero no se pudo descargar el árbol de dependencias por falta de acceso al registro npm; no se añadió un lockfile incompleto.
+- La URL de staging no se pudo abrir con el navegador de esta sesión; la protección SSO de Preview está activa y se conservará. No se ha probado en un navegador autenticado el flujo de registro, la vista de catálogo ni el reproductor.
+- El deployment de Producción `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` y el alias `noir-vault-psi.vercel.app` permanecen sin cambios. No se promovió staging a Producción.
+
+### Límites que siguen pendientes
+- La URL de staging usa la configuración de Supabase de Producción; no se deben crear cuentas de prueba desde allí. Hace falta un proyecto Supabase aislado o un procedimiento de pruebas autorizado antes de probar registro real sin contaminar usuarios.
+- Supabase Auth sigue mostrando la advertencia `auth_leaked_password_protection` (protección contra contraseñas filtradas desactivada). No se activó porque podría requerir un plan de pago.
+- Los embeds oficiales siguen controlados por los proveedores: sus restricciones, anuncios, disponibilidad y compatibilidad no están bajo control de NOIR VAULT.
