@@ -40,3 +40,5 @@ jobs:
         run: npm run lint
       - name: Test Stripe test-environment guard
         run: npm run test:stripe-test-config
+      - name: Test subtitle cue duration parsing
+        run: npm run test:subtitle-duration
