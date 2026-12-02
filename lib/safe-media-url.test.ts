@@ -35,3 +35,15 @@ test("rejects malformed and non-string values", () => {
   assert.equal(getSafeAudioUrl(null), undefined);
   assert.equal(getSafeVideoUrl({ url: "https://example.com/video.mp4" }), undefined);
 });
+
+test("handles case-insensitive extensions but rejects oversized URLs", () => {
+  assert.equal(
+    getSafeVideoUrl("https://media.example/FEATURE.MP4"),
+    "https://media.example/FEATURE.MP4",
+  );
+  assert.equal(
+    getSafeAudioUrl("https://media.example/CHAPTER.M4B?download=1"),
+    "https://media.example/CHAPTER.M4B?download=1",
+  );
+  assert.equal(getSafeVideoUrl("https://media.example/" + "a".repeat(4090) + ".mp4"), undefined);
+});
