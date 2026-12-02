@@ -88,6 +88,15 @@ export default function AdminPage(){
    return;
   }
 
+  const hasInvalidAudioTrack=Array.isArray(audioTracks)&&audioTracks.some((track:unknown)=>{
+   if(!track||typeof track!=="object"||Array.isArray(track)||!("url" in track))return true;
+   return !getSafeAudioUrl((track as {url:unknown}).url);
+  });
+  if(hasInvalidAudioTrack){
+   setMessage("Todas las pistas de audio deben tener un archivo HTTPS MP3, M4A, M4B, OGG, OPUS o WAV directo.");
+   return;
+  }
+
   setBusy(true);
   setMessage("Guardando…");
   const base:Record<string,unknown>={...form};
