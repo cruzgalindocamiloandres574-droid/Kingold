@@ -133,7 +133,7 @@ export default function AdminPage(){
 
   }
 
-  const hasSource=Boolean(form.video_url||form.audio_url||form.reader_url||safeEmbedUrl||hasPlayableAudioTrack);
+  const hasSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||form.reader_url||safeEmbedUrl||hasPlayableAudioTrack);
   const savedStatus=form.status==="available"&&!hasSource?"soon":form.status;
   const payload={
    ...base,
