@@ -3,6 +3,7 @@ import {createClient} from "@/lib/supabase/server";
 import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
 import { getStripeTestConfig } from "@/lib/stripe-test-config";
+import { hasSafePremiumPlayback } from "@/lib/premium-playback-readiness";
 
 export const runtime = "nodejs";
 
@@ -11,16 +12,33 @@ async function getPremiumCatalogReadiness() {
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key || key.startsWith("sb_publishable_")) return { configured: false, count: 0, error: null as unknown };
   const admin = createSupabaseClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
-  const { count, error } = await admin.from("movies").select("id", { count: "exact", head: true })
-    .eq("published", true).eq("status", "available").eq("requires_premium", true)
-    .eq("content_metadata->>commercial_reuse_permitted", "true")
-    .not("content_metadata->>commercial_reuse_basis", "is", null)
-    .neq("content_metadata->>commercial_reuse_basis", "")
-    .not("content_metadata->>license_basis", "is", null)
-    .neq("content_metadata->>license_basis", "")
-    .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
-    .or("video_url.imatch.^https://[a-z0-9],fallback_video_url.imatch.^https://[a-z0-9],audio_url.imatch.^https://[a-z0-9],audio_tracks->0->>url.imatch.^https://[a-z0-9],content_metadata->>external_embed_url.imatch.^https://[a-z0-9]");
-  return { configured: true, count: count || 0, error };
+  const pageSize = 500;
+  let offset = 0;
+  let playableCount = 0;
+
+  // Query broadly for records with a possible media field, then apply the same
+  // strict URL/provider allowlists used by the catalogue and player.
+  while (true) {
+    const { data, error } = await admin.from("movies")
+      .select("id,video_url,fallback_video_url,audio_url,audio_tracks,content_metadata")
+      .eq("published", true).eq("status", "available").eq("requires_premium", true)
+      .eq("content_metadata->>commercial_reuse_permitted", "true")
+      .not("content_metadata->>commercial_reuse_basis", "is", null)
+      .neq("content_metadata->>commercial_reuse_basis", "")
+      .not("content_metadata->>license_basis", "is", null)
+      .neq("content_metadata->>license_basis", "")
+      .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
+      .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks.not.is.null,content_metadata->>external_embed_url.not.is.null")
+      .range(offset, offset + pageSize - 1);
+
+    if (error) return { configured: true, count: 0, error };
+    const rows = data || [];
+    playableCount += rows.filter((row) => hasSafePremiumPlayback(row)).length;
+    if (rows.length < pageSize) break;
+    offset += rows.length;
+  }
+
+  return { configured: true, count: playableCount, error: null };
 }
 
 export async function GET() {
