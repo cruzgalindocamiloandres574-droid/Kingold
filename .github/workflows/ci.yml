@@ -51,3 +51,6 @@ jobs:
 
       - name: Test direct media URL validation
         run: npm run test:safe-media-url
+
+      - name: Test Premium playback readiness allowlist
+        run: npm run test:premium-playback-readiness
