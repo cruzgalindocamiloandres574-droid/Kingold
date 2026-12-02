@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -225,8 +226,7 @@ function parseAudioChapters(metadata: unknown): AudioChapter[] {
 
 function hasPlayableExternalEmbed(metadata: unknown) {
   if (!metadata || typeof metadata !== "object") return false;
-  const url = (metadata as Record<string, unknown>).external_embed_url;
-  return typeof url === "string" && /^https:\/\//i.test(url.trim());
+  return Boolean(getSafeExternalEmbedUrl((metadata as Record<string, unknown>).external_embed_url));
 }
 
 function mapCatalogMovie(movie: Record<string, unknown>): Film {
@@ -251,7 +251,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     fallbackVideoUrl: movie.fallback_video_url ? String(movie.fallback_video_url) : undefined,
     audioUrl: movie.audio_url ? String(movie.audio_url) : undefined,
     readerUrl: movie.reader_url ? String(movie.reader_url) : undefined,
-    externalEmbedUrl: metadata && typeof metadata.external_embed_url === "string" ? metadata.external_embed_url : undefined,
+    externalEmbedUrl: getSafeExternalEmbedUrl(metadata?.external_embed_url),
     licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
     silentFilm: Boolean(metadata?.silent_film),
     subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
