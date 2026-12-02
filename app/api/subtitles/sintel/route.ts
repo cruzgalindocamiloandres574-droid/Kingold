@@ -58,7 +58,6 @@ export async function GET() {
 
     const vtt = srtToVtt(source);
     const lastCueSeconds = getLastCueEndSeconds(vtt);
-      : 0;
     // The Commons Spanish track currently stops at 10:29 although the film is 14:48.
     // Never publish a partial track as complete subtitles.
     if (lastCueSeconds < 888 * 0.9) {
