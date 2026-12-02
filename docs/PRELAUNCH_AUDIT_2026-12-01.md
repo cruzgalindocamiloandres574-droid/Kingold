@@ -644,3 +644,19 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
 - El commit funcional de copy `baf41182368228a6d9542922d4ad0a232347472d` tiene build Vercel staging `READY`; los logs muestran compilación correcta, validación de tipos/lint y generación de páginas estáticas. Se mantiene la advertencia no bloqueante de dependencias SWC ausentes en el lockfile.
 - Consulta de errores Vercel de las últimas 24 horas: no se encontraron errores runtime agrupados. La consulta de logs individuales de la última media hora tampoco devolvió errores/fatales. La retención de logs del plan Hobby no permite consultar ventanas mayores; esto no demuestra ausencia de fallos no registrados.
 - Producción sigue apuntando al commit `731e51c96796c1b05ff767847d18f33543789b79`; no se promovió staging ni se modificaron alias, DNS o variables.
+
+## Revisión de permisos de funciones SQL y rama alternativa de pagos — 2 de diciembre de 2026
+
+- Inspección SQL de solo lectura sobre `pg_proc` y `information_schema.routine_privileges`:
+  - `private.is_admin()` es `SECURITY DEFINER`, pertenece a `postgres` y sus permisos EXECUTE observados son `authenticated` y `postgres`.
+  - `public.handle_new_user()` es `SECURITY DEFINER`, pertenece a `postgres` y su permiso EXECUTE observado está limitado a `postgres`.
+  - `public.acquire_checkout_attempt()` es `SECURITY INVOKER`; EXECUTE está concedido a `authenticated` y `postgres`.
+  - No se observó permiso EXECUTE del rol `anon` en estas funciones.
+- Esta comprobación revisa metadatos de permisos y atributos de seguridad; no sustituye la lectura integral de cada función, una prueba de penetración ni una auditoría de seguridad. No se ejecutaron cambios SQL.
+
+### Solicitud de cambios alternativa #35
+- Sigue abierta y sin fusionar la PR [#35 — Add guarded Mercado Pago test subscriptions](https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/35).
+- La comparación actual con `main` informa ramas divergentes: 340 commits por delante y 135 por detrás; el estado reportado es `diverged` y la PR figura como no fusionable.
+- La propuesta incorpora rutas nuevas de checkout/cancelación/webhook de Mercado Pago y modifica partes centrales de checkout Stripe, autenticación, panel y migraciones. No es un cambio pequeño ni puede incorporarse de forma segura mediante fusión automática.
+- No se fusionó ni se cerró la PR, no se aplicaron sus migraciones a Supabase y no se desplegó su código. Mantenerla separada hasta rebasarla sobre el `main` actual, revisar conflictos, ejecutar toda la CI y probarla en una base aislada. No habilitar Mercado Pago ni pagos Live con esta rama.
+- La auditoría no cambia la decisión vigente de mantener el proyecto sin gastos y los pagos reales desactivados.
