@@ -318,3 +318,15 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Por eso el error histórico de confirmación no está resuelto ni diagnosticado hasta verificar en Supabase Authentication → URL Configuration que el Site URL sea el host canónico y que esté permitido el callback exacto `https://noir-vault-psi.vercel.app/auth/confirm`. Si el template de correo es personalizado, debe usar `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` porque el `RedirectTo` enviado por NOIR VAULT ya incluye `/auth/confirm?next=...`; no se debe concatenar una segunda ruta `/auth/confirm`.
 
 - Referencias de documentación oficial: [Supabase Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls), [Supabase email templates](https://supabase.com/docs/guides/auth/auth-email-templates), [Supabase Next.js SSR tutorial](https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs).
+
+
+## PR #47 — protección de enlaces de confirmación de correo — 2 de diciembre de 2026
+
+- PR abierta: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/47
+- Rama: `fix/auth-confirmation-link-scanners`; commit validado: `dc25d18205f9bdb56f1421d374b29f5dcd6c224d`.
+- GitHub Actions run #729 terminó `success`: build/TypeScript, ESLint, guard de Stripe, pruebas de duración de subtítulos y cinco pruebas de redirección de autenticación.
+- La PR está abierta, limpia y mergeable, pero no se fusionó ni se desplegó.
+- El cambio evita consumir `token_hash` en GET, solicita una acción explícita del usuario mediante POST same-origin, mantiene la recuperación PKCE y añade una pantalla de confirmación.
+- La plantilla **Confirm signup** de Supabase y la URL Configuration son pasos administrativos externos pendientes; no pueden leerse ni editarse desde las conexiones disponibles. Hasta cambiar la plantilla para incluir `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` y verificar el allow-list del callback exacto, no afirmar que el problema del escáner está resuelto.
+- Guía incluida en la rama: `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md`.
+- No se alteraron usuarios, sesiones, configuración Supabase, pagos, datos ni Production.
