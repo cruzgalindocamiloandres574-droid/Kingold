@@ -1,11 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 const PAGE_SIZE = 20;
+const SAFE_EXTERNAL_EMBED_FILTER = [
+  "content_metadata->>external_embed_url.like.https://www.youtube-nocookie.com/embed/%",
+  "content_metadata->>external_embed_url.like.https://player.vimeo.com/video/%",
+  "content_metadata->>external_embed_url.like.https://archive.org/embed/%",
+].join(",");
+const PLAYABLE_MEDIA_FILTER = [
+  "video_url.not.is.null",
+  "fallback_video_url.not.is.null",
+  "audio_url.not.is.null",
+  "audio_tracks->0->>url.not.is.null",
+  SAFE_EXTERNAL_EMBED_FILTER,
+].join(",");
 const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,poster_url,backdrop_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_number,episode_number,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,status,original_language,vote_average,popularity,runtime_minutes,release_date,audio_tracks,subtitle_tracks,audio_languages,has_latin_spanish,catalog_source,requires_premium";
 
 const PRIVATE_CATALOG_HEADERS = {
@@ -51,11 +64,11 @@ export async function GET(request: NextRequest) {
       const metadata = row?.content_metadata && typeof row.content_metadata === "object" && !Array.isArray(row.content_metadata)
         ? row.content_metadata as Record<string, unknown>
         : null;
-      const embedUrl = typeof metadata?.external_embed_url === "string" ? metadata.external_embed_url : "";
+      const safeEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
       const hasInternalMedia = Boolean(row && (
         row.video_url || row.fallback_video_url || row.audio_url ||
         (Array.isArray(row.audio_tracks) && row.audio_tracks.length > 0) ||
-        /^https:\/\//i.test(embedUrl)
+        safeEmbedUrl
       ));
       const hasExternalReader = Boolean(row?.reader_url && !hasInternalMedia);
       return NextResponse.json({
@@ -107,7 +120,7 @@ export async function GET(request: NextRequest) {
     if (language && /^[a-z]{2}$/.test(language)) query = query.eq("original_language", language);
     if (audio === "latin") query = query.eq("has_latin_spanish", true);
     if (audio === "spanish") query = query.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
-    if (playback === "internal") query = query.eq("status", "available").or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
+    if (playback === "internal") query = query.eq("status", "available").or(PLAYABLE_MEDIA_FILTER);
     if (playback === "external") query = query.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).is("audio_tracks->0->>url", null).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
     if (playback === "soon") query = query.contains("content_metadata", { catalog_availability: "upcoming" });
     if (playback === "pending") query = query.contains("content_metadata", { catalog_availability: "source_pending" });
@@ -127,7 +140,7 @@ export async function GET(request: NextRequest) {
     if (language && /^[a-z]{2}$/.test(language)) totalQuery = totalQuery.eq("original_language", language);
     if (audio === "latin") totalQuery = totalQuery.eq("has_latin_spanish", true);
     if (audio === "spanish") totalQuery = totalQuery.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
-    if (playback === "internal") totalQuery = totalQuery.eq("status", "available").or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,content_metadata->>external_embed_url.not.is.null");
+    if (playback === "internal") totalQuery = totalQuery.eq("status", "available").or(PLAYABLE_MEDIA_FILTER);
     if (playback === "external") totalQuery = totalQuery.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).is("audio_tracks->0->>url", null).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
     if (playback === "soon") totalQuery = totalQuery.contains("content_metadata", { catalog_availability: "upcoming" });
     if (playback === "pending") totalQuery = totalQuery.contains("content_metadata", { catalog_availability: "source_pending" });
@@ -145,7 +158,14 @@ export async function GET(request: NextRequest) {
     const [totalResult, availableResult, internalResult, embedResult, externalResult, upcomingResult, pendingResult] = await Promise.all([
       totalQuery,
       countByStatus("available")
-        .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null,reader_url.not.is.null,content_metadata->>external_embed_url.not.is.null"),
+        .or([
+          "video_url.not.is.null",
+          "fallback_video_url.not.is.null",
+          "audio_url.not.is.null",
+          "audio_tracks->0->>url.not.is.null",
+          "reader_url.not.is.null",
+          SAFE_EXTERNAL_EMBED_FILTER,
+        ].join(",")),
       countByStatus("available")
         .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks->0->>url.not.is.null"),
       countByStatus("available")
@@ -153,7 +173,7 @@ export async function GET(request: NextRequest) {
         .is("fallback_video_url", null)
         .is("audio_url", null)
         .is("audio_tracks->0->>url", null)
-        .not("content_metadata->external_embed_url", "is", null),
+        .or(SAFE_EXTERNAL_EMBED_FILTER),
       countByStatus("available")
         .is("video_url", null)
         .is("fallback_video_url", null)
