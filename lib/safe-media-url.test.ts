@@ -52,3 +52,10 @@ test("does not accept an unsupported page just because its query contains a medi
   assert.equal(getSafeVideoUrl("https://media.example/watch?file=movie.mp4"), undefined);
   assert.equal(getSafeAudioUrl("https://media.example/listen?file=chapter.m4b"), undefined);
 });
+
+test("requires the supported media extension in the URL path, not only the query", () => {
+  assert.equal(getSafeVideoUrl("https://media.example/watch?file=movie.mp4"), undefined);
+  assert.equal(getSafeVideoUrl("https://media.example/movie.mp4?download=1"), "https://media.example/movie.mp4?download=1");
+  assert.equal(getSafeAudioUrl("https://media.example/listen?file=chapter.m4b"), undefined);
+  assert.equal(getSafeAudioUrl("https://media.example/chapter.m4b?download=1"), "https://media.example/chapter.m4b?download=1");
+});
