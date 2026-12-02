@@ -22,6 +22,7 @@ export default function Login() {
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
     const safeNext = getSafeNext(requestedNext, window.location.origin);
+    setNextPath(safeNext);
     if (params.get("confirmed") === "1") {
       setMessage({ kind: "info", text: "Tu correo quedó confirmado correctamente. Inicia sesión con tu correo y contraseña para entrar a NOIR VAULT." });
     } else if (params.get("error") === "confirmation") {
