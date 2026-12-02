@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url.ts";
+
+test("allows the video formats present in the current catalogue", () => {
+  assert.equal(getSafeVideoUrl("https://upload.wikimedia.org/video.webm"), "https://upload.wikimedia.org/video.webm");
+  assert.equal(getSafeVideoUrl("https://video.blender.org/movie.mp4?download=1"), "https://video.blender.org/movie.mp4?download=1");
+});
+
+test("allows supported audio file extensions", () => {
+  for (const extension of ["mp3", "m4a", "m4b", "ogg", "opus", "wav"]) {
+    assert.equal(
+      getSafeAudioUrl("https://media.example/audio." + extension),
+      "https://media.example/audio." + extension,
+    );
+  }
+});
+
+test("rejects web pages and ambiguous media URLs", () => {
+  assert.equal(getSafeVideoUrl("https://example.com/watch?id=123"), undefined);
+  assert.equal(getSafeVideoUrl("https://example.com/video.mov"), undefined);
+  assert.equal(getSafeAudioUrl("https://example.com/podcast"), undefined);
+  assert.equal(getSafeAudioUrl("https://example.com/video.mp4"), undefined);
+});
+
+test("rejects insecure URLs and URL authority tricks", () => {
+  assert.equal(getSafeVideoUrl("http://example.com/video.mp4"), undefined);
+  assert.equal(getSafeAudioUrl("https://user:pass@example.com/audio.mp3"), undefined);
+  assert.equal(getSafeVideoUrl("https://example.com:8443/video.mp4"), undefined);
+  assert.equal(getSafeAudioUrl("https://example.com/audio.mp3#fragment"), "https://example.com/audio.mp3#fragment");
+});
+
+test("rejects malformed and non-string values", () => {
+  assert.equal(getSafeVideoUrl("not a URL"), undefined);
+  assert.equal(getSafeAudioUrl(null), undefined);
+  assert.equal(getSafeVideoUrl({ url: "https://example.com/video.mp4" }), undefined);
+});
