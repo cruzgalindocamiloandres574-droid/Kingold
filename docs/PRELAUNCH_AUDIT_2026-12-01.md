@@ -367,3 +367,23 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - El deployment antiguo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` fue inspeccionado en su código fuente. Sus rutas históricas de Checkout, Portal y Webhook aceptan únicamente claves con prefijo `sk_test_`/`rk_test_`; rechazan claves Live. Checkout requiere además al menos un título Premium con permisos comerciales verificados; la última comprobación del catálogo registró cero títulos elegibles. El nuevo código de `main` añade un bloqueo explícito para Vercel Production y exige una base Supabase aislada para pruebas.
 - Por tanto, la restricción de variables queda preparada para el siguiente despliegue, pero no debe describirse como eliminación instantánea de secretos de la instancia actualmente activa. No hay evidencia de cobros reales ni se ha habilitado Stripe Live.
 - Documentación oficial: https://vercel.com/docs/environment-variables y https://vercel.com/docs/environment-variables/managing-environment-variables.
+
+
+## Despliegue de validación de autenticación en Vercel Staging — 1 de diciembre de 2026 (noche, Colombia)
+
+- Se creó el deployment de validación `dpl_5JFq4jkk8fxCpFr8JfjsW5yANdKz` con destino `staging`, desde el commit `ab805305514da1f826f3d4b192af159128d0adee`.
+- URL directa: https://noir-vault-9yh5xyoh5-cruzgalindocamiloandres574-8998.vercel.app
+- Estado final de Vercel: `READY`. La instalación añadió 320 paquetes en 27 segundos; la compilación optimizada de Next.js completó, se trazaron archivos de servidor y funciones serverless y Vercel terminó el despliegue. Se utilizó Node.js 22.x.
+- Esta es una validación de staging, no un despliegue de Producción. No se cambió el alias público `noir-vault-psi.vercel.app`, que continúa sirviendo el deployment anterior `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` desde el commit `731e51c96796c1b05ff767847d18f33543789b79`.
+- GitHub Actions run #730 para el código de autenticación terminó `success` incluyendo build/TypeScript, ESLint y las pruebas de Stripe, subtítulos y redirecciones.
+- El acceso HTTP automatizado al hostname de staging no fue disponible desde la herramienta de navegación/entorno; por tanto la revisión de las páginas, endpoints, registro real y reproducción en un navegador todavía no se declara completada. Los logs de ejecución agregados de Vercel no muestran errores de runtime en el período consultado.
+- No se hicieron cambios de DNS ni de dominio.
+
+## Preparación adicional de migración Netlify — 1 de diciembre de 2026 (noche, Colombia)
+
+- Se actualizó `netlify.toml` a Node.js 22 para coincidir con GitHub Actions y Vercel; commit `ae3338f8c0d2651be9e2c5f669c6c299e22a2178`.
+- Se actualizaron las guías de Android y migración para Node.js 22; commits `4633eb20f54373b356437b9fbfe4ea2023962410` y `c6adff374a1ff187b45406b6abd63f26ffeba8da`.
+- En Vercel se ajustó el Ignored Build Step para excluir `netlify.toml`, además de docs y migraciones. Así una modificación de configuración exclusiva de Netlify no solicita un build de la aplicación en Vercel Hobby, mientras que cambios de código de la app siguen activando la validación.
+- Investigación actual de Netlify: el plan Free permite proyectos comerciales y contiene 300 créditos mensuales con límite duro; no permite recargar automáticamente. Netlify debe servir la aplicación y sus funciones, no los archivos de películas/episodios como CDN de medios. Mantener medios autorizados en proveedor/CDN especializado.
+- Enlaces oficiales consultados: https://www.netlify.com/platform/ ; https://docs.netlify.com/manage/accounts-and-billing/billing/credit-based-pricing-plans/ ; https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/ ; https://www.netlify.com/legal/acceptable-use-policy/ .
+- Netlify todavía no está conectado a la cuenta ni al repositorio. La conexión OAuth desde Android y la comprobación de la URL Netlify asignada siguen siendo pasos externos pendientes.
