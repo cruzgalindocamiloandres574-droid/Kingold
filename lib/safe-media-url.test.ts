@@ -27,7 +27,7 @@ test("rejects insecure URLs and URL authority tricks", () => {
   assert.equal(getSafeVideoUrl("http://example.com/video.mp4"), undefined);
   assert.equal(getSafeAudioUrl("https://user:pass@example.com/audio.mp3"), undefined);
   assert.equal(getSafeVideoUrl("https://example.com:8443/video.mp4"), undefined);
-  assert.equal(getSafeAudioUrl("https://example.com/audio.mp3#fragment"), "https://example.com/audio.mp3#fragment");
+  assert.equal(getSafeAudioUrl("https://example.com/audio.mp3#fragment"), undefined);
 });
 
 test("rejects malformed and non-string values", () => {
