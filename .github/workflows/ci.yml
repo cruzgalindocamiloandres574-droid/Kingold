@@ -44,3 +44,6 @@ jobs:
         run: npm run test:subtitle-duration
       - name: Test auth redirect validation
         run: npm run test:auth-redirect
+
+      - name: Test external media embed allowlist
+        run: npm run test:safe-external-embed
