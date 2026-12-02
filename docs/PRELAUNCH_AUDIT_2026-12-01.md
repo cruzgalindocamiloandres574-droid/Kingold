@@ -511,3 +511,44 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Confirmación posterior: Producción sigue siendo deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `noir-vault-psi.vercel.app`. Staging no fue promovido.
 - Las consultas de errores de Vercel no reportaron errores de ejecución agrupados en los últimos 30 minutos; tampoco había registros de error/fatal visibles en Preview. La ausencia de logs no sustituye la prueba de navegación.
 - No se realizó prueba E2E de registro/login, panel admin o playback desde navegador autorizado: la protección SSO de Preview sigue activa, y staging apunta a la base Supabase de Producción. No se creó ninguna cuenta de prueba ni se tocó la base de datos.
+
+
+## Filtro estricto de extensiones en el catálogo y CI final — 2 de diciembre de 2026
+
+### Código del API
+- Se ajustaron los filtros PostgREST de `app/api/catalog/route.ts` para que una fuente directa coincida únicamente cuando la URL termina en una extensión de medio admitida o cuando dicha extensión va seguida de parámetros de consulta:
+  - Vídeo/fallback: MP4 y WebM.
+  - Audio/audio track: MP3, M4A, M4B, OGG, OPUS y WAV.
+- Se sustituyeron comodines amplios como `%.mp4%`, que podían coincidir con extensiones contenidas solo en el query string, por patrones para el sufijo del path (`%.mp4`) o el sufijo seguido de query (`%.mp4?%`).
+- El helper del reproductor sigue siendo la validación definitiva de cada URL; los filtros SQL sirven para reducir los resultados y contadores antes de mapear el catálogo.
+- Commit del cambio API: `e4bd43b52b073db7442759ce358fb4a34b8ed643`.
+
+### Verificación de datos
+- Consulta de solo lectura en Supabase tras el cambio:
+  - `video_url`: 184 filas; 184 coinciden con los patrones de sufijo, 0 sin coincidencia.
+  - `fallback_video_url`: 183 filas; 183 coinciden, 0 sin coincidencia.
+- Los 20 embeds publicados siguen dentro del allowlist (YouTube No-Cookie, Vimeo Player y Archive.org).
+- No se alteraron tablas, registros, RLS, cuentas de usuario, secretos ni licencias.
+
+### Prueba y fusión
+- PR #51: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/51
+- Se añadió regresión que rechaza `https://media.example/watch?file=movie.mp4` y `...?file=chapter.m4b`, pero acepta archivos reales con query string, por ejemplo `/movie.mp4?download=1`.
+- GitHub Actions run **#758** terminó `success`: instalación, build/TypeScript, ESLint, protección Stripe, subtítulos, redirecciones de Auth, embeds externos y validación de medios directos. Enlace: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/46801120961
+- PR #51 se fusionó por squash en `3244a50ae428ce6dc678c0612c0f262d2218d777`. La ejecución #758 se realizó sobre la rama de la PR basada en el código actual de `main`, incluido el rechazo explícito de pistas de audio no admitidas del commit `53a4e7c`.
+
+### Staging del código integrado
+- Deployment Vercel: `dpl_EaNDVgPMNtRxb6Gu73qVhUQSvwxq`
+- URL: https://noir-vault-7datiokc5-cruzgalindocamiloandres574-8998.vercel.app
+- Commit: `3244a50ae428ce6dc678c0612c0f262d2218d777`
+- Estado final: `READY`. Next.js 15.5.29 completó build, TypeScript/lint, generación 29/29, middleware y funciones serverless. Se mantiene el warning de SWC/lockfile ausente; no impidió la compilación.
+- No se promovió a Producción. La versión pública sigue en el deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `https://noir-vault-psi.vercel.app`.
+- La regla de Vercel `commandForIgnoringBuildStep: exit 0` permanece activa para impedir despliegues Git automáticos en este proyecto Hobby; los staging se crean explícitamente y se restauró la regla tras cada compilación.
+- SSO de Preview permanece activo. No se pudo ejecutar smoke test con navegador autenticado. El staging sigue apuntando a Supabase Producción; no se crearon cuentas de prueba desde ese entorno.
+
+## Estado de publicación tras la validación final — 2 de diciembre de 2026
+
+- Código funcional actual en `main`: commit `3244a50ae428ce6dc678c0612c0f262d2218d777`.
+- CI #758: `success` con siete grupos de comprobación (build/TypeScript, ESLint y cinco suites de pruebas).
+- Staging desde ese commit: `READY`.
+- Producción: todavía el deployment anterior, sin promoción ni cambio de alias.
+- Bloqueos restantes para lanzamiento real: conectar el repositorio a Netlify Free desde una cuenta del propietario; conocer el hostname final; actualizar en Supabase la URL permitida y la plantilla de confirmación; ejecutar pruebas de registro/login y reproducción en navegador autenticado; disponer de evidencia/licencias comerciales para títulos Premium. Stripe real sigue desactivado y no se contrató ningún plan.
