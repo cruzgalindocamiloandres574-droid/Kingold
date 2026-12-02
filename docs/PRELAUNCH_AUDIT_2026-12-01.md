@@ -439,3 +439,28 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - La URL de staging usa la configuración de Supabase de Producción; no se deben crear cuentas de prueba desde allí. Hace falta un proyecto Supabase aislado o un procedimiento de pruebas autorizado antes de probar registro real sin contaminar usuarios.
 - Supabase Auth sigue mostrando la advertencia `auth_leaked_password_protection` (protección contra contraseñas filtradas desactivada). No se activó porque podría requerir un plan de pago.
 - Los embeds oficiales siguen controlados por los proveedores: sus restricciones, anuncios, disponibilidad y compatibilidad no están bajo control de NOIR VAULT.
+
+
+## Validación del panel administrativo y staging final del allowlist — 2 de diciembre de 2026
+
+- Se alineó `app/admin/page.tsx` con el mismo validador seguro:
+  - El formulario rechaza embeds que no sean URLs oficiales de YouTube No-Cookie, Vimeo Player o Archive.org.
+  - La elegibilidad de `NOIR PREMIUM` deja de contar una URL genérica como prueba de reproductor.
+  - El cálculo de disponibilidad al guardar también exige que el embed supere el allowlist.
+- Commit: `dfa20293a6da66e798c3078f9ae5c21274e0dc0b`.
+- Revisión posterior de los tres puntos de integración (home, API de catálogo y panel administrativo) confirma que los tres importan y utilizan `getSafeExternalEmbedUrl`.
+- Se desplegó un staging nuevo desde este commit:
+  - Deployment: `dpl_F9HBkHbmF9JLdZjMej3CZP1ZmvZU`
+  - URL: https://noir-vault-gx0xp5fq6-cruzgalindocamiloandres574-8998.vercel.app
+  - Estado Vercel: `READY`
+  - Vercel reportó `Build Completed`, creación de middleware/funciones serverless y `Deployment completed`.
+  - El commit tiene un check de Vercel `success` enlazado al deployment. No se obtuvo un resultado de GitHub Actions nuevo para esta última actualización; no se declara CI Actions verde para el commit `dfa2029`.
+- No se promovió el staging. Producción sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `noir-vault-psi.vercel.app`.
+- Para crear el build de staging se retiró brevemente el Ignored Build Step, se creó el deployment y se restauró inmediatamente la regla original. La regla actual conserva exclusión para cambios solo de documentación, CI y configuración específica de Netlify.
+- La protección SSO de Preview sigue activa. Las herramientas de navegación disponibles no pudieron abrir la URL de staging; el registro real, los endpoints privados, el panel autenticado y la reproducción real requieren una sesión de navegador autorizada. No se modificó la protección SSO para eludir esa restricción.
+
+### Comprobaciones complementarias
+- La consulta de Supabase confirma que los 20 embeds publicados actuales usan uno de los tres proveedores permitidos: 20 permitidos, 0 fuera del allowlist.
+- Las cuatro pruebas de `lib/safe-external-embed.test.ts` se ejecutaron localmente con Node.js 22.16.0 y finalizaron correctamente (4/4). El workflow contiene el paso `test:safe-external-embed`; no hay confirmación de una ejecución GitHub Actions para el último commit.
+- La comprobación de Supabase sigue mostrando un único aviso: `auth_leaked_password_protection`. No se habilitó porque podría requerir un plan de pago.
+- No se modificaron tablas, permisos RLS, usuarios, datos de catálogo, credenciales ni dominios. No se activó Stripe Live ni se procesaron cobros.
