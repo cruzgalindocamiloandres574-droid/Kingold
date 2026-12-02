@@ -34,7 +34,15 @@ El importador de Wikidata crea fichas de metadatos, no importa películas ni con
 - npm.
 - Proyecto Supabase.
 - Cuenta de Stripe para pruebas; las claves y el precio deben configurarse antes de usar checkout.
-- Proyecto Vercel para despliegue y tareas programadas.
+- Alojamiento compatible con el uso comercial para el lanzamiento. El proyecto Vercel Hobby actual es una versión heredada y no debe usarse para operar un servicio comercial. La migración preparada está en `docs/NETLIFY_MIGRATION.md`.
+
+## Despliegue y publicación
+
+El proyecto conserva configuración de Vercel por compatibilidad con el sitio heredado, pero el alias público actual corresponde a una versión anterior y no recibe automáticamente los commits de `main`. Los despliegues automáticos de Git están desactivados para evitar publicar cambios sin validar.
+
+La migración comercial a Netlify está preparada pero todavía no conectada. Sigue `docs/NETLIFY_CONNECT_FROM_ANDROID.md` para enlazar el repositorio y `docs/NETLIFY_MIGRATION.md` para configurar variables, callbacks y pruebas posteriores. No marques el sitio como publicado hasta comprobar un despliegue correcto y ejecutar las pruebas de humo.
+
+No habilites importaciones programadas al principio de la migración: los importadores actuales necesitan lotes y límites de tiempo adaptados a Netlify Scheduled Functions. Usa el panel de administración hasta que esa adaptación se pruebe.
 
 ## Desarrollo local
 
