@@ -225,7 +225,7 @@ async function runCatalogSync(request: NextRequest) {
             recording_license: "public_domain_us",
             local_rights_review: "required",
             source_language: language || null,
-            number_of_audio_sections: Number(book.num_sections) || rawSections.length || null,
+            number_of_audio_sections: Number(book.num_sections) || null,
             playable_audio_sections: 0,
             official_audio_sections: Number(book.num_sections) || null,
             direct_playback_enabled: false,
