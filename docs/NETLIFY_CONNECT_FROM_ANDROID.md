@@ -14,7 +14,7 @@
 2. Elige continuar con GitHub y autoriza Netlify en GitHub. Cuando GitHub muestre la lista de repositorios, concede acceso a `Kingold`. No es necesario dar acceso a todos los repositorios.
 3. En Netlify, abre **Add new site** o **Add new project** y elige **Import an existing project**.
 4. Selecciona **GitHub**, busca `Kingold` y elige la rama `main`.
-5. Conserva los ajustes que detecte Netlify desde el archivo `netlify.toml`: comando `npm run build` y Node.js 20. No cambies el comando ni añadas un plugin de Next.js antiguo.
+5. Conserva los ajustes que detecte Netlify desde el archivo `netlify.toml`: comando `npm run build` y Node.js 22. No cambies el comando ni añadas un plugin de Next.js antiguo.
 6. El asistente de Netlify puede mostrarte un nombre provisional `.netlify.app`. Anótalo; será la URL pública inicial y la necesitaré para terminar la configuración de redirects.
 
 ## Variables que habrá que configurar en Netlify
