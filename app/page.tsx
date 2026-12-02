@@ -62,6 +62,14 @@ const initialFilms: Film[] = [
     creator: "Durian Open Movie Project / Blender Foundation", license: "CC BY 3.0",
     credit: "© copyright Blender Foundation | www.sintel.org",
     sourcePageUrl: "https://commons.wikimedia.org/wiki/File:Sintel_movie_4K.webm", status: "available",
+    subtitleTracks: [{
+      label: "Español (parcial, hasta 10:30)",
+      language: "es",
+      src: "/api/subtitles/sintel",
+    }],
+    subtitleNote: "Pista parcial: contiene subtítulos desde 01:47 hasta 10:29.8; no cubre los 14:48 completos del cortometraje.",
+    subtitleCredit: "Texto original: Neohitokiri~commonswiki, Wikimedia Commons, CC BY-SA; conversión SRT a WebVTT por NOIR VAULT.",
+    subtitleDownloadUrl: "https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt",
   },
   {
     id: "tears-of-steel", name: "TEARS OF STEEL", genre: "Ciencia ficción", year: 2012, duration: "12 min 14 s",
