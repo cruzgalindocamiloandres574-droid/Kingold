@@ -225,11 +225,6 @@ function parseAudioChapters(metadata: unknown): AudioChapter[] {
   });
 }
 
-function hasPlayableExternalEmbed(metadata: unknown) {
-  if (!metadata || typeof metadata !== "object") return false;
-  return Boolean(getSafeExternalEmbedUrl((metadata as Record<string, unknown>).external_embed_url));
-}
-
 function mapCatalogMovie(movie: Record<string, unknown>): Film {
   const metadata = movie.content_metadata && typeof movie.content_metadata === "object"
     ? movie.content_metadata as Record<string, unknown>
