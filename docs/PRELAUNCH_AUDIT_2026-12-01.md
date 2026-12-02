@@ -73,7 +73,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 1. **Alojamiento comercial:** confirmar el sitio Netlify, el despliegue y las variables de entorno; no se confirmó aún una URL `.netlify.app`.
 2. **Políticas y contacto:** las cuatro rutas `/privacidad`, `/terminos`, `/contacto` y `/aviso-legal` ya tienen páginas informativas provisionales en la rama principal de GitHub, y el pie de página ahora enlaza a ellas. Se marcaron `noindex` y se dejaron fuera del sitemap porque no son documentos legales definitivos. La versión pública anterior seguirá devolviendo 404 para esas rutas hasta que exista un nuevo despliegue. Falta completar la identidad legal del operador, datos de contacto y las políticas definitivas de tratamiento de datos, pagos, cancelaciones, derechos y reclamaciones. No completar esos datos con valores inventados.
 3. **Reproducción de películas:** solo 3 películas visibles tienen un medio integrado; 16 de las disponibles llevan a fuentes externas y 122 están pendientes.
-4. **Pruebas de compilación:** el repositorio no contiene `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock`. La CI usa `npm install`, por lo que la instalación no queda fijada mediante un lockfile. No se recibió un estado de CI satisfactorio para los commits preparatorios.
+4. **Reproducibilidad de dependencias:** el repositorio no contiene `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock`. La CI usa `npm install`, por lo que la instalación no queda fijada mediante un lockfile. Aun así, la validación más reciente de código en `main` completó correctamente build, TypeScript, lint y pruebas Stripe (GitHub Actions run #714).
 5. **Auth:** las rutas de login, registro y callback responden HTTP 200, pero esto no demuestra que el correo de confirmación real complete el recorrido correctamente en el nuevo dominio. Repetir la prueba de correo tras fijar la URL final y los redirects de Supabase.
 6. **Supabase Auth:** el asesor de seguridad reporta que la protección contra contraseñas filtradas está desactivada. Revisar su disponibilidad en el plan vigente y habilitarla cuando sea posible sin incurrir en un coste no autorizado.
 
@@ -99,10 +99,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 
 ## Verificación de compilación y CI
 
-- El commit del informe de auditoría no tiene estados de CI asociados; no se recibió una señal `success` o `failure`.
-- Se intentó clonar la rama principal en un entorno aislado para ejecutar la compilación localmente, pero la conexión de ese entorno no pudo resolver `github.com`. No fue posible instalar dependencias ni ejecutar `npm run build`.
-- Por tanto, la compilación y el lint siguen **sin verificar**. No se debe interpretar la respuesta HTTP 200 de las rutas públicas como prueba de una compilación de los commits posteriores.
-- No hay un conector de Netlify disponible para esta sesión y no se confirmó el hostname final de Netlify. La existencia de `netlify.toml` y de esta guía no implica que el sitio ya esté conectado o desplegado.
+- El commit de documentación de esta auditoría no siempre tiene estados propios porque `.github/workflows/ci.yml` ignora cambios limitados a `docs/**` y archivos Markdown.
+- La validación más reciente de código de la rama `main` es GitHub Actions run **#714**, commit `5007d2d7163b7f9fb264bfa108c12628a75891b8`, resultado `success`.
+- Los pasos de instalación, build optimizado de Next.js/TypeScript, ESLint y pruebas de guard Stripe terminaron todos correctamente.
+- Los commits posteriores consultados son cambios de documentación; no introducen código de aplicación posterior al commit validado.
+- No se pudo ejecutar una compilación local en el entorno aislado porque este no pudo resolver `github.com`; la validación de build se basa en GitHub Actions.
+- No hay un conector de Netlify disponible en esta sesión y no se confirmó el hostname final de Netlify. La existencia de `netlify.toml` y de esta guía no implica que el sitio ya esté conectado o desplegado.
 
 
 ## Cambios posteriores a la auditoría inicial
@@ -119,7 +121,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se corrigió el tipo en `app/legal-page.tsx` haciendo opcional `paragraphs`. El arreglo quedó guardado en el commit `088bc826ef4dd03d229e01d5c690b504783dd03c`.
 - La comprobación de estados de CI de GitHub no devolvió estados para ese commit.
 - No se pudo crear una segunda vista previa para verificar el arreglo: Vercel devolvió `402 payment_required` por el límite diario gratuito de despliegues de API (más de 100; reintento indicado por Vercel en 24 horas). No se subió el plan ni se intentó eludir el límite.
-- La vista previa que falló no es producción. El dominio público y el alias de producción permanecen sin cambios. La corrección de tipos necesita un nuevo build cuando el límite de vistas previas permita reintentar.
+- La vista previa que falló no es producción. El dominio público y el alias de producción permanecen sin cambios. La corrección de tipos sí quedó cubierta por el build exitoso posterior de GitHub Actions #714; sin embargo, todavía falta una vista previa desplegada para probar las rutas en un host actualizado.
 
 
 ## Corrección preventiva del reproductor de audio
@@ -216,3 +218,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - `stripe_secret_client` está asignada solo a Production; `SUPABASE_SECRET_KEY` y `SUPABASE_SERVICE_ROLE_KEY` también están asignadas solo a Production. `STRIPE_SECRET_KEY` no aparece configurada.
 - `STRIPE_WEBHOOK_SECRET` y `STRIPE_PRICE_ID` aparecen en Production, Preview y Development. La configuración pública de Supabase está presente en los tres destinos, pero no existe `STRIPE_TEST_SUPABASE_PROJECT_REF` ni un proyecto Supabase separado.
 - Por diseño, el guard añadido no habilita Stripe Test en Preview sin clave de prueba en ese entorno y sin una referencia de Supabase aislada que coincida exactamente con la URL. No se copiaron variables, no se modificaron destinos y no se leyeron valores.
+
+
+## Confirmación de acceso GitHub y validación final de CI — 1 de diciembre de 2026
+
+- Se verificó la sesión autenticada de GitHub como `cruzgalindocamiloandres574-droid`.
+- El repositorio `cruzgalindocamiloandres574-droid/Kingold` respondió con permiso de escritura y rama principal `main`.
+- La última validación de código en `main` es el run #714: [GitHub Actions](https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/46767134368). El resultado fue `success` en instalación, build, lint y pruebas de aislamiento Stripe.
+- Esta verificación no constituye una autenticación Sudo independiente del navegador ni demuestra que el usuario haya completado el desafío de GitHub Mobile; confirma la conexión de GitHub utilizada aquí y los permisos del repositorio.
+- No se publicaron cambios ni se ejecutó ningún despliegue de Vercel o Netlify en esta verificación. El alias de producción sigue sin actualizarse.
