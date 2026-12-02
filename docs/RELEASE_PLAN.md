@@ -146,3 +146,15 @@ No enviar claves, contraseñas, códigos de autenticación ni secretos por el ch
 NOIR VAULT estará **lista para subir** cuando todos los puntos de la sección 6 estén comprobados para el mismo commit y el mismo hostname. Mientras falte la conexión de Netlify, la configuración privada de Supabase o las pruebas reales de correo y reproducción, el estado correcto es **preparada para publicación, pendiente de validación externa**, no “publicada” ni “terminada”.
 
 **Restricción económica:** mantener el proyecto en cero gastos nuevos. No comprar planes, dominios, créditos, almacenamiento multimedia ni servicios adicionales. Si un paso requiere dinero, detenerlo y dejarlo documentado hasta que haya ingresos y autorización.
+
+
+## Refuerzo del importador LibriVox — 2 de diciembre de 2026
+
+- PR #56: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/56
+- Rama: `test/harden-librivox-response`; permanece abierta y sin fusionar.
+- Se añadió validación estricta del JSON y de la lista `books`, para que una respuesta inesperada del proveedor no se convierta en una página vacía que marque la importación como terminada.
+- El tamaño del lote de 100 queda centralizado y protegido por prueba; los detalles de errores HTTP se normalizan y limitan a 240 caracteres.
+- Pruebas aisladas ejecutadas con Node.js 22: **7/7 pasaron**.
+- La PR añade la suite `test:librivox-import` a GitHub Actions y elimina la exclusión de `supabase/**` para que los cambios de migraciones también activen la validación general.
+- La conexión de GitHub Actions no devolvió todavía una ejecución ni estados para el head consultado de la PR. No se declara CI verde y no se fusiona hasta disponer de una validación completa.
+- No se ha llamado a LibriVox ni se ha escrito en Supabase. No se ha desplegado preview para este commit ni se ha modificado producción, DNS, secretos o pagos.
