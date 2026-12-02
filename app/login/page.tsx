@@ -123,6 +123,7 @@ export default function Login() {
       const params = new URLSearchParams(window.location.search);
       const requestedNext = params.get("next");
       const safeNext = getSafeNext(requestedNext, window.location.origin);
+      router.replace(safeNext);
       router.refresh();
     } catch {
       setMessage({ kind: "error", text: "No pudimos conectar con el servicio de acceso. Revisa tu conexión e inténtalo otra vez." });
