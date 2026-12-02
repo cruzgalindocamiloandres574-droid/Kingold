@@ -13,6 +13,7 @@ function getSecureMediaUrl(value: unknown, extensions: RegExp): string | undefin
       || url.username
       || url.password
       || url.port
+      || url.hash
       || !extensions.test(url.pathname)
     ) {
       return undefined;
