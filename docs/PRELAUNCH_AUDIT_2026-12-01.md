@@ -660,3 +660,11 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
 - La propuesta incorpora rutas nuevas de checkout/cancelación/webhook de Mercado Pago y modifica partes centrales de checkout Stripe, autenticación, panel y migraciones. No es un cambio pequeño ni puede incorporarse de forma segura mediante fusión automática.
 - No se fusionó ni se cerró la PR, no se aplicaron sus migraciones a Supabase y no se desplegó su código. Mantenerla separada hasta rebasarla sobre el `main` actual, revisar conflictos, ejecutar toda la CI y probarla en una base aislada. No habilitar Mercado Pago ni pagos Live con esta rama.
 - La auditoría no cambia la decisión vigente de mantener el proyecto sin gastos y los pagos reales desactivados.
+
+### Configuración interna de las funciones SQL
+- Se inspeccionó la definición de las funciones relevantes, además de sus permisos:
+  - `private.is_admin()` consulta el perfil del UID autenticado y tiene `SET search_path TO ''`.
+  - `public.handle_new_user()` inserta el perfil del nuevo UID y tiene `SET search_path TO ''`; EXECUTE sigue limitado al rol `postgres`.
+  - `public.acquire_checkout_attempt()` usa `SECURITY INVOKER` y `SET search_path TO ''`; comprueba `auth.uid()` y crea un único intento por usuario.
+- Las referencias a objetos se encuentran calificadas por esquema en las definiciones inspeccionadas. No se observaron privilegios EXECUTE para `anon`.
+- La lectura no ejecutó las funciones ni modificó la base de datos.
