@@ -73,7 +73,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 1. **Alojamiento comercial:** confirmar el sitio Netlify, el despliegue y las variables de entorno; no se confirmó aún una URL `.netlify.app`.
 2. **Políticas y contacto:** las cuatro rutas `/privacidad`, `/terminos`, `/contacto` y `/aviso-legal` ya tienen páginas informativas provisionales en la rama principal de GitHub, y el pie de página ahora enlaza a ellas. Se marcaron `noindex` y se dejaron fuera del sitemap porque no son documentos legales definitivos. La versión pública anterior seguirá devolviendo 404 para esas rutas hasta que exista un nuevo despliegue. Falta completar la identidad legal del operador, datos de contacto y las políticas definitivas de tratamiento de datos, pagos, cancelaciones, derechos y reclamaciones. No completar esos datos con valores inventados.
 3. **Reproducción de películas:** solo 3 películas visibles tienen un medio integrado; 16 de las disponibles llevan a fuentes externas y 122 están pendientes.
-4. **Reproducibilidad de dependencias:** el repositorio no contiene `package-lock.json`, `pnpm-lock.yaml` ni `yarn.lock`. La CI usa `npm install`, por lo que la instalación no queda fijada mediante un lockfile. Aun así, la validación más reciente de código en `main` completó correctamente build, TypeScript, lint y pruebas Stripe (GitHub Actions run #714).
+4. **Reproducibilidad de dependencias (corregido el 2 de diciembre de 2026):** el repositorio ahora incluye `package-lock.json` (lockfileVersion 3). GitHub Actions instala mediante `npm ci --no-audit --no-fund` y usa la caché de npm. La ejecución posterior a la fusión en `main`, GitHub Actions #766, terminó `success` para instalación, build/TypeScript, ESLint y las cinco suites automatizadas.
 5. **Auth:** las rutas de login, registro y callback responden HTTP 200, pero esto no demuestra que el correo de confirmación real complete el recorrido correctamente en el nuevo dominio. Repetir la prueba de correo tras fijar la URL final y los redirects de Supabase.
 6. **Supabase Auth:** el asesor de seguridad reporta que la protección contra contraseñas filtradas está desactivada. Revisar su disponibilidad en el plan vigente y habilitarla cuando sea posible sin incurrir en un coste no autorizado.
 
@@ -668,3 +668,13 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
   - `public.acquire_checkout_attempt()` usa `SECURITY INVOKER` y `SET search_path TO ''`; comprueba `auth.uid()` y crea un único intento por usuario.
 - Las referencias a objetos se encuentran calificadas por esquema en las definiciones inspeccionadas. No se observaron privilegios EXECUTE para `anon`.
 - La lectura no ejecutó las funciones ni modificó la base de datos.
+
+
+## Corrección de reproducibilidad de dependencias — 2 de diciembre de 2026
+
+- Se añadió `package-lock.json` (lockfileVersion 3), generado por npm 10.9.9 en Node.js 22.23.5 mediante GitHub Actions. El archivo fija 371 entradas de paquete y permite que los entornos instalen las mismas versiones resueltas.
+- Pull request #52 fue fusionada a `main` mediante el commit `d0c9e9354021721591df622f4e2d9473b78d95b6`.
+- `.github/workflows/ci.yml` quedó con Node.js 22, caché npm, permisos `contents: read` y `npm ci --no-audit --no-fund`. Se retiraron los pasos temporales de generación/subida de artefactos y no quedó habilitado ningún permiso de escritura en CI.
+- La validación previa a la fusión, GitHub Actions #765, y la ejecución posterior a la fusión en `main`, #766 (run `46896676501`), terminaron `success`. Ambas ejecutaron instalación, build/TypeScript, ESLint y las cinco suites automatizadas.
+- La alerta anterior de SWC/lockfile corresponde a builds de staging anteriores a la incorporación del archivo. Aún hace falta un nuevo build Preview autorizado para confirmar que Vercel ya no emite esa advertencia; no se creó ese deploy en esta operación.
+- Producción Vercel continúa en `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `https://noir-vault-psi.vercel.app`. No se promovió ni se publicó una nueva versión.
