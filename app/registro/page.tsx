@@ -20,6 +20,7 @@ export default function Register() {
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
     const safeNext = getSafeNext(requestedNext, window.location.origin);
+    setNextPath(safeNext);
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
