@@ -167,7 +167,15 @@ async function runCatalogSync(request: NextRequest) {
       if (!response.ok) {
         throw new Error(formatLibriVoxHttpError(response.status, responseText));
       }
-      const books = parseLibriVoxBooks(responseText);
+      const page = parseLibriVoxBooks(responseText);
+      const books = page.books;
+      if (page.skippedInvalidCount > 0) {
+        console.warn("[catalog-sync:librivox] skipped malformed provider entries", {
+          offset,
+          skipped: page.skippedInvalidCount,
+          fetched: page.fetchedCount,
+        });
+      }
       const cleanUrl = (value: unknown, host: string) => {
         if (typeof value !== "string") return null;
         try {
@@ -181,7 +189,12 @@ async function runCatalogSync(request: NextRequest) {
         const title = safeText(String(book.title || ""));
         if (!id || !page || !title) return [];
         const authors = Array.isArray(book.authors)
-          ? book.authors.map((a: Record<string, unknown>) => safeText([a.first_name, a.last_name].filter(Boolean).map(String).join(" "))).filter(Boolean).join(", ")
+          ? book.authors.flatMap((author: unknown) => {
+            if (!author || typeof author !== "object" || Array.isArray(author)) return [];
+            const item = author as Record<string, unknown>;
+            const name = safeText([item.first_name, item.last_name].filter(Boolean).map(String).join(" "));
+            return name ? [name] : [];
+          }).join(", ")
           : "";
         const language = safeText(String(book.language || ""));
         const languageMap: Record<string, string> = {
@@ -240,10 +253,12 @@ async function runCatalogSync(request: NextRequest) {
         const inserted = await db.from("movies").insert(newRows);
         if (inserted.error) throw inserted.error;
       }
-      const nextOffset = offset + books.length;
-      const complete = books.length < LIBRIVOX_IMPORT_BATCH_SIZE;
+      const nextOffset = offset + page.fetchedCount;
+      const complete = page.fetchedCount < LIBRIVOX_IMPORT_BATCH_SIZE;
       console.info("[catalog-sync:librivox] batch processed", {
-        fetched: books.length,
+        fetched: page.fetchedCount,
+        valid: books.length,
+        skippedMalformed: page.skippedInvalidCount,
         inserted: newRows.length,
         nextOffset,
         complete,
@@ -255,7 +270,9 @@ async function runCatalogSync(request: NextRequest) {
       if (updated.error) throw updated.error;
       return NextResponse.json({
         source: "LibriVox",
-        fetchedThisBatch: books.length,
+        fetchedThisBatch: page.fetchedCount,
+        validThisBatch: books.length,
+        skippedMalformedThisBatch: page.skippedInvalidCount,
         importedThisBatch: newRows.length,
         importedSoFar: total,
         offset,
