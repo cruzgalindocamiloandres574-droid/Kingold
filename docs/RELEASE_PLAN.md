@@ -228,3 +228,19 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - El login ofrece una salida comprensible cuando un enlace fue consumido o venció: intentar iniciar sesión y pedir otro enlace solo si la cuenta continúa pendiente.
 - Cambios hechos en la rama de PR #56; falta desplegar y comprobar el nuevo head antes de considerar esta revisión cerrada.
 - La restricción económica continúa vigente: ningún SMTP de pago, ampliación Supabase, almacenamiento, upgrade, dominio o cobro se activa sin presupuesto y autorización explícita.
+
+
+## Revisión de CodeRabbit y tolerancia a registros LibriVox defectuosos — 2 de diciembre de 2026
+
+- CodeRabbit señaló que una entrada inválida individual dentro de una página de LibriVox podía detener la importación y dejar el cursor en el mismo offset. Se confirmó el caso y se corrigió en `lib/librivox-import-response.ts` y `app/api/catalog/sync/route.ts`.
+- La respuesta ahora conserva por separado los objetos de audiolibro válidos, el total bruto de entradas devueltas y la cantidad descartada por formato inválido.
+- El cursor `next_offset` y el indicador de fin de importación usan el total bruto recibido del proveedor; los registros válidos se procesan normalmente, mientras que nulos, primitivas y arrays defectuosos no bloquean los lotes posteriores.
+- La ruta también ignora autores malformados dentro de la ficha sin hacer fallar el lote.
+- JSON inválido, payload sin objeto raíz o `books` ausente/no-array continúan fallando de forma segura; no se confunden con una página final vacía.
+- Pruebas locales de la suite LibriVox con Node.js 22: **8/8 aprobadas**.
+- Vista de staging del código corregido: https://noir-vault-ozo435nla-cruzgalindocamiloandres574-8998.vercel.app, deployment `dpl_J8sfGKJboJ9qaGYk4uZSJ2YkczsG`, commit de código `4267329c05b10417b0b8d1b76fa9327feb09b913`, estado `READY`.
+- Build: Next.js compiló correctamente; lint y comprobación de tipos completados; **29/29 páginas** generadas y funciones serverless listas.
+- Smoke HTTP: home, login, registro y confirmación 200; catálogo general y películas 200; página 999 retorna lista vacía 200; GET de sincronización sin secreto 401; Checkout sigue cerrado 503 por falta de Supabase aislado.
+- La URL protegida de staging conserva SSO. La regla de ignorar builds automáticos de Git se restauró a `exit 0` tras crear la vista.
+- GitHub Actions aún no presenta una ejecución ni un estado de workflow asociado al head actualizado. El resultado de Vercel no se presenta como check de Actions.
+- No se ejecutó importación real de LibriVox ni se escribió en Supabase. No hubo cambios en Producción, DNS, secretos o pagos.
