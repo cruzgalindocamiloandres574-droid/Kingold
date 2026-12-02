@@ -47,3 +47,8 @@ test("handles case-insensitive extensions but rejects oversized URLs", () => {
   );
   assert.equal(getSafeVideoUrl("https://media.example/" + "a".repeat(4090) + ".mp4"), undefined);
 });
+
+test("does not accept an unsupported page just because its query contains a media suffix", () => {
+  assert.equal(getSafeVideoUrl("https://media.example/watch?file=movie.mp4"), undefined);
+  assert.equal(getSafeAudioUrl("https://media.example/listen?file=chapter.m4b"), undefined);
+});
