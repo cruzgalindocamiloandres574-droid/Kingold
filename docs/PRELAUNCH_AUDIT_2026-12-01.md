@@ -267,7 +267,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - La página de licencias de Wikimedia Commons aclara que el texto no estructurado de las páginas se licencia bajo CC BY-SA 4.0. La ruta de NOIR transforma el SRT a WebVTT, mantiene atribución al creador, enlaza fuente, historial y licencia, e indica la modificación de formato.
 - Cambio de comportamiento: la ruta `/api/subtitles/sintel` ya no presenta la pista parcial como una respuesta fallida ni como completa. Sirve el WebVTT si encuentra timestamps válidos y declara `X-Subtitle-Completeness: partial|complete` y `X-Subtitle-Last-Cue-Seconds`. La ficha del cortometraje la etiqueta `Español (parcial, hasta 10:30)`, avisa que no cubre los 14:48 y enlaza al SRT original.
 - Se conserva la validación: si no hay timestamps válidos, la ruta devuelve 422; si el contenido es parcial, se entrega solo con etiqueta explícita y atribución.
-- Se agregaron cinco pruebas al helper de duración, incluyendo el timestamp real 00:10:29.800. Las cinco pasaron localmente con Node.js 22. La ejecución de CI para el commit final `5283aa947009798768f5450d57a89ee505be544d` estaba en cola al registrar esta nota; falta su resultado final.
+- Se agregaron cinco pruebas al helper de duración, incluyendo el timestamp real 00:10:29.800. Las cinco pasaron localmente con Node.js 22. GitHub Actions run **#720** para el commit `5283aa947009798768f5450d57a89ee505be544d` terminó `success`: instalación, build/TypeScript, ESLint, pruebas del guard de Stripe y pruebas de duración de subtítulos finalizaron correctamente.
 - Fuentes consultadas:
   - TimedText/SRT y último cue: https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt
   - Historial y creador original: https://commons.wikimedia.org/wiki/TimedText:Sintel_movie_-_Blender_Fondation.ogv.es.srt?action=history
@@ -275,3 +275,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
   - Licencia del texto de Commons: https://commons.wikimedia.org/wiki/Commons:Licensing
   - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
 - Estos cambios no modificaron archivos audiovisuales, contenido del catálogo, registros de Supabase, pagos ni el despliegue público. El alias de Producción sigue en la versión anterior hasta que exista un alojamiento comercial configurado y una compilación de despliegue verificada.
+
+
+## Resultado final de CI para la mejora de subtítulos — 2 de diciembre de 2026
+
+- GitHub Actions run **#720**: [resultado exitoso](https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/46791731300).
+- Commit validado: `5283aa947009798768f5450d57a89ee505be544d`.
+- Pasos: instalación de dependencias, compilación optimizada de Next.js/TypeScript, ESLint, pruebas del guard Stripe y prueba de duración de subtítulos; todos en `success`.
+- Las cinco pruebas de `lib/subtitle-duration.test.ts` pasaron, incluida la cobertura del último cue real de Sintel a 10:29.8.
+- Esta validación confirma el código en GitHub, no un despliegue. Producción y el alias público continúan sin cambios.
