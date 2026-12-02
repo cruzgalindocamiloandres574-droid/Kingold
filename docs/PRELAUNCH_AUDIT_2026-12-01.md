@@ -227,3 +227,12 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - La última validación de código en `main` es el run #714: [GitHub Actions](https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/46767134368). El resultado fue `success` en instalación, build, lint y pruebas de aislamiento Stripe.
 - Esta verificación no constituye una autenticación Sudo independiente del navegador ni demuestra que el usuario haya completado el desafío de GitHub Mobile; confirma la conexión de GitHub utilizada aquí y los permisos del repositorio.
 - No se publicaron cambios ni se ejecutó ningún despliegue de Vercel o Netlify en esta verificación. El alias de producción sigue sin actualizarse.
+
+
+## Verificación adicional de Vercel — 1 de diciembre de 2026, 20:50 (Colombia)
+
+- La consulta del historial de Vercel mostró que la vista previa `dpl_AHHa1MtvSjpfedajchzAAMnWUEev`, basada en el commit `43c2ed16d4c8e5729650ecf12bf75505ef5ccbc6`, permanece en estado `ERROR`. El build alcanzó la compilación optimizada, pero la vista previa se creó antes de corregir el tipo de las secciones legales.
+- El intento de Producción más reciente consultado, `dpl_3GjmSKwcqkZWpvidG7VKuWhEZhzo` (commit `f18bacb1f600c70cbcfc9d1433e743dbf1e5e4f6`), está `CANCELED` porque el paso de ignorar build devolvió código 0. No es una publicación correcta.
+- El alias público `noir-vault-psi.vercel.app` sigue asociado al deployment anterior `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, que continúa en estado `READY` y corresponde al commit `731e51c96796c1b05ff767847d18f33543789b79`. Esto confirma que el sitio existente sigue respondiendo desde una versión antigua; no confirma que los cambios actuales estén publicados.
+- La consulta de errores de ejecución de Vercel en Producción para las últimas 24 horas no encontró errores agrupados. Esto no sustituye una prueba funcional de registro, pagos ni reproducción.
+- No se generó un nuevo despliegue ni se modificó el alias, la configuración del proyecto o las variables de entorno durante esta inspección.
