@@ -497,3 +497,17 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - El proyecto Vercel mantiene Node.js 22.x.
 - No se activó Stripe Live, no se crearon pagos ni precios nuevos, no se habilitó Premium y no se modificaron registros, usuarios, RLS, claves ni dominios de Supabase.
 - Bloqueos externos pendientes: conectar GitHub con Netlify Free desde la cuenta del propietario, definir el hostname asignado, aplicar el template/redirects Supabase Auth cuando exista el host final y ejecutar un smoke test en navegador autorizado. Los medios deben servirse desde proveedores/CDN autorizados, no desde Netlify como CDN de películas.
+
+
+## Validación final del formulario de audio y staging actualizado — 2 de diciembre de 2026
+
+- En `app/admin/page.tsx` se agregó una validación explícita antes de guardar: si alguna pista de audio no es una URL directa HTTPS de formato MP3/M4A/M4B/OGG/OPUS/WAV, se rechaza el formulario y se muestra un mensaje al administrador.
+- Commit: `53a4e7c6f84ff1f5e56201bfda2ae65bde48da2f`.
+- Deployment Vercel staging `dpl_6j1YbLiBL51UqP4yZmTXn7TTHRVC`, URL https://noir-vault-8jw479q51-cruzgalindocamiloandres574-8998.vercel.app, terminó en `READY` desde el commit `53a4e7c`.
+- Vercel completó Next.js 15.5.29, la comprobación de tipos/lint del build, generación de 29 páginas estáticas, middleware y funciones serverless. El log incluye la advertencia existente de lockfile SWC ausente, pero el build completó. La función sin uso que había aparecido en el staging anterior fue retirada en `401d88fba6f3a17df200d0046b8d6582e91b506a`.
+- El estado combinado de checks GitHub para `53a4e7c` no devolvió runs verificables. El CI #751 está verde para el código anterior y las pruebas ampliadas; no se afirma una nueva ejecución Actions para el último cambio Admin. El build de Vercel en staging sí valida compilación, tipos y lint de este commit.
+- Se abrió y fusionó PR #50 (`ci/validate-current-admin-media`) en el commit `80a5e9d19d50a6ba03cb3e6f279c4f5e2f69cb23`, agregando un caso de regresión para asegurar que una URL de página web no supere el validador solo porque el query string contenga `.mp4` o `.m4b`. El conector de GitHub no expuso una ejecución Actions para el commit final; la prueba adicional está en `lib/safe-media-url.test.ts`.
+- La regla de Vercel `commandForIgnoringBuildStep: exit 0` se dejó activa: los despliegues automáticos por Git quedan omitidos mientras el alojamiento comercial no esté resuelto. Los despliegues de validación staging se lanzaron explícitamente y el cambio no altera el alias público.
+- Confirmación posterior: Producción sigue siendo deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias `noir-vault-psi.vercel.app`. Staging no fue promovido.
+- Las consultas de errores de Vercel no reportaron errores de ejecución agrupados en los últimos 30 minutos; tampoco había registros de error/fatal visibles en Preview. La ausencia de logs no sustituye la prueba de navegación.
+- No se realizó prueba E2E de registro/login, panel admin o playback desde navegador autorizado: la protección SSO de Preview sigue activa, y staging apunta a la base Supabase de Producción. No se creó ninguna cuenta de prueba ni se tocó la base de datos.
