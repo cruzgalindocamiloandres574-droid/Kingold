@@ -246,3 +246,15 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Se mantienen desactivados los despliegues automáticos y las tareas programadas de importación durante la migración inicial.
 - Commits: `1ab73a5b1f854d1de45819e8a3383ed5c0ef2917`, `6ce2b557455208b01da6b3b1ab53e4786cc2b314` y `34e7fcf8315f3058e303561369ba91752b52a13e`.
 - Estos cambios son documentación únicamente; no contienen secretos ni modifican configuración de hosting, variables o bases de datos.
+
+
+## Corrección de validación de subtítulos de Sintel — 2 de diciembre de 2026
+
+- Al inspeccionar `app/api/subtitles/sintel/route.ts` se encontró que la expresión regular que extraía la duración del último cue estaba doblemente escapada. En un literal RegExp JavaScript eso buscaba caracteres literales de barra invertida y letra `d`, por lo que no encontraba timestamps válidos y devolvía duración cero.
+- Se añadió `lib/subtitle-duration.ts` para extraer el final del último cue WebVTT, considerando horas, minutos, segundos, milisegundos y ajustes opcionales del cue.
+- Se conectó el helper a la ruta de Sintel y se añadieron cuatro pruebas de regresión en `lib/subtitle-duration.test.ts`: final de subtítulos, ajustes de cue y más de una hora, archivo sin tiempos válidos y selección del último cue.
+- Se añadió el script `test:subtitle-duration` y un paso dedicado en GitHub Actions.
+- Commits de la corrección y pruebas: `53679ee5e88688b86a2aa5b8b231d193c993a787`, `13e7359fbdaf74f962c939c8c3ed319c3f69df41`, `d99c92b2dd72677084af44dd2930f05a68152dcd`, `863ee52dc536b08cb5bb582e6b3d5b3fbe9ca9bd`, `0972a8aa829d17a157aea58b058f07bb37fef1f6` y `83ed5dc4615ceb4ae80bf88d70214e9d62a417a9`.
+- Se comprobó manualmente la lógica de cálculo con fixtures de 14:48, 1:00:01.500, y un último cue de 10:00:05. La ejecución Node de las pruebas y la compilación completa siguen pendientes del resultado de GitHub Actions para el commit final.
+- La corrección de cálculo no habilita automáticamente el archivo de subtítulos: la ruta sigue rechazando las pistas cuyo último cue cubra menos del 90% de 14:48 (umbral 13:19.2). La nota de código existente dice que el archivo actual de Commons termina en 10:29; si continúa así, seguirá bloqueado por estar incompleto.
+- No se modificó el catálogo, la base de datos, los permisos ni el estado de disponibilidad de títulos.
