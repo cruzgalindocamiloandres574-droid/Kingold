@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
+import { getSafeNext } from "@/lib/supabase/safe-redirect";
 
 type Notice = { kind: "error" | "success"; text: string } | null;
 
@@ -18,12 +19,7 @@ export default function Register() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedNext = params.get("next");
-    const safeNext = requestedNext?.startsWith("/")
-      && !requestedNext.startsWith("//")
-      && !requestedNext.includes("\\")
-      ? requestedNext
-      : "/cuenta";
-    setNextPath(safeNext);
+    const safeNext = getSafeNext(requestedNext, window.location.origin);
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -42,12 +38,7 @@ export default function Register() {
     try {
       const params = new URLSearchParams(window.location.search);
       const requestedNext = params.get("next");
-      const safeNext = requestedNext?.startsWith("/")
-        && !requestedNext.startsWith("//")
-        && !requestedNext.includes("\\")
-        ? requestedNext
-        : "/cuenta";
-
+      const safeNext = getSafeNext(requestedNext, window.location.origin);
       // Always send confirmation emails back to the configured canonical site.
       // Using window.location.origin here can produce localhost links during local testing.
       const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
