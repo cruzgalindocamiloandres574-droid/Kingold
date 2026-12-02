@@ -1117,9 +1117,9 @@ export default function Home() {
                       {selected.audioLanguages?.includes("es-AR")
                         ? "Audio original en español rioplatense; no es doblaje."
                         : selected.hasLatinSpanish
-                          ? "Audio latino verificado"
+                          ? "La ficha declara audio latino; el reproductor usa la pista integrada de la fuente."
                           : selected.audioLanguages?.some((language) => language.startsWith("es"))
-                            ? "Audio en español disponible"
+                            ? "La ficha indica audio en español; la pista depende de la fuente."
                             : "Audio de la fuente (idioma por verificar)."}
                     </div>
                     {(selected.audioTracks || []).length > 0 && (
