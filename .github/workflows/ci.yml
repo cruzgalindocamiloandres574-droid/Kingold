@@ -39,12 +39,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp package-lock.json /tmp/noir-vault-package-lock.json
+          git fetch origin "refs/heads/${GITHUB_HEAD_REF}"
+          git checkout -B "${GITHUB_HEAD_REF}" FETCH_HEAD
+          cp /tmp/noir-vault-package-lock.json package-lock.json
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+actions@users.noreply.github.com"
           git add package-lock.json
           if ! git diff --cached --quiet; then
             git commit -m "build: add reproducible npm dependency lockfile"
-            git push origin "HEAD:${GITHUB_HEAD_REF}"
+            git push origin "HEAD:refs/heads/${GITHUB_HEAD_REF}"
           fi
       - name: Install dependencies
         run: npm install --no-audit --no-fund
