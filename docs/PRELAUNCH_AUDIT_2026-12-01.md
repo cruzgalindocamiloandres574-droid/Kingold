@@ -248,7 +248,7 @@ Las pruebas de paginación (páginas 1, 2 y 18) y de filtros `internal`, `extern
 - Estos cambios son documentación únicamente; no contienen secretos ni modifican configuración de hosting, variables o bases de datos.
 
 
-## Corrección de validación de subtítulos de Sintel — 2 de diciembre de 2026
+## Corrección de validación de subtítulos de Sintel — 1 de diciembre de 2026 (noche, Colombia)
 
 - Al inspeccionar `app/api/subtitles/sintel/route.ts` se encontró que la expresión regular que extraía la duración del último cue estaba doblemente escapada. En un literal RegExp JavaScript eso buscaba caracteres literales de barra invertida y letra `d`, por lo que no encontraba timestamps válidos y devolvía duración cero.
 - Se añadió `lib/subtitle-duration.ts` para extraer el final del último cue WebVTT, considerando horas, minutos, segundos, milisegundos y ajustes opcionales del cue.
