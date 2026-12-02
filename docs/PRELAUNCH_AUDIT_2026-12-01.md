@@ -701,3 +701,14 @@ Consulta de solo lectura para los 254 registros publicados con `status='availabl
 - Producción permanece sin cambios: `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, alias https://noir-vault-psi.vercel.app.
 - No se ejecutó de nuevo la sincronización administrativa contra Supabase de Producción; no se insertaron ni actualizaron registros. Tampoco se activó reproducción de audiolibros, no se alteraron permisos o claves y Stripe Live sigue desactivado.
 - Siguiente validación requerida: después de desplegar este código en un entorno de prueba aislado y autorizado, ejecutar un lote de LibriVox y comprobar el código HTTP/detalle devuelto, el estado de importación y los registros creados antes de continuar otros lotes. No reutilizar Production para pruebas de escritura.
+
+
+## Panel administrador: ritmo de importación LibriVox — 2 de diciembre de 2026
+
+- La PR #55 se fusionó en `main`: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/55. Commit: `fb4d06f08b031f2a760a4f4b194806b1c631a7e9`.
+- El botón del panel ahora informa el máximo real de cada ejecución: cinco lotes de 100 fichas (hasta 500 por pulsación), no 2.500.
+- Entre lotes, el panel espera tres segundos para espaciar las solicitudes a LibriVox, en línea con la recomendación oficial del proveedor para consultas de grandes catálogos.
+- Staging Vercel validado antes de la fusión: `dpl_6t6ZFhWLmybtRTmUGsfvgaioDEmb`, URL https://noir-vault-1l0kzn0iv-cruzgalindocamiloandres574-8998.vercel.app, estado `READY`; compilación Next.js, comprobación de tipos/lint y generación de 29 páginas completadas. No se obtuvo una ejecución de GitHub Actions para esta PR; no se declara CI Actions verde.
+- La espera se ejecuta únicamente cuando hay otro lote pendiente; no modifica el progreso ni hace peticiones adicionales por sí misma.
+- No se lanzó la importación desde el panel, no hubo escrituras a Supabase ni se alteró el catálogo. No se cambió el reproductor, los permisos, secretos, dominio ni configuración Stripe.
+- Producción permanece sin promoción al commit nuevo. El staging mantiene SSO de Preview activado.
