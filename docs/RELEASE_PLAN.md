@@ -158,3 +158,24 @@ NOIR VAULT estará **lista para subir** cuando todos los puntos de la sección 6
 - La PR añade la suite `test:librivox-import` a GitHub Actions y elimina la exclusión de `supabase/**` para que los cambios de migraciones también activen la validación general.
 - La conexión de GitHub Actions no devolvió todavía una ejecución ni estados para el head consultado de la PR. No se declara CI verde y no se fusiona hasta disponer de una validación completa.
 - No se ha llamado a LibriVox ni se ha escrito en Supabase. No se ha desplegado preview para este commit ni se ha modificado producción, DNS, secretos o pagos.
+
+
+## Validación de PR #56 en staging — 2 de diciembre de 2026
+
+- PR: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/56
+- Commit probado: `f405d7f370752d488a43c711e79449b25032f9b3`, rama `test/harden-librivox-response`.
+- Pruebas de la nueva lógica, ejecutadas de forma aislada con Node.js 22: **7/7 correctas**.
+- Vercel staging: deployment `dpl_7o6K2dWVUkruNVotA5aaCrgZhuJw`, URL https://noir-vault-6ueh41zgv-cruzgalindocamiloandres574-8998.vercel.app, estado `READY`.
+- La compilación Next.js terminó correctamente: dependencias instaladas, compilación optimizada, comprobación de tipos y lint, 29/29 páginas generadas y funciones serverless creadas.
+- Smoke tests HTTP:
+  - `/`, `/login`, `/registro`, `/confirmar-correo`: HTTP 200.
+  - `/api/catalog?page=1`: HTTP 200, 352 registros visibles, 18 páginas.
+  - `/api/catalog?page=999`: HTTP 200, lista vacía, total 352 y 18 páginas; no se reproduce el error de rango PostgREST.
+  - `/api/catalog?page=1&type=movie`: HTTP 200, 144 fichas en total y 20 resultados en la primera página.
+  - `/api/catalog/sync?source=librivox` por GET sin secreto: HTTP 401, como exige la protección de Cron.
+  - `/api/checkout`: HTTP 503 porque este Preview no tiene una clave privada Supabase para una base aislada. La protección se mantiene cerrada y no se copiaron secretos de Producción.
+  - `/robots.txt` y `/sitemap.xml`: HTTP 200, pero todavía anuncian el hostname de Producción anterior. Se actualizarán al definir el hostname final de Netlify y su `NEXT_PUBLIC_SITE_URL`; no cambiar esa URL en el entorno productivo heredado.
+- Consulta de errores agrupados de Vercel para la última hora: no encontró errores de ejecución. Esto no equivale a pruebas de navegador ni reproducción completa.
+- La página SSR muestra placeholders del catálogo mientras hidrata el cliente. El fetch HTTP no ejecuta JavaScript interactivo: sigue pendiente probar visualmente búsqueda, filtros, ficha, reproductor y cuenta en un navegador real, especialmente Android.
+- GitHub Actions sigue sin reportar ejecuciones ni checks asociados al head de esta PR. No se declara CI Actions verde ni se fusiona todavía. La validación disponible es Vercel build más 7/7 pruebas dirigidas.
+- El SSO de Preview permanece habilitado. Se restauró la regla del proyecto que evita despliegues automáticos desde Git (`commandForIgnoringBuildStep=exit 0`). La vista nueva es solo staging: no se promocionó a producción, no se tocó DNS, Supabase ni pagos.
