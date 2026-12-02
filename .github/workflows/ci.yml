@@ -47,3 +47,6 @@ jobs:
 
       - name: Test external media embed allowlist
         run: npm run test:safe-external-embed
+
+      - name: Test direct media URL validation
+        run: npm run test:safe-media-url
