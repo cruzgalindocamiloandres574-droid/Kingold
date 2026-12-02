@@ -25,7 +25,7 @@ Configúralas en la sección **Site configuration → Environment variables** (e
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase actual |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública/anon de Supabase |
-| `SUPABASE_SECRET_KEY` | Clave privada del servidor; nunca usar prefijo `NEXT_PUBLIC_` |
+| `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY` | Configura una sola credencial privada del servidor; nunca usar prefijo `NEXT_PUBLIC_` |
 | `NEXT_PUBLIC_SITE_URL` | La URL HTTPS `.netlify.app` que Netlify asignó |
 | `CRON_SECRET` | Solo para futuras tareas protegidas de sincronización |
 
