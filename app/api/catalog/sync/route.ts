@@ -677,11 +677,16 @@ async function runCatalogSync(request: NextRequest) {
     }
     if (wikidataPage.fetchedCount > 0 && bindings.length === 0) {
       return NextResponse.json({
-        error: "Wikidata devolvió una página no vacía sin registros utilizables; se conserva el cursor para reintentar.",
+        error: "Wikidata devolvió una página no vacía sin registros utilizables; se conserva el cursor para reintentar o saltar esta página con confirmación.",
         code: "invalid-provider-page",
         fetchedThisBatch: wikidataPage.fetchedCount,
         skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
-        offset,
+        recovery: {
+          offset,
+          nextOffset: offset + BATCH_SIZE,
+          fetchedCount: wikidataPage.fetchedCount,
+          validThisBatch: bindings.length,
+        },
       }, { status: 409 });
     }
     const fileTitles = bindings
@@ -784,8 +789,10 @@ async function runCatalogSync(request: NextRequest) {
         updated_at: new Date().toISOString(),
       })
       .eq("source", SOURCE)
-      .eq("next_offset", checkpointOffset)
+      .eq("next_offset", offset)
       .eq("completed", false)
+      .eq("total_imported", observedTotal)
+      .eq("updated_at", lockUntil)
       .select("source")
       .maybeSingle();
     if (updated.error) throw updated.error;
@@ -803,6 +810,7 @@ async function runCatalogSync(request: NextRequest) {
       }, { status: 409 });
     }
 
+    checkpointCommitted = true;
     return NextResponse.json({
       source: "Wikidata + imágenes de Wikimedia Commons con licencias reutilizables",
       importedThisBatch,
@@ -817,6 +825,17 @@ async function runCatalogSync(request: NextRequest) {
       complete,
       playback: "No se asignan vídeos: los derechos de exhibición se verifican por separado.",
     });
+    } finally {
+      if (!checkpointCommitted) {
+        const released = await db.from("catalog_import_state")
+          .update({ updated_at: new Date().toISOString() })
+          .eq("source", SOURCE)
+          .eq("updated_at", lockUntil);
+        if (released.error) {
+          console.error("[catalog-sync:wikidata] import lease release failed", released.error);
+        }
+      }
+    }
   } catch (error) {
     console.error("Open catalog sync failed", error);
     const detail = error instanceof Error ? error.message.slice(0, 280) : "Error de origen o base de datos";
