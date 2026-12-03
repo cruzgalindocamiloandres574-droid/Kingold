@@ -257,3 +257,13 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La URL de staging conserva SSO. Se restauró `commandForIgnoringBuildStep=exit 0` tras crear el deployment puntual.
 - No se ejecutó importación LibriVox, no se escribió en Supabase, no se probaron correos con destinatarios reales y no se hizo prueba de reproducción Android. No se cambiaron Producción, DNS, claves, pagos o datos.
 - La PR #56 continúa abierta y sin fusionar; las observaciones nuevas de CodeRabbit ya fueron tratadas, pero aún no se ha publicado una nueva revisión del bot sobre el último SHA.
+
+## Recuperación administrada del importador y callbacks de hosting — 3 de diciembre de 2026
+
+- Se añadió una recuperación explícita para las páginas LibriVox no vacías que no producen ninguna ficha importable. La respuesta HTTP 409 informa el offset bloqueado y el siguiente offset sugerido, sin escribir fichas ni avanzar el cursor.
+- El panel de administración muestra un botón independiente para saltar ese lote. Requiere confirmación explícita y envía el offset siguiente; el resto de lotes continúa desde allí.
+- El parámetro `offset` solo se acepta en una solicitud POST con sesión administradora verificada. Las llamadas de Cron/GET no pueden sobrescribir ni saltar el cursor. El offset debe ser un entero no negativo y seguro.
+- Se añadieron pruebas para offsets válidos, negativos, decimales, notación científica, valores inseguros y rechazo de llamadas no administrativas.
+- La primera CI (#780) detectó que el botón de importación normal pasaba el evento del clic a una función opcionalmente parametrizada. Se corrigió a `onClick={() => void syncAudiobooks()}`; el último commit de código es `7d1b6eaafc6a0c808455d5f6c1c59354d806b4cf`. CI #783 está en curso; no declarar el cambio aprobado hasta su resultado final.
+- Se corrigieron las guías de Netlify/Supabase para permitir ambos callbacks exactos en Redirect URLs: `/auth/confirm` (usado actualmente por registro y reenvío) y `/auth/callback` (ruta conservada para OAuth/compatibilidad). El hostname final se configurará cuando Netlify esté conectado.
+- Estas acciones solo modifican código y documentación en la rama de PR #56. No ejecutan importaciones, no escriben en Supabase, no cambian DNS, producción, secretos o pagos.
