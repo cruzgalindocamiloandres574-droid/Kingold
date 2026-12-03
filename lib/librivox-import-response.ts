@@ -47,6 +47,32 @@ export function parseLibriVoxBooks(responseText: string): LibriVoxImportPage {
   };
 }
 
+export type LibriVoxOffsetOverrideResult =
+  | { ok: true; offset: number | null }
+  | { ok: false; reason: "admin-post-required" | "invalid-offset" };
+
+export function parseLibriVoxOffsetOverride(
+  rawOffset: string | null,
+  isAuthorizedAdminPost: boolean,
+): LibriVoxOffsetOverrideResult {
+  if (rawOffset === null) {
+    return { ok: true, offset: null };
+  }
+  if (!isAuthorizedAdminPost) {
+    return { ok: false, reason: "admin-post-required" };
+  }
+  if (!/^(0|[1-9][0-9]*)$/.test(rawOffset)) {
+    return { ok: false, reason: "invalid-offset" };
+  }
+
+  const offset = Number(rawOffset);
+  if (!Number.isSafeInteger(offset)) {
+    return { ok: false, reason: "invalid-offset" };
+  }
+
+  return { ok: true, offset };
+}
+
 export function assertLibriVoxPageHasImportableEntries(
   fetchedCount: number,
   importableCount: number,
