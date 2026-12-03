@@ -4,6 +4,7 @@ import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
+import { parseCommonsImageResponse } from "@/lib/commons-image-response";
 import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
 import { isSameOriginWrite } from "@/lib/same-origin-write";
 
@@ -46,14 +47,9 @@ function commonsFileTitle(imageUrl: string) {
   }
 }
 
-function reusableLicense(label: string) {
-  const normalized = label.toLowerCase().replace(/\s+/g, " ").trim();
-  return /\b(cc0|public domain|dominio público|cc by(?:-sa)? 1\.[0-9]|cc by(?:-sa)? 2\.[0-9]|cc by(?:-sa)? 3\.[0-9]|cc by(?:-sa)? 4\.[0-9])\b/.test(normalized);
-}
-
 async function fetchCommonsImages(titles: string[]) {
-  const result = new Map<string, { url: string; license: string; credit: string }>();
-  if (!titles.length) return result;
+  const empty = new Map<string, { url: string; license: string; credit: string }>();
+  if (!titles.length) return empty;
 
   const params = new URLSearchParams({
     action: "query",
@@ -64,24 +60,32 @@ async function fetchCommonsImages(titles: string[]) {
     iiurlwidth: "500",
     titles: titles.join("|"),
   });
-  const response = await fetch(COMMONS_API + "?" + params.toString(), {
-    headers: { "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)" },
-    cache: "no-store",
-  });
-  if (!response.ok) return result;
 
-  const json = await response.json();
-  for (const page of json.query?.pages || []) {
-    const info = page.imageinfo?.[0];
-    if (!info?.thumburl) continue;
-    const meta = info.extmetadata || {};
-    const license = safeText(meta.LicenseShortName?.value || "");
-    if (!reusableLicense(license)) continue;
-    const artist = safeText(meta.Artist?.value || "");
-    const credit = safeText(meta.Credit?.value || artist || page.title || "");
-    result.set(page.title, { url: info.thumburl, license, credit });
+  try {
+    const response = await fetch(COMMONS_API + "?" + params.toString(), {
+      headers: { "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)" },
+      cache: "no-store",
+      // Wikimedia images are optional metadata; do not let this lookup consume
+      // most of the route's execution budget or stall the catalog import.
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) {
+      console.warn("[catalog-sync:commons] image lookup returned an HTTP error", {
+        status: response.status,
+      });
+      return empty;
+    }
+
+    const payload: unknown = await response.json();
+    return parseCommonsImageResponse(payload);
+  } catch (error) {
+    // A poster is helpful, but a Commons timeout or malformed response must
+    // never prevent otherwise valid Wikidata metadata from being imported.
+    console.warn("[catalog-sync:commons] optional image lookup failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return empty;
   }
-  return result;
 }
 
 
