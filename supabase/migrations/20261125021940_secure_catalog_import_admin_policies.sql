@@ -20,7 +20,7 @@ ALTER TABLE public.catalog_import_state ENABLE ROW LEVEL SECURITY;
 -- Browser clients may inspect/update only through the admin RLS policies below.
 -- Import workers use the server-only service_role.
 REVOKE ALL ON TABLE public.catalog_import_state FROM PUBLIC, anon, authenticated;
-GRANT ALL ON TABLE public.catalog_import_state TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.catalog_import_state TO service_role;
 
 GRANT SELECT, UPDATE ON TABLE public.catalog_import_state TO authenticated;
 
