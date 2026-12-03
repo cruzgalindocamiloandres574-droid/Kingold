@@ -65,5 +65,8 @@ jobs:
       - name: Test catalog sync request method authorization
         run: npm run test:catalog-sync-method
 
+      - name: Test same-origin browser write protection
+        run: npm run test:same-origin-write
+
       - name: Test exact Creative Commons license links
         run: npm run test:license-url
