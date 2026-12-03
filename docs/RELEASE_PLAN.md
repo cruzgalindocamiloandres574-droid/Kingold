@@ -537,3 +537,16 @@ Se limpió un bloque duplicado de conversión int4→bigint en 20261203160000_re
 El único siguiente paso que modificaría el proyecto Supabase sería aplicar las cuatro migraciones pendientes mediante supabase db push --dry-run --include-all y luego supabase db push --include-all. Aunque el ledger y los datos ahora están confirmados, ese paso escribe esquema, tipos y privilegios en el proyecto alojado. No se ejecuta sin autorización expresa del usuario. No usar SQL manual ni alterar el ledger. Después del push se deben volver a comprobar los dos checkpoints, los tipos bigint, los permisos mínimos y el campo calculado.
 
 El aviso de seguridad auth_leaked_password_protection permanece activo; no se cambió la configuración de Auth. No se ejecutaron migraciones, escrituras, despliegues, fusiones ni cambios de DNS, secretos, SMTP o pagos. Gasto: $0.
+
+
+## Validación del lease del importador — 3 de diciembre de 2026
+
+La introspección SELECT del proyecto Supabase confirmó que `public.catalog_import_state` no tiene triggers de usuario. Esto importa porque el backend usa `updated_at` como lease temporal: escribe una fecha futura para reservar el lote y la libera al finalizar. Un trigger que reescribiera ese campo podría neutralizar el bloqueo. La consulta remota devolvió cero triggers de usuario.
+
+Se añadió una aserción al script `scripts/test-initial-migration-order.sh` para que las migraciones futuras no introduzcan triggers en `catalog_import_state` sin hacer fallar la CI. Commit: `75219942f3f65e3a5f371c305565f87990f0d1cf`. La última CI aprobada, #893, es anterior a esta nueva aserción; no se ha observado una ejecución para este commit, así que su resultado está pendiente.
+
+### Precisión sobre Supabase CLI v3 y autorización
+
+La documentación vigente de CLI v3 indica que las órdenes contra proyectos alojados requieren `--remote=<project-ref>`. En ejecuciones de agentes, CLI no muestra un diálogo interactivo: exige autorización explícita para la mutación y puede devolver `HostedMutationConsentRequiredError` hasta recibirla. `--dry-run` sirve para ver el plan sin aplicar cambios; `--yes` no se debe añadir para un push real hasta tener consentimiento explícito. Referencias oficiales: https://supabase.com/docs/guides/local-development/cli/migrating-to-v3 y https://supabase.com/docs/reference/cli/supabase-db-push.
+
+No se aplicó ninguna migración, no se cambió Auth ni se alteró la configuración remota. Gasto: $0.
