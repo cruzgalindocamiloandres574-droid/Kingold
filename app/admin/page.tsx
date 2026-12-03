@@ -26,6 +26,7 @@ export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
  const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[syncBusy,setSyncBusy]=useState(false);
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
+ const [librivoxRecoveryOffset,setLibrivoxRecoveryOffset]=useState<number|null>(null);
  const [catalogPage,setCatalogPage]=useState(1),[catalogTotal,setCatalogTotal]=useState(0),[premiumUpdatingId,setPremiumUpdatingId]=useState<string|null>(null);
  const load=useCallback(async()=>{if(!supabase){setMessage("Falta conexión con Supabase.");return}const {data:{user}}=await supabase.auth.getUser();if(!user){setAllowed(false);setMessage("Inicia sesión con una cuenta administradora.");return}const {data:p,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();if(pe||p?.role!=="admin"){setAllowed(false);setMessage("Esta cuenta no tiene permisos de administración.");return}setAllowed(true);const [listResult,countResults]=await Promise.all([supabase.from("movies").select("id,title,synopsis,genre,release_year,status,published,content_type,requires_premium,content_metadata,video_url,fallback_video_url,audio_url,audio_tracks",{count:"exact"}).order("created_at",{ascending:false}).range((catalogPage-1)*PAGE_SIZE,catalogPage*PAGE_SIZE-1),Promise.all(sectionTargets.map((section)=>supabase.from("movies").select("id",{count:"exact",head:true}).eq("published",true).eq("content_type",section.value)))]);if(listResult.error){setMessage(listResult.error.message);return}const countError=countResults.find((result)=>result.error);if(countError?.error){setMessage("No se pudieron actualizar las metas por sección: "+countError.error.message);return}setMovies(listResult.data||[]);setCatalogTotal(listResult.count||0);setSectionCounts(sectionTargets.map((section,index)=>({...section,count:countResults[index].count||0})));setMessage("Panel conectado. Los cambios y los contadores se consultan directamente en Supabase.")},[supabase,catalogPage]);
  useEffect(()=>{void load()},[load]);
@@ -204,7 +205,7 @@ export default function AdminPage(){
    setMessage("No pudimos conectar con el importador. Comprueba la conexión e inténtalo de nuevo.");
   }finally{setSyncBusy(false)}
  }
- async function syncAudiobooks(){
+ async function syncAudiobooks(startOffset?:number){
   if(!supabase||syncBusy)return;
   setSyncBusy(true);
   const maxBatches=5;
@@ -213,9 +214,19 @@ export default function AdminPage(){
   try{
    for(let batch=0;batch<maxBatches;batch++){
     setMessage("Consultando LibriVox · lote "+(batch+1)+" de "+maxBatches+"…");
-    const response=await fetch("/api/catalog/sync?source=librivox",{method:"POST"});
+    const recoveryQuery=batch===0&&startOffset!==undefined
+     ? "&offset="+encodeURIComponent(String(startOffset))
+     : "";
+    const response=await fetch("/api/catalog/sync?source=librivox"+recoveryQuery,{method:"POST"});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.detail||data.error||"No se pudo importar LibriVox.");
+    if(!response.ok){
+     const nextOffset=data?.recovery?.nextOffset;
+     if(response.status===409&&Number.isSafeInteger(nextOffset)&&nextOffset>=0){
+      setLibrivoxRecoveryOffset(nextOffset);
+     }
+     throw new Error(data.detail||data.error||"No se pudo importar LibriVox.");
+    }
+    if(batch===0)setLibrivoxRecoveryOffset(null);
     batches++;
     fetched+=Number(data.fetchedThisBatch)||0;
     imported+=Number(data.importedThisBatch)||0;
@@ -250,6 +261,10 @@ export default function AdminPage(){
   <button className="btn" type="button" onClick={syncCatalog} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   <p style={{opacity:.75,fontSize:12,marginTop:14}}>LibriVox aporta audiolibros grabados por voluntarios. El importador registra fichas y enlaces oficiales; la reproducción dentro de NOIR permanece desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación. LibriVox declara sus grabaciones de dominio público en Estados Unidos, pero advierte que pueden no serlo en otros países.</p>
   <button className="btn" type="button" onClick={syncAudiobooks} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
+  {librivoxRecoveryOffset!==null&&<div style={{marginTop:12}}>
+   <p style={{opacity:.8,fontSize:12}}>LibriVox devolvió una página sin fichas importables. El cursor se conservó. Puedes reintentarla después o saltar ese lote de forma explícita; la recuperación requiere esta sesión administradora.</p>
+   <button className="btn" type="button" onClick={()=>{if(window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+librivoxRecoveryOffset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(librivoxRecoveryOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
+  </div>}
  </section>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Meta por sección</h2>
