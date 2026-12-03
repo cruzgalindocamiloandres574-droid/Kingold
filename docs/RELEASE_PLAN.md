@@ -371,3 +371,15 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - No se hicieron importaciones, escrituras o migraciones en Supabase; no hubo cambios de datos, políticas, DNS, secretos, SMTP, pagos, despliegues ni gastos.
 
 - La actualización de este registro solo modifica Markdown, ruta que CI excluye expresamente; no se espera una nueva ejecución de GitHub Actions para este commit documental. La última CI aprobada que se puede citar sigue siendo #846 para el head de código anterior.
+
+
+## Validación de pistas de audio compartida — CI #852 — 3 de diciembre de 2026
+
+- Se extrajeron `getSafeAudioTrackUrl()` y `hasSafeAudioTrack()` en `lib/safe-media-url.ts`. Ambas funciones tratan el contenido de `audio_tracks` como entrada no confiable y aceptan una ficha solo cuando alguna pista contiene una URL directa compatible con el reproductor: HTTPS, sin credenciales/puerto/fragmento, longitud acotada y extensión de audio presente en el path.
+- La ruta de detalle por ID y el panel de administración ahora reutilizan esa validación. Se evita mantener dos implementaciones distintas de la regla que decide si una pista es reproducible.
+- Se añadió una prueba con varias entradas inválidas al principio del array y una pista válida posterior, además de pruebas para arrays no válidos y URLs inseguras.
+- **GitHub Actions NOIR VAULT CI #852 — SUCCESS** para el commit `aae41d5a3c37574c85121997a1fa538499e3957d`: instalación, build/TypeScript, ESLint y las 16 suites automatizadas pasaron.
+- Esta mejora no corrige todavía el filtro general `playback=internal/external` ni todos los contadores de resumen de `app/api/catalog/route.ts`; siguen inspeccionando solo `audio_tracks[0].url`. No se presenta como cierre del hallazgo.
+- Diseño técnico para la siguiente corrección: PostgREST admite filtros horizontales sobre campos calculados de una tabla mediante una función PostgreSQL que recibe el tipo compuesto de la fila. La función podría examinar todas las pistas sin devolver ni exponer su contenido en el catálogo. Antes de modificar el endpoint hay que crear y probar esa función en una migración versionada, verificar permisos/RLS y comprobar que los mismos filtros y contadores mantienen la semántica actual.
+- El historial versionado sigue sin declarar la creación de `audio_tracks`, `subtitle_tracks`, `audio_languages` y `has_latin_spanish`. La lectura del esquema real y del historial remoto de migraciones de Supabase continúa denegada por permisos. No se ha añadido ni aplicado una migración porque no se puede validar que los tipos reales coincidan, ni probar el orden de migraciones en un proyecto aislado sin incurrir en costes.
+- Estado: PR #56 abierta, sin fusionar; el commit de código `aae41d5` tiene CI #852 aprobada. Esta anotación documental posterior no altera el código validado. No se ejecutaron consultas de escritura, migraciones, importaciones, despliegues, cambios de DNS/secretos/SMTP/pagos ni gastos.
