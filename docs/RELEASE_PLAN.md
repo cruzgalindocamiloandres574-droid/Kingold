@@ -477,3 +477,14 @@ Se prepararon dos migraciones forward-only posteriores al historial remoto:
 Las migraciones omitidas `20261128161224` y el marcador de compatibilidad `20261125021939` no se van a forzar por detrás de la historia remota. Las nuevas migraciones incorporan su resultado funcional en versiones posteriores y el ledger se reconciliará únicamente después de verificar la aplicación controlada.
 
 **Estado de cambios remotos:** hasta este punto solo se ejecutaron consultas SELECT/introspección; no se aplicó ninguna migración, no se actualizaron filas ni permisos. Los dos checkpoints del importador se mantienen intactos. La cadena local y las pruebas de recuperación están en CI; todavía no se ha desplegado el PR.
+
+## Estado real de Supabase y avisos de seguridad — lectura del 3 de diciembre de 2026
+
+Proyecto verificado: `ptnmewclkvgbzfrlvdow`, `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.000`. Se consultaron el ledger, el esquema, las políticas, privilegios y el informe de seguridad usando operaciones de lectura.
+
+- Ledger remoto: `20261125021940` y `20261128161225` constan aplicadas; `20261128161224` no consta, aunque las cuatro columnas de audio ya existen. `public.has_playable_audio_track(public.movies)` no existe. La migración nueva `20261203161000` restaura la función sin ejecutar primero una versión histórica ausente.
+- `catalog_import_state`: dos filas reales, PK `source`, RLS activado y políticas admin. Los campos `next_offset` y `total_imported` están en `integer/int4`; la nueva reparación los convierte a `bigint` con cast explícito y conserva los valores. También revoca los privilegios heredados `TRUNCATE`, `REFERENCES` y `TRIGGER` del rol `service_role`, manteniendo SELECT/INSERT/UPDATE/DELETE. Se conserva el acceso de administrador limitado por RLS.
+- Informe de seguridad Supabase: aviso `auth_leaked_password_protection` — protección de contraseñas filtradas desactivada. Se deja pendiente porque cambiar configuración de Auth requiere autorización explícita.
+- Informe de rendimiento: cuatro índices aparecen como no usados (`movies_audio_languages_idx`, `movies_catalog_genre_idx`, `movies_catalog_language_idx`, `user_library_movie_id_idx`). No se eliminan: el sitio nuevo aún no tiene carga real suficiente y no hay evidencia para considerar seguros esos borrados.
+
+La consulta del ledger confirmó la ruta de migraciones forward-only. **No se ejecutó ninguna escritura en el proyecto remoto**; no se aplicaron migraciones ni se modificó Auth/RLS/datos. Los dos checkpoints se mantienen intactos.
