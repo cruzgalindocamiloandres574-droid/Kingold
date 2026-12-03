@@ -6,6 +6,7 @@ command -v createdb >/dev/null 2>&1 || { echo "createdb is required" >&2; exit 1
 command -v dropdb >/dev/null 2>&1 || { echo "dropdb is required" >&2; exit 1; }
 command -v psql >/dev/null 2>&1 || { echo "psql is required" >&2; exit 1; }
 command -v node >/dev/null 2>&1 || { echo "node is required" >&2; exit 1; }
+command -v find >/dev/null 2>&1 || { echo "find is required" >&2; exit 1; }
 
 test_database="noir_vault_migration_order_test"
 test_database_url="$(node -e '
@@ -23,7 +24,7 @@ cleanup
 createdb --maintenance-db="$DATABASE_URL" "$test_database"
 
 # Supabase provides these roles/schema objects. Recreate only the minimal
-# contracts needed to execute the initial repository migration sequence.
+# contracts needed to execute the repository's complete SQL migration chain.
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $roles$
 BEGIN
@@ -50,23 +51,12 @@ AS $function$
 $function$;
 SQL
 
-# Supabase applies migrations in lexical filename order. The legacy 002
-# migration creates subscriptions before the timestamped initial schema.
-for migration in \
-  supabase/migrations/002_subscriptions.sql \
-  supabase/migrations/20261124012624_noir_vault_initial_schema.sql \
-  supabase/migrations/20261124012629_create_subscriptions_table.sql \
-  supabase/migrations/20261124195316_noir_catalog_metadata_and_admin_policies.sql \
-  supabase/migrations/20261124195503_grant_catalog_admin_writes.sql \
-  supabase/migrations/20261124195545_optimize_subscription_policies_and_indexes.sql \
-  supabase/migrations/20261124205037_add_movie_fallback_video_url.sql \
-  supabase/migrations/20261124211230_expand_movie_catalog_metadata.sql \
-  supabase/migrations/20261125020348_add_multi_format_catalog_fields.sql \
-  supabase/migrations/20261125021939_create_catalog_import_state.sql \
-  supabase/migrations/20261125021940_secure_catalog_import_admin_policies.sql
-do
+# This matches the lexical order used by the Supabase migration runner,
+# including the legacy 002_subscriptions.sql file.
+while IFS= read -r migration; do
+  echo "Applying disposable migration: $migration"
   psql "$test_database_url" -v ON_ERROR_STOP=1 -f "$migration"
-done
+done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | LC_ALL=C sort)
 
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $assertions$
@@ -77,31 +67,41 @@ DECLARE
   has_updated_at boolean;
   has_old_index boolean;
   has_watch_progress_index boolean;
-  has_import_state boolean;
-  has_import_state_rls boolean;
   has_anon_select boolean;
   has_authenticated_select boolean;
   has_authenticated_update boolean;
   has_service_all boolean;
+  has_subscription_provider boolean;
+  has_subscription_cancel_fields boolean;
+  has_subscription_service_select boolean;
+  has_profile_service_table_select boolean;
+  has_profile_service_id_select boolean;
+  has_checkout_attempts boolean;
+  has_checkout_attempt_id boolean;
+  has_checkout_rls boolean;
+  has_user_library boolean;
+  has_user_library_rls boolean;
+  has_audio_tracks boolean;
+  has_computed_audio_field boolean;
+  has_premium_rights_policy boolean;
+  has_import_state boolean;
+  has_import_state_rls boolean;
 BEGIN
+  -- Subscription schema survives all three overlapping table migrations.
   SELECT count(*)
     INTO column_count
   FROM information_schema.columns
   WHERE table_schema = 'public'
     AND table_name = 'subscriptions'
     AND column_name IN (
-      'id',
-      'user_id',
-      'stripe_customer_id',
-      'stripe_subscription_id',
-      'status',
-      'current_period_end',
-      'created_at',
-      'updated_at'
+      'id', 'user_id', 'stripe_customer_id', 'stripe_subscription_id',
+      'status', 'current_period_end', 'created_at', 'updated_at',
+      'payment_provider', 'mercadopago_preapproval_id', 'mercadopago_payer_id',
+      'mercadopago_external_reference', 'cancel_at_period_end', 'cancel_at', 'canceled_at'
     );
 
-  IF column_count <> 8 THEN
-    RAISE EXCEPTION 'Expected all 8 subscription columns, received %', column_count;
+  IF column_count <> 15 THEN
+    RAISE EXCEPTION 'Expected 15 subscription columns, received %', column_count;
   END IF;
 
   SELECT EXISTS (
@@ -119,6 +119,31 @@ BEGIN
     RAISE EXCEPTION 'subscriptions.updated_at must be NOT NULL with a default';
   END IF;
 
+  SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'subscriptions'
+      AND column_name = 'payment_provider'
+  )
+  INTO has_subscription_provider;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'subscriptions'
+      AND column_name IN ('cancel_at_period_end', 'cancel_at', 'canceled_at')
+    GROUP BY table_schema, table_name
+    HAVING count(*) = 3
+  )
+  INTO has_subscription_cancel_fields;
+
+  IF has_subscription_provider IS DISTINCT FROM true
+    OR has_subscription_cancel_fields IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Subscription provider/cancellation columns are missing';
+  END IF;
+
   SELECT c.relrowsecurity
     INTO has_rls
   FROM pg_class AS c
@@ -126,7 +151,7 @@ BEGIN
   WHERE n.nspname = 'public' AND c.relname = 'subscriptions';
 
   IF has_rls IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'Subscriptions RLS must remain enabled after initial migrations';
+    RAISE EXCEPTION 'Subscriptions RLS must remain enabled after migrations';
   END IF;
 
   SELECT count(*)
@@ -151,6 +176,24 @@ BEGIN
     RAISE EXCEPTION 'The superseded subscription index should be removed';
   END IF;
 
+  SELECT has_table_privilege('service_role', 'public.subscriptions', 'SELECT,INSERT,UPDATE')
+    INTO has_subscription_service_select;
+
+  IF has_subscription_service_select IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role needs server-side subscription access';
+  END IF;
+
+  -- The service payment role must only receive the profile identifier.
+  SELECT has_table_privilege('service_role', 'public.profiles', 'SELECT')
+    INTO has_profile_service_table_select;
+  SELECT has_column_privilege('service_role', 'public.profiles', 'id', 'SELECT')
+    INTO has_profile_service_id_select;
+
+  IF has_profile_service_table_select IS DISTINCT FROM false
+    OR has_profile_service_id_select IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role profile access must be limited to profiles.id';
+  END IF;
+
   SELECT EXISTS (
     SELECT 1 FROM pg_indexes
     WHERE schemaname = 'public'
@@ -162,6 +205,17 @@ BEGIN
     RAISE EXCEPTION 'The watch-progress movie index should exist';
   END IF;
 
+  -- The importer checkpoint table must exist before its grants/policies run.
+  SELECT c.relrowsecurity
+    INTO has_import_state_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'catalog_import_state';
+
+  IF has_import_state_rls IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'catalog_import_state is missing or RLS is disabled';
+  END IF;
+
   SELECT count(*)
     INTO column_count
   FROM information_schema.columns
@@ -171,16 +225,6 @@ BEGIN
 
   IF column_count <> 5 THEN
     RAISE EXCEPTION 'Expected 5 catalog_import_state columns, received %', column_count;
-  END IF;
-
-  SELECT c.relrowsecurity
-    INTO has_import_state_rls
-  FROM pg_class AS c
-  JOIN pg_namespace AS n ON n.oid = c.relnamespace
-  WHERE n.nspname = 'public' AND c.relname = 'catalog_import_state';
-
-  IF has_import_state_rls IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'catalog_import_state RLS must be enabled';
   END IF;
 
   SELECT count(*)
@@ -213,8 +257,68 @@ BEGIN
   IF has_service_all IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'service_role must retain importer table privileges';
   END IF;
+
+  -- User library and per-user checkout-lock data are protected by RLS.
+  SELECT c.relrowsecurity
+    INTO has_checkout_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'checkout_attempts';
+
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'checkout_attempts'
+      AND column_name = 'attempt_id'
+  )
+  INTO has_checkout_attempt_id;
+
+  IF has_checkout_rls IS DISTINCT FROM true OR has_checkout_attempt_id IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Checkout attempt table, attempt_id or RLS is missing';
+  END IF;
+
+  SELECT c.relrowsecurity
+    INTO has_user_library_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'user_library';
+
+  IF has_user_library_rls IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'user_library is missing or RLS is disabled';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'movies'
+      AND column_name = 'audio_tracks'
+  )
+  INTO has_audio_tracks;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'has_playable_audio_track'
+  )
+  INTO has_computed_audio_field;
+
+  IF has_audio_tracks IS DISTINCT FROM true OR has_computed_audio_field IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Audio-track columns or PostgREST computed field are missing';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND policyname = 'Playable media requires explicit commercial rights for anon'
+      AND permissive = 'RESTRICTIVE'
+  )
+  INTO has_premium_rights_policy;
+
+  IF has_premium_rights_policy IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Final anonymous commercial-rights policy is missing';
+  END IF;
 END;
 $assertions$;
 SQL
 
-echo "Initial migration ordering and schema reconciliation tests passed."
+echo "Complete repository migration-chain and schema reconciliation tests passed."
