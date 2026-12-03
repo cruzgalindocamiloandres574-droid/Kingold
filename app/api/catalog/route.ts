@@ -36,18 +36,7 @@ const DIRECT_AUDIO_FILTER = [
   "audio_url.ilike.%.opus?%",
   "audio_url.ilike.%.wav",
   "audio_url.ilike.%.wav?%",
-  "audio_tracks->0->>url.ilike.%.mp3",
-  "audio_tracks->0->>url.ilike.%.mp3?%",
-  "audio_tracks->0->>url.ilike.%.m4a",
-  "audio_tracks->0->>url.ilike.%.m4a?%",
-  "audio_tracks->0->>url.ilike.%.m4b",
-  "audio_tracks->0->>url.ilike.%.m4b?%",
-  "audio_tracks->0->>url.ilike.%.ogg",
-  "audio_tracks->0->>url.ilike.%.ogg?%",
-  "audio_tracks->0->>url.ilike.%.opus",
-  "audio_tracks->0->>url.ilike.%.opus?%",
-  "audio_tracks->0->>url.ilike.%.wav",
-  "audio_tracks->0->>url.ilike.%.wav?%",
+  "has_playable_audio_track.eq.true",
 ].join(",");
 const DIRECT_MEDIA_FILTER = [DIRECT_VIDEO_FILTER, DIRECT_AUDIO_FILTER].join(",");
 const PLAYABLE_MEDIA_FILTER = [DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(",");
@@ -151,7 +140,7 @@ export async function GET(request: NextRequest) {
     if (audio === "latin") query = query.eq("has_latin_spanish", true);
     if (audio === "spanish") query = query.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
     if (playback === "internal") query = query.eq("status", "available").or(PLAYABLE_MEDIA_FILTER);
-    if (playback === "external") query = query.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).is("audio_tracks->0->>url", null).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
+    if (playback === "external") query = query.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).eq("has_playable_audio_track", false).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
     if (playback === "soon") query = query.contains("content_metadata", { catalog_availability: "upcoming" });
     if (playback === "pending") query = query.contains("content_metadata", { catalog_availability: "source_pending" });
     // Count the filtered result set independently so an out-of-range page can
@@ -171,7 +160,7 @@ export async function GET(request: NextRequest) {
     if (audio === "latin") totalQuery = totalQuery.eq("has_latin_spanish", true);
     if (audio === "spanish") totalQuery = totalQuery.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
     if (playback === "internal") totalQuery = totalQuery.eq("status", "available").or(PLAYABLE_MEDIA_FILTER);
-    if (playback === "external") totalQuery = totalQuery.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).is("audio_tracks->0->>url", null).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
+    if (playback === "external") totalQuery = totalQuery.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).eq("has_playable_audio_track", false).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
     if (playback === "soon") totalQuery = totalQuery.contains("content_metadata", { catalog_availability: "upcoming" });
     if (playback === "pending") totalQuery = totalQuery.contains("content_metadata", { catalog_availability: "source_pending" });
 
@@ -195,13 +184,13 @@ export async function GET(request: NextRequest) {
         .is("video_url", null)
         .is("fallback_video_url", null)
         .is("audio_url", null)
-        .is("audio_tracks->0->>url", null)
+        .eq("has_playable_audio_track", false)
         .or(SAFE_EXTERNAL_EMBED_FILTER),
       countByStatus("available")
         .is("video_url", null)
         .is("fallback_video_url", null)
         .is("audio_url", null)
-        .is("audio_tracks->0->>url", null)
+        .eq("has_playable_audio_track", false)
         .not("reader_url", "is", null)
         .is("content_metadata->>external_embed_url", null),
       countByStatus("soon")
