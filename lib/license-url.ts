@@ -26,7 +26,7 @@ export function getLicenseUrl(value: unknown): string {
   const hasNonCommercial = /by-nc(?:-|$)|attribution-noncommercial/i.test(normalizedLicense);
   const hasNoDerivatives = /by-(?:nc-)?nd(?:-|$)|no-?derivatives|no-?derivs/i.test(normalizedLicense);
   const hasShareAlike = /by-(?:nc-)?sa(?:-|$)|sharealike/i.test(normalizedLicense);
-  const hasAttribution = /\\bby(?:-|$)|\\battribution(?:-|$)/i.test(normalizedLicense);
+  const hasAttribution = /\bby(?:-|$)|\battribution(?:-|$)/i.test(normalizedLicense);
 
   // A version number alone is not evidence of a Creative Commons BY license.
   if (!hasAttribution) return CREATIVE_COMMONS_URL;
