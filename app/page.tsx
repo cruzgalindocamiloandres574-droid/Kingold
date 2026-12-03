@@ -6,6 +6,7 @@ import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks } from "@/lib/safe-media-url";
+import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
@@ -194,18 +195,8 @@ function audioMimeType(url: string) {
 }
 
 function parseAudioChapters(metadata: unknown): AudioChapter[] {
-  if (!metadata || typeof metadata !== "object") return [];
-  const raw = (metadata as Record<string, unknown>).audio_chapters;
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((item) => {
-    if (!item || typeof item !== "object") return [];
-    const chapter = item as Record<string, unknown>;
-    const title = typeof chapter.title === "string" ? chapter.title.trim() : "";
-    const startSeconds = Number(chapter.start_seconds);
-    const endSeconds = Number(chapter.end_seconds);
-    if (!title || !Number.isFinite(startSeconds) || !Number.isFinite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds) return [];
-    return [{ title, startSeconds, endSeconds }];
-  });
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return [];
+  return normalizeSafeAudioChapters((metadata as Record<string, unknown>).audio_chapters);
 }
 
 function mapCatalogMovie(movie: Record<string, unknown>): Film {
