@@ -84,6 +84,15 @@ test("Wikidata keeps only one candidate when a provider batch repeats a title", 
   assert.deepEqual(filterWikidataRowsWithoutTitleConflicts(rows, []), [rows[0]]);
 });
 
+test("Wikidata keeps only one candidate when a provider batch repeats a QID with different titles", () => {
+  const rows = [
+    { title: "First label", wikidata_id: "Q900" },
+    { title: "Second label", wikidata_id: "Q900" },
+  ];
+
+  assert.deepEqual(filterWikidataRowsWithoutTitleConflicts(rows, []), [rows[0]]);
+});
+
 test("Both filters reject blank identity fields rather than inserting unusable rows", () => {
   assert.deepEqual(
     filterNewLibriVoxRows([
