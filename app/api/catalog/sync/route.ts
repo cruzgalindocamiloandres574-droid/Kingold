@@ -382,7 +382,8 @@ async function runCatalogSync(request: NextRequest) {
         // Reconcile the display counter without touching the cursor/completion flag.
         const reconciled = await db.from("catalog_import_state")
           .update({ total_imported: total })
-          .eq("source", LIBRIVOX_SOURCE);
+          .eq("source", LIBRIVOX_SOURCE)
+          .lt("total_imported", total);
         if (reconciled.error) console.error("[catalog-sync:librivox] import counter reconciliation failed", reconciled.error);
         return NextResponse.json(
           {
@@ -593,7 +594,8 @@ async function runCatalogSync(request: NextRequest) {
       // Keep the count accurate even when this request lost the cursor race.
       const reconciled = await db.from("catalog_import_state")
         .update({ total_imported: importedSoFar })
-        .eq("source", SOURCE);
+        .eq("source", SOURCE)
+        .lt("total_imported", importedSoFar);
       if (reconciled.error) console.error("[catalog-sync:wikidata] import counter reconciliation failed", reconciled.error);
       return NextResponse.json({
         error: "Otra sincronización avanzó el checkpoint de Wikidata. El cursor de esta solicitud no puede sobrescribir el estado actual.",
