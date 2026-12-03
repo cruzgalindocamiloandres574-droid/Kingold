@@ -13,6 +13,11 @@ test("rejects a foreign, missing, null, or malformed origin", () => {
   }
 });
 
+test("rejects Origin values that include paths or query strings", () => {
+  assert.equal(isSameOriginWrite("https://noir.example/path", "https://noir.example/api/checkout"), false);
+  assert.equal(isSameOriginWrite("https://noir.example?next=/", "https://noir.example/api/checkout"), false);
+});
+
 test("does not allow an origin containing user credentials to match", () => {
   assert.equal(isSameOriginWrite("https://user:pass@noir.example", "https://noir.example/api/checkout"), false);
 });
