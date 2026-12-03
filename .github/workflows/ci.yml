@@ -76,11 +76,8 @@ jobs:
       - name: Test external media embed allowlist
         run: npm run test:safe-external-embed
 
-      - name: Test direct media URL validation
+      - name: Test direct media URLs and normalized audio metadata
         run: npm run test:safe-media-url
-
-      - name: Test normalized audio track metadata
-        run: npm run test:safe-audio-metadata
 
       - name: Test same-origin subtitle track validation
         run: npm run test:safe-subtitle-track
