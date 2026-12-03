@@ -683,7 +683,7 @@ async function runCatalogSync(request: NextRequest) {
         skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
         recovery: {
           offset,
-          nextOffset: offset + BATCH_SIZE,
+          nextOffset: offset + wikidataPage.fetchedCount,
           fetchedCount: wikidataPage.fetchedCount,
           validThisBatch: bindings.length,
         },
