@@ -376,4 +376,104 @@ END;
 $assertions$;
 SQL
 
-echo "Complete repository migration-chain and schema reconciliation tests passed."
+# Verify actual RLS behavior, not only policy definitions and grants.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO auth.users (id)
+VALUES
+  ('00000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-000000000002')
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE public.profiles
+SET role = 'admin'
+WHERE id = '00000000-0000-0000-0000-000000000002';
+
+INSERT INTO public.catalog_import_state (source, next_offset, completed, total_imported)
+VALUES
+  ('wikidata-rls-test', 10, false, 2),
+  ('librivox-rls-test', 20, false, 3)
+ON CONFLICT (source) DO NOTHING;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+DO $non_admin$
+DECLARE
+  visible_rows integer;
+  changed_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
+  IF visible_rows <> 0 THEN
+    RAISE EXCEPTION 'A non-admin authenticated user can see % importer checkpoints', visible_rows;
+  END IF;
+
+  UPDATE public.catalog_import_state
+  SET total_imported = 999
+  WHERE source = 'wikidata-rls-test';
+  GET DIAGNOSTICS changed_rows = ROW_COUNT;
+  IF changed_rows <> 0 THEN
+    RAISE EXCEPTION 'A non-admin authenticated user changed % importer checkpoints', changed_rows;
+  END IF;
+END;
+$non_admin$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
+DO $admin$
+DECLARE
+  visible_rows integer;
+  changed_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
+  IF visible_rows <> 3 THEN
+    RAISE EXCEPTION 'Admin expected to see 3 importer checkpoints, saw %', visible_rows;
+  END IF;
+
+  UPDATE public.catalog_import_state
+  SET total_imported = 12
+  WHERE source = 'wikidata-rls-test';
+  GET DIAGNOSTICS changed_rows = ROW_COUNT;
+  IF changed_rows <> 1 THEN
+    RAISE EXCEPTION 'Admin expected to update one importer checkpoint, updated %', changed_rows;
+  END IF;
+END;
+$admin$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE service_role;
+DO $service_role$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
+  IF visible_rows <> 3 THEN
+    RAISE EXCEPTION 'service_role expected to see 3 importer checkpoints, saw %', visible_rows;
+  END IF;
+
+  UPDATE public.catalog_import_state
+  SET total_imported = 13
+  WHERE source = 'librivox-rls-test';
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'service_role could not update its importer checkpoint';
+  END IF;
+END;
+$service_role$;
+COMMIT;
+
+DO $final_state$
+BEGIN
+  IF (SELECT total_imported FROM public.catalog_import_state WHERE source = 'wikidata-rls-test') <> 12 THEN
+    RAISE EXCEPTION 'Admin checkpoint update was not persisted';
+  END IF;
+  IF (SELECT total_imported FROM public.catalog_import_state WHERE source = 'librivox-rls-test') <> 13 THEN
+    RAISE EXCEPTION 'service_role checkpoint update was not persisted';
+  END IF;
+END;
+$final_state$;
+SQL
+
+echo "Complete repository migration-chain, forward repair and RLS behavior tests passed."
