@@ -260,10 +260,10 @@ export default function AdminPage(){
   <p style={{opacity:.8}}>El importador automático actual añade fichas de cine desde Wikidata y Wikimedia Commons. Series, anime, manga, podcasts, audiolibros y conciertos se registran con tipo, fuente, créditos y permisos. El contenido solo se activa al disponer de una fuente multimedia o lectora autorizada.</p>
   <button className="btn" type="button" onClick={syncCatalog} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   <p style={{opacity:.75,fontSize:12,marginTop:14}}>LibriVox aporta audiolibros grabados por voluntarios. El importador registra fichas y enlaces oficiales; la reproducción dentro de NOIR permanece desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación. LibriVox declara sus grabaciones de dominio público en Estados Unidos, pero advierte que pueden no serlo en otros países.</p>
-  <button className="btn" type="button" onClick={syncAudiobooks} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
   {librivoxRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>LibriVox devolvió una página sin fichas importables. El cursor se conservó. Puedes reintentarla después o saltar ese lote de forma explícita; la recuperación requiere esta sesión administradora.</p>
-   <button className="btn" type="button" onClick={()=>{if(window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+librivoxRecoveryOffset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(librivoxRecoveryOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
+   <button className="btn" type="button" onClick={()=>{const offset=librivoxRecoveryOffset;if(offset!==null&&window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+offset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(offset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
   </div>}
  </section>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
