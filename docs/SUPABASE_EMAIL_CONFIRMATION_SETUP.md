@@ -25,7 +25,7 @@ Es el camino compatible con el plan actual y el presupuesto de cero, pero **solo
 **NOIR VAULT no debe abrir el registro a usuarios públicos mientras use este SMTP.** Antes de habilitar registros públicos será obligatorio configurar y verificar un SMTP propio o un Auth Send Email Hook, sin asumir que el proveedor externo sea gratuito.
 
 1. En **Authentication → URL Configuration**, fijar el **Site URL** al hostname HTTPS definitivo de NOIR VAULT cuando Netlify esté conectado.
-2. Añadir a **Redirect URLs** los callbacks exactos del hostname definitivo: `https://HOSTNAME-FINAL/auth/confirm` (usado actualmente por registro y reenvío de confirmación) y `https://HOSTNAME-FINAL/auth/callback` (ruta conservada para OAuth/compatibilidad). Añadir las rutas equivalentes del dominio propio solo después de verificarlo; añadir callbacks de pruebas únicamente cuando sean necesarios.
+2. Añadir a **Redirect URLs** los callbacks del hostname definitivo: `https://HOSTNAME-FINAL/auth/confirm` (usado por registro y reenvío) y `https://HOSTNAME-FINAL/auth/callback` (OAuth/compatibilidad). Para un dominio propio verificado, añade los patrones `https://CUSTOM-DOMAIN/auth/confirm**` y `https://CUSTOM-DOMAIN/auth/callback**`: la confirmación incluye parámetros de consulta como `?next=/cuenta`, por lo que la ruta exacta sin comodín puede no coincidir. No escribas el carácter `?` en el patrón de Supabase. Si el dominio propio será el host canónico, actualiza también el Site URL de Supabase y `NEXT_PUBLIC_SITE_URL` al mismo dominio.
 3. Mantener activa la confirmación de correo.
 4. No intentar cambiar **Authentication → Email Templates → Confirm signup**; en este proyecto Free con SMTP predeterminado las plantillas no son editables.
 5. Probar el correo predeterminado. El callback acepta el código PKCE de `{{ .ConfirmationURL }}`.
@@ -38,7 +38,7 @@ Esta opción requiere que el propietario configure un **SMTP propio** en Supabas
 
 Después de configurar y verificar el SMTP:
 
-1. En **Authentication → URL Configuration**, establecer el Site URL y permitir el callback HTTPS definitivo `/auth/confirm`.
+1. En **Authentication → URL Configuration**, establecer el Site URL y permitir el callback HTTPS definitivo `/auth/confirm`. Si se utilizará un dominio propio, el patrón permitido debe cubrir la query string: `https://CUSTOM-DOMAIN/auth/confirm**`; también puede hacerse canónico estableciendo el Site URL y `NEXT_PUBLIC_SITE_URL` en ese mismo dominio.
 2. En **Authentication → Email Templates → Confirm signup**, reemplazar el enlace `{{ .ConfirmationURL }}` por:
 
 ```html
