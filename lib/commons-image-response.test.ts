@@ -124,3 +124,40 @@ test("cleans HTML metadata and falls back to the file title for credit", () => {
   assert.equal(images.get("File:Fallback credit.jpg")?.license, "CC BY 4.0");
   assert.equal(images.get("File:Fallback credit.jpg")?.credit, "File:Fallback credit.jpg");
 });
+
+test("preserves both artist and source credit, while preferring explicit attribution", () => {
+  const withArtistAndCredit = parseCommonsImageResponse({
+    query: {
+      pages: [{
+        title: "File:Attributed.jpg",
+        imageinfo: [{
+          thumburl: "https://upload.wikimedia.org/wikipedia/commons/attributed.jpg",
+          extmetadata: {
+            LicenseShortName: { value: "CC BY 4.0" },
+            Artist: { value: "Example Artist" },
+            Credit: { value: "Own work" },
+          },
+        }],
+      }],
+    },
+  });
+  assert.equal(withArtistAndCredit.get("File:Attributed.jpg")?.credit, "Example Artist · Own work");
+
+  const withExplicitAttribution = parseCommonsImageResponse({
+    query: {
+      pages: [{
+        title: "File:Custom attribution.jpg",
+        imageinfo: [{
+          thumburl: "https://upload.wikimedia.org/wikipedia/commons/custom.jpg",
+          extmetadata: {
+            LicenseShortName: { value: "CC BY 4.0" },
+            Attribution: { value: "Custom attribution line" },
+            Artist: { value: "Example Artist" },
+            Credit: { value: "Own work" },
+          },
+        }],
+      }],
+    },
+  });
+  assert.equal(withExplicitAttribution.get("File:Custom attribution.jpg")?.credit, "Custom attribution line");
+});
