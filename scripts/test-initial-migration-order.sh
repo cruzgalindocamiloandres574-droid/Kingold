@@ -23,7 +23,7 @@ cleanup
 createdb --maintenance-db="$DATABASE_URL" "$test_database"
 
 # Supabase provides these roles/schema objects. Recreate only the minimal
-# contracts needed to execute the first two repository migrations.
+# contracts needed to execute the initial repository migration sequence.
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $roles$
 BEGIN
@@ -47,12 +47,18 @@ AS $function$
 $function$;
 SQL
 
-# Supabase CLI applies migration files in lexical filename order. The legacy
-# 002 migration creates subscriptions before the timestamped initial schema.
-psql "$test_database_url" -v ON_ERROR_STOP=1 \
-  -f supabase/migrations/002_subscriptions.sql
-psql "$test_database_url" -v ON_ERROR_STOP=1 \
-  -f supabase/migrations/20261124012624_noir_vault_initial_schema.sql
+# Supabase applies migrations in lexical filename order. The legacy 002
+# migration creates subscriptions before the timestamped initial schema.
+for migration in \
+  supabase/migrations/002_subscriptions.sql \
+  supabase/migrations/20261124012624_noir_vault_initial_schema.sql \
+  supabase/migrations/20261124012629_create_subscriptions_table.sql \
+  supabase/migrations/20261124195316_noir_catalog_metadata_and_admin_policies.sql \
+  supabase/migrations/20261124195503_grant_catalog_admin_writes.sql \
+  supabase/migrations/20261124195545_optimize_subscription_policies_and_indexes.sql
+do
+  psql "$test_database_url" -v ON_ERROR_STOP=1 -f "$migration"
+done
 
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $assertions$
@@ -60,6 +66,9 @@ DECLARE
   column_count integer;
   policy_count integer;
   has_rls boolean;
+  has_updated_at boolean;
+  has_old_index boolean;
+  has_watch_progress_index boolean;
 BEGIN
   SELECT count(*)
     INTO column_count
@@ -73,11 +82,27 @@ BEGIN
       'stripe_subscription_id',
       'status',
       'current_period_end',
-      'created_at'
+      'created_at',
+      'updated_at'
     );
 
-  IF column_count <> 7 THEN
-    RAISE EXCEPTION 'Expected all 7 subscription columns, received %', column_count;
+  IF column_count <> 8 THEN
+    RAISE EXCEPTION 'Expected all 8 subscription columns, received %', column_count;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'subscriptions'
+      AND column_name = 'updated_at'
+      AND is_nullable = 'NO'
+      AND column_default IS NOT NULL
+  )
+  INTO has_updated_at;
+
+  IF has_updated_at IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'subscriptions.updated_at must be NOT NULL with a default';
   END IF;
 
   SELECT c.relrowsecurity
@@ -87,7 +112,7 @@ BEGIN
   WHERE n.nspname = 'public' AND c.relname = 'subscriptions';
 
   IF has_rls IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'Subscriptions RLS must remain enabled after both migrations';
+    RAISE EXCEPTION 'Subscriptions RLS must remain enabled after initial migrations';
   END IF;
 
   SELECT count(*)
@@ -95,16 +120,35 @@ BEGIN
   FROM pg_policies
   WHERE schemaname = 'public'
     AND tablename = 'subscriptions'
-    AND policyname IN (
-      'Users can view own subscription',
-      'Subscriptions select own'
-    );
+    AND policyname = 'Subscriptions select own';
 
   IF policy_count <> 1 THEN
-    RAISE EXCEPTION 'Expected only the canonical own-subscription policy, received %', policy_count;
+    RAISE EXCEPTION 'Expected the canonical own-subscription policy, received %', policy_count;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'subscriptions_user_id_created_at_idx'
+  )
+  INTO has_old_index;
+
+  IF has_old_index IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'The superseded subscription index should be removed';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'watch_progress_movie_id_idx'
+  )
+  INTO has_watch_progress_index;
+
+  IF has_watch_progress_index IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'The watch-progress movie index should exist';
   END IF;
 END;
 $assertions$;
 SQL
 
-echo "Initial migration ordering test passed."
+echo "Initial migration ordering and schema reconciliation tests passed."
