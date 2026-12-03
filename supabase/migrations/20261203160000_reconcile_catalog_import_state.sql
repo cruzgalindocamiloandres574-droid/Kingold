@@ -99,6 +99,26 @@ BEGIN
       USING total_imported::bigint;
   END IF;
 
+  IF (SELECT udt_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'catalog_import_state'
+        AND column_name = 'next_offset') = 'int4' THEN
+    ALTER TABLE public.catalog_import_state
+      ALTER COLUMN next_offset TYPE bigint
+      USING next_offset::bigint;
+  END IF;
+
+  IF (SELECT udt_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'catalog_import_state'
+        AND column_name = 'total_imported') = 'int4' THEN
+    ALTER TABLE public.catalog_import_state
+      ALTER COLUMN total_imported TYPE bigint
+      USING total_imported::bigint;
+  END IF;
+
   ALTER TABLE public.catalog_import_state
     ALTER COLUMN source SET NOT NULL,
     ALTER COLUMN next_offset SET DEFAULT 0,
