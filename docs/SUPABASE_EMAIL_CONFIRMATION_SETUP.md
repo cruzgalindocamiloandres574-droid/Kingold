@@ -20,7 +20,9 @@ La ruta `/auth/confirm` admite ambos formatos:
 
 ## Opción A — Mantener SMTP predeterminado de Supabase (sin coste nuevo)
 
-Es el camino compatible con el plan actual y el presupuesto de cero:
+Es el camino compatible con el plan actual y el presupuesto de cero, pero **solo para pruebas controladas con miembros del equipo de la organización Supabase**. El SMTP predeterminado rechaza cualquier dirección ajena al equipo, tiene un límite compartido muy bajo (actualmente 2 correos por hora, sujeto a cambios) y se ofrece sin garantía de entrega o disponibilidad. No es un servicio de producción.
+
+**NOIR VAULT no debe abrir el registro a usuarios públicos mientras use este SMTP.** Antes de habilitar registros públicos será obligatorio configurar y verificar un SMTP propio o un Auth Send Email Hook, sin asumir que el proveedor externo sea gratuito.
 
 1. En **Authentication → URL Configuration**, fijar el **Site URL** al hostname HTTPS definitivo de NOIR VAULT cuando Netlify esté conectado.
 2. Añadir a **Redirect URLs** el callback del hostname definitivo: `https://HOSTNAME-FINAL/auth/confirm`. Añadir el callback de pruebas solo cuando sea necesario.
@@ -54,8 +56,8 @@ Si se usa la plantilla indicada, el escáner solo llega a la pantalla intermedia
 
 ### Con SMTP predeterminado
 
-1. Crear una cuenta de prueba con un correo controlado.
-2. Abrir el enlace de confirmación desde Android.
+1. Usar únicamente una dirección de prueba que pertenezca a un miembro del equipo de la organización Supabase; las direcciones externas serán rechazadas por el SMTP predeterminado.
+2. Crear una cuenta de prueba y abrir el enlace de confirmación desde Android.
 3. Verificar que el callback devuelve a NOIR VAULT.
 4. Probar iniciar sesión. Si la cuenta aún aparece sin confirmar, usar el reenvío.
 5. Repetir con otro correo controlado para comprobar el reenvío.
@@ -76,12 +78,15 @@ No desactivar la confirmación de correo para ocultar el problema. No usar cuent
 - Los códigos PKCE siguen intercambiándose en el callback; la recuperación de contraseña mantiene su destino `/restablecer`.
 - La configuración efectiva de Site URL, Redirect URLs, SMTP y plantillas privadas solo puede comprobarse desde el panel de Supabase. La conexión disponible no expone esos ajustes.
 - La configuración del hostname y los callbacks debe hacerse después de decidir el dominio/hostname final; no fijar el dominio heredado de Vercel como URL final si se va a migrar a Netlify.
-- No requiere un plan Supabase de pago. Un SMTP externo puede tener límites o condiciones propios; no asumir que es gratuito sin comprobarlos.
+- No requiere un plan Supabase de pago, pero el SMTP predeterminado solo permite pruebas con direcciones del equipo y no es apto para el registro público. Antes del lanzamiento público, configurar y verificar SMTP propio o un Auth Send Email Hook.
+- Un proveedor SMTP externo puede tener límites o condiciones propios; no contratarlo ni configurarlo hasta verificar sus costes y contar con autorización.
 - No enviar claves, contraseñas ni tokens por chat.
 
 ## Documentación oficial
 
 - https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier
+- https://supabase.com/docs/guides/auth/auth-smtp
+- https://supabase.com/docs/guides/auth/testing-auth-flows
 - https://supabase.com/docs/guides/auth/auth-email-templates
 - https://supabase.com/docs/guides/auth/redirect-urls
 - https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs
