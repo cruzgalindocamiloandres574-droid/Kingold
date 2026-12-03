@@ -1,0 +1,80 @@
+name: NOIR VAULT catalog automation
+
+# Automatiza el camino a 10.000 fichas verificables:
+#  1. Aplica la migración del catálogo (idempotente) contra Supabase.
+#  2. Ejecuta el importador masivo reanudable hasta el objetivo.
+#
+# Requiere estos secrets del repositorio:
+#   - SUPABASE_DB_URL: cadena de conexión Postgres (Project Settings > Database).
+#   - NEXT_PUBLIC_SUPABASE_URL: URL del proyecto Supabase.
+#   - SUPABASE_SECRET_KEY: credencial privada de servicio (nunca NEXT_PUBLIC_).
+#
+# Se ejecuta a diario (el importador es reanudable y avanza hasta el objetivo)
+# y admite ejecución manual desde la pestaña Actions.
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Total de fichas objetivo"
+        required: false
+        default: "10000"
+      skip_migration:
+        description: "Omitir la migración (true/false)"
+        required: false
+        default: "false"
+
+concurrency:
+  group: noir-vault-catalog-automation
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: ${{ github.event_name == 'schedule' || inputs.skip_migration != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Aplicar migración del catálogo
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::Falta el secret SUPABASE_DB_URL (cadena de conexión Postgres de Supabase)."
+            exit 1
+          fi
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -f supabase/migrations/20261125021700_add_wikidata_id_and_catalog_import_state.sql
+
+  import:
+    needs: migrate
+    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Importar catálogo hasta el objetivo
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          CATALOG_TARGET: ${{ github.event.inputs.target || '10000' }}
+        run: |
+          if [ -z "$NEXT_PUBLIC_SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ]; then
+            echo "::error::Faltan los secrets NEXT_PUBLIC_SUPABASE_URL y/o SUPABASE_SECRET_KEY."
+            exit 1
+          fi
+          node scripts/catalog-import-wikidata.mjs --target "$CATALOG_TARGET"

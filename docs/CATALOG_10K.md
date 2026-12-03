@@ -70,6 +70,26 @@ vivo:
 
 Aplícala con `supabase db push` o desde el editor SQL de Supabase.
 
+## Automatización en GitHub Actions
+
+El workflow `.github/workflows/catalog-automation.yml` hace todo el proceso sin
+intervención manual, una vez configurados estos secrets del repositorio
+(Settings → Secrets and variables → Actions):
+
+- `SUPABASE_DB_URL`: cadena de conexión Postgres (Project Settings → Database).
+- `NEXT_PUBLIC_SUPABASE_URL`: URL del proyecto Supabase.
+- `SUPABASE_SECRET_KEY`: credencial privada de servicio.
+
+Con los secrets configurados, el workflow:
+
+1. Aplica la migración del catálogo (idempotente) con `psql`.
+2. Ejecuta el importador masivo hasta el objetivo (10.000 por defecto).
+
+Se lanza solo cada día a las 07:00 UTC (el importador es reanudable, así que
+avanza hasta completar aunque un día no llegue al objetivo) y admite
+ejecuciones manuales desde Actions → NOIR VAULT catalog automation → Run
+workflow, con campos para cambiar el objetivo u omitir la migración.
+
 ## Seguimiento del progreso
 
 ```sql
