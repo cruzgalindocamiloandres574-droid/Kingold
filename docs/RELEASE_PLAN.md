@@ -405,3 +405,15 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La prueba confirma el contrato HTTP de PostgREST para la versión fijada en CI; no prueba todavía la versión ni el comportamiento del proyecto Supabase remoto. Esa validación seguirá pendiente hasta que se pueda desplegar de forma controlada en un entorno aislado y comprobar el historial real de migraciones.
 - **GitHub Actions NOIR VAULT CI #864 — SUCCESS** para el commit `c18ed46941a598838c4200837c44642d9692db6d`: instalación, build/TypeScript, migración y filtro SQL en PostgreSQL 17, integración HTTP de PostgREST, ESLint y todas las pruebas automatizadas finalizaron correctamente.
 - Se mantienen los bloqueos anteriores: no se conoce el historial remoto de migraciones; la migración `20261128161224` debe conciliarse antes de cualquier aplicación. No se aplicó nada a Supabase. No se desplegó ni se fusionó el PR. No hubo cambios en DNS, secretos, SMTP, pagos ni gasto.
+
+## Compatibilidad de migraciones iniciales — CI #869 — 3 de diciembre de 2026
+
+La revisión del orden lexicográfico encontró que la migración histórica `002_subscriptions.sql` crea `public.subscriptions` antes de la migración inicial con timestamp. Se corrigió la migración inicial para tolerar esa tabla preexistente y retirar la política de lectura antigua antes de establecer la política canónica.
+
+También se detectó que `20261124012629_create_subscriptions_table.sql` usaba `CREATE TABLE IF NOT EXISTS` con una columna `updated_at` nueva; esa instrucción no añade columnas cuando la tabla ya existe. Ahora la migración reconcilia explícitamente la columna mediante `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.
+
+La prueba `scripts/test-initial-migration-order.sh` ejecuta en una base PostgreSQL temporal el orden real de las seis primeras migraciones relacionadas con la estructura/catálogo/suscripciones. Verifica las ocho columnas esperadas de suscripciones, `updated_at NOT NULL DEFAULT now()`, RLS habilitado, política canónica, retirada del índice sustituido y presencia del índice de progreso.
+
+**GitHub Actions NOIR VAULT CI #869 — SUCCESS** para el head `c1f658469fd199b0ae24462bcbf4990441738fd2`: build/TypeScript, prueba ampliada de migraciones, prueba SQL del filtro de audio, integración HTTP PostgREST, ESLint y todas las suites automatizadas pasaron. La base fue temporal de CI; no se conectó al proyecto Supabase.
+
+**Pendiente remoto:** el acceso de lectura al historial de migraciones de Supabase continúa denegado por permisos. Por tanto, aún no se sabe si el proyecto remoto ya aplicó alguna de estas versiones o si requiere reconciliación del ledger. No aplicar migraciones remotas ni ejecutar un push de esquema hasta confirmar ese historial. No hubo despliegue, fusión, escrituras de producción, cambios de DNS/secrets/SMTP/pagos ni gastos.
