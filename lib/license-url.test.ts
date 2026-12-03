@@ -27,5 +27,6 @@ test("handles public-domain and unknown labels without inventing a license", () 
   assert.equal(getLicenseUrl("CC0 1.0"), "https://creativecommons.org/publicdomain/zero/1.0/");
   assert.equal(getLicenseUrl("Dominio público"), "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_0023_1982.htm");
   assert.equal(getLicenseUrl("Licencia pendiente"), "https://creativecommons.org/share-your-work/cclicenses/");
+  assert.equal(getLicenseUrl("Licencia pendiente 3.0"), "https://creativecommons.org/share-your-work/cclicenses/");
   assert.equal(getLicenseUrl(null), "https://creativecommons.org/share-your-work/cclicenses/");
 });
