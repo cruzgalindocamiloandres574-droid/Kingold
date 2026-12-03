@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url.ts";
+import { getSafeAudioUrl, getSafeVideoUrl, getSafeAudioTrackUrl, hasSafeAudioTrack } from "./safe-media-url.ts";
 
 test("allows the video formats present in the current catalogue", () => {
   assert.equal(getSafeVideoUrl("https://upload.wikimedia.org/video.webm"), "https://upload.wikimedia.org/video.webm");
@@ -58,4 +58,26 @@ test("requires the supported media extension in the URL path, not only the query
   assert.equal(getSafeVideoUrl("https://media.example/movie.mp4?download=1"), "https://media.example/movie.mp4?download=1");
   assert.equal(getSafeAudioUrl("https://media.example/listen?file=chapter.m4b"), undefined);
   assert.equal(getSafeAudioUrl("https://media.example/chapter.m4b?download=1"), "https://media.example/chapter.m4b?download=1");
+});
+
+
+test("checks every audio track and ignores malformed or unsafe entries", () => {
+  const tracks = [
+    null,
+    "not-an-object",
+    { url: "https://media.example/watch?file=chapter.mp3" },
+    { url: "http://media.example/chapter.mp3" },
+    { url: "https://media.example/chapter.mp3#fragment" },
+    { url: "https://media.example/chapter.mp3", language: "en" },
+    { url: "https://media.example/CHAPTER.M4B?download=1", language: "es-419" },
+  ];
+
+  assert.equal(getSafeAudioTrackUrl(tracks[0]), undefined);
+  assert.equal(getSafeAudioTrackUrl(tracks[1]), undefined);
+  assert.equal(getSafeAudioTrackUrl(tracks[2]), undefined);
+  assert.equal(getSafeAudioTrackUrl(tracks[5]), "https://media.example/chapter.mp3");
+  assert.equal(hasSafeAudioTrack(tracks), true);
+  assert.equal(hasSafeAudioTrack(tracks.slice(0, 5)), false);
+  assert.equal(hasSafeAudioTrack(null), false);
+  assert.equal(hasSafeAudioTrack({ url: "https://media.example/chapter.mp3" }), false);
 });
