@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
 function isHttpsUrl(value:unknown):boolean{
  if(typeof value!=="string"||!value.trim())return false;
@@ -15,7 +15,7 @@ function canMarkPremium(movie:Movie):boolean{
  const rightsBasis=typeof metadata.commercial_reuse_basis==="string"&&metadata.commercial_reuse_basis.trim().length>0;
  const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
  const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
- const audioTrackSource=Array.isArray(movie.audio_tracks)&&movie.audio_tracks.some((track)=>Boolean(track&&typeof track==="object"&&"url" in track&&getSafeAudioUrl((track as {url:unknown}).url)));
+ const audioTrackSource=hasSafeAudioTrack(movie.audio_tracks);
  const mediaSource=Boolean(getSafeVideoUrl(movie.video_url)||getSafeVideoUrl(movie.fallback_video_url)||getSafeAudioUrl(movie.audio_url)||getSafeExternalEmbedUrl(metadata.external_embed_url)||audioTrackSource);
  return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource;
 }
