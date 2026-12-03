@@ -58,6 +58,37 @@ while IFS= read -r migration; do
   psql "$test_database_url" -v ON_ERROR_STOP=1 -f "$migration"
 done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | LC_ALL=C sort)
 
+# Simulate a deployment whose historical policy migration is already recorded
+# but whose checkpoint table is absent. The forward-only repair must recreate it.
+psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
+  'DROP TABLE public.catalog_import_state;'
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+
+# Simulate an older/partial table with real checkpoint data but missing safety
+# constraints, RLS and policies. The repair must preserve the cursor values.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DROP TABLE public.catalog_import_state;
+CREATE TABLE public.catalog_import_state (
+  source text PRIMARY KEY,
+  next_offset bigint,
+  completed boolean,
+  total_imported bigint,
+  updated_at timestamptz
+);
+INSERT INTO public.catalog_import_state (
+  source, next_offset, completed, total_imported, updated_at
+) VALUES (
+  'legacy-provider', 42, false, 7, '2026-12-03T15:00:00Z'
+);
+SQL
+
+# Run twice to ensure the forward migration is safely repeatable.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $assertions$
 DECLARE
@@ -214,6 +245,30 @@ BEGIN
 
   IF has_import_state_rls IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'catalog_import_state is missing or RLS is disabled';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.catalog_import_state
+    WHERE source = 'legacy-provider'
+      AND next_offset = 42
+      AND completed = false
+      AND total_imported = 7
+      AND updated_at = '2026-12-03T15:00:00Z'::timestamptz
+  ) THEN
+    RAISE EXCEPTION 'Forward reconciliation must preserve existing importer checkpoint data';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'catalog_import_state'
+      AND column_name = 'next_offset'
+      AND is_nullable = 'NO'
+      AND column_default IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'catalog_import_state.next_offset must be NOT NULL with a default';
   END IF;
 
   SELECT count(*)
