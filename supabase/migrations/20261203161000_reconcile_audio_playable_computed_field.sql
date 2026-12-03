@@ -58,7 +58,7 @@ AS $function$
     ) AS track(value)
     WHERE length(track.value ->> 'url') BETWEEN 1 AND 4096
       AND (track.value ->> 'url') ~*
-        '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}/[^?#[:space:]]+\\.(mp3|m4a|m4b|ogg|opus|wav)(\\?[^#[:space:]]*)?$'
+        '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}/[^?#[:space:]]+\.(mp3|m4a|m4b|ogg|opus|wav)(\?[^#[:space:]]*)?$'
   );
 $function$;
 
