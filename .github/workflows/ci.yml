@@ -62,5 +62,8 @@ jobs:
       - name: Test malformed Wikidata import responses
         run: npm run test:wikidata-import
 
+      - name: Test catalog sync request method authorization
+        run: npm run test:catalog-sync-method
+
       - name: Test exact Creative Commons license links
         run: npm run test:license-url
