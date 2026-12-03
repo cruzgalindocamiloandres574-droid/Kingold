@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -98,11 +98,7 @@ export async function GET(request: NextRequest) {
         : null;
       const safeEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
       const hasDirectVideo = Boolean(getSafeVideoUrl(row?.video_url) || getSafeVideoUrl(row?.fallback_video_url));
-      const hasDirectAudio = Boolean(getSafeAudioUrl(row?.audio_url) || (
-        Array.isArray(row?.audio_tracks) && row.audio_tracks.some((track) =>
-          Boolean(track && typeof track === "object" && "url" in track && getSafeAudioUrl((track as {url:unknown}).url))
-        )
-      ));
+      const hasDirectAudio = Boolean(getSafeAudioUrl(row?.audio_url) || hasSafeAudioTrack(row?.audio_tracks));
       const hasInternalMedia = Boolean(row && (hasDirectVideo || hasDirectAudio || safeEmbedUrl));
       const hasExternalReader = Boolean(row?.reader_url && !hasInternalMedia);
       return NextResponse.json({
