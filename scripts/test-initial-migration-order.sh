@@ -81,6 +81,8 @@ INSERT INTO public.catalog_import_state (
 ) VALUES (
   'legacy-provider', 42, false, 7, '2026-12-03T15:00:00Z'
 );
+-- Simulate a previous schema that granted every table privilege to service_role.
+GRANT ALL ON TABLE public.catalog_import_state TO service_role;
 SQL
 
 # Run twice to ensure the forward migration is safely repeatable.
