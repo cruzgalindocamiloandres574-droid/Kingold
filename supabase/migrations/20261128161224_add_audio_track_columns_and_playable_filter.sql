@@ -60,7 +60,7 @@ AS $function$
     FROM jsonb_array_elements(
       CASE
         WHEN jsonb_typeof(($1).audio_tracks) = 'array'
-          THEN (movie_row).audio_tracks
+          THEN ($1).audio_tracks
         ELSE '[]'::jsonb
       END
     ) AS track(value)
