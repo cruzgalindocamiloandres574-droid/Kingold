@@ -5,6 +5,7 @@ import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurr
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -126,6 +127,13 @@ async function runCatalogSync(request: NextRequest) {
           : "Las sincronizaciones manuales requieren POST con sesión administradora.",
       },
       { status: 405, headers: { Allow: cronAuthorized ? "GET" : "POST" } },
+    );
+  }
+
+  if (adminAuthorized && request.method === "POST" && !isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json(
+      { error: "La sincronización manual solo acepta solicitudes del mismo origen." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
     );
   }
 
