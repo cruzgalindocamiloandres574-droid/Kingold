@@ -550,3 +550,10 @@ Se añadió una aserción al script `scripts/test-initial-migration-order.sh` pa
 La documentación vigente de CLI v3 indica que las órdenes contra proyectos alojados requieren `--remote=<project-ref>`. En ejecuciones de agentes, CLI no muestra un diálogo interactivo: exige autorización explícita para la mutación y puede devolver `HostedMutationConsentRequiredError` hasta recibirla. `--dry-run` sirve para ver el plan sin aplicar cambios; `--yes` no se debe añadir para un push real hasta tener consentimiento explícito. Referencias oficiales: https://supabase.com/docs/guides/local-development/cli/migrating-to-v3 y https://supabase.com/docs/reference/cli/supabase-db-push.
 
 No se aplicó ninguna migración, no se cambió Auth ni se alteró la configuración remota. Gasto: $0.
+
+
+### CI #897 — lease del importador y cadena de migraciones — SUCCESS
+
+La ejecución GitHub Actions NOIR VAULT CI #897 terminó correctamente para el head `10804f37aa1975c9eaca95faad13af7a50b8105d`. Incluyó la nueva aserción de ausencia de triggers en `catalog_import_state`, junto con build/TypeScript, ejecución de todas las migraciones en PostgreSQL 17 temporal, prueba SQL del filtro de audio, integración HTTP PostgREST, ESLint y todas las suites automatizadas. La prueba se ejecutó en la base efímera de CI y no accedió al Supabase alojado.
+
+La PR permanece abierta y sin fusionar; no se ha aplicado ninguna migración al proyecto remoto ni se ha desplegado la aplicación.
