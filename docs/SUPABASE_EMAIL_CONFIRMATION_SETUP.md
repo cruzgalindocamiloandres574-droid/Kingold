@@ -90,3 +90,14 @@ No desactivar la confirmación de correo para ocultar el problema. No usar cuent
 - https://supabase.com/docs/guides/auth/auth-email-templates
 - https://supabase.com/docs/guides/auth/redirect-urls
 - https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs
+
+
+## Aviso de seguridad del plan Free — protección de contraseñas filtradas
+
+La revisión de Auth de Supabase reporta `auth_leaked_password_protection` desactivada. La documentación oficial actual de Supabase indica expresamente que la comprobación de contraseñas filtradas mediante HaveIBeenPwned está disponible en Pro y superiores, no en Free:
+
+https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+
+La organización de NOIR VAULT está verificada en el plan **Free**. Por tanto, este aviso no se puede corregir desde el plan actual sin un cambio de plan. No intentar activarlo mediante SQL ni cambiar la suscripción para ocultar el aviso. Se conserva el presupuesto de $0. La limitación debe permanecer registrada en el checklist de seguridad previo al lanzamiento; una actualización de plan solo se considerará cuando exista autorización y presupuesto.
+
+La recomendación general de Supabase sigue siendo exigir contraseñas robustas y no reutilizadas. Los ajustes disponibles en el panel de Auth deben revisarse, pero no se modificaron durante esta auditoría.
