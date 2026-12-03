@@ -54,6 +54,11 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
         run: npm run test:catalog-audio-filter
 
+      - name: Test PostgREST HTTP audio-track filter
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
+        run: npm run test:postgrest-catalog-audio-filter
+
       - name: Lint
         run: npm run lint
       - name: Test Stripe test-environment guard
