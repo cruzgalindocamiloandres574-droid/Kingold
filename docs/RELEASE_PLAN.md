@@ -507,3 +507,15 @@ Hay 381 fichas publicadas y 254 marcadas como disponibles. Se detectaron 185 con
 De las fichas disponibles con algún medio, 175 satisfacen la expresión estructurada de evidencia comercial usada por las políticas actuales (bandera de permiso, fundamento, base de licencia y URL HTTPS de evidencia). Esto **no constituye una auditoría jurídica** de los documentos fuente, del titular, de la traducción, de la grabación ni de los derechos territoriales en Colombia. No habilitar reproducción de ninguna obra por ese recuento agregado solamente.
 
 La función calculada ausente es una de las causas de que el filtro API no pueda evaluar correctamente pistas de audio. La migración `20261203161000` la restaura; los medios de vídeo existentes y sus derechos siguen sujetos a validación individual.
+
+
+## Método final de reconciliación del historial — CLI v3
+
+Se confirma en la documentación vigente que `supabase db push --include-all` aplica las migraciones locales que falten en el historial remoto, incluyendo versiones anteriores a la última registrada. Por eso, en vez de insertar filas manualmente en `supabase_migrations.schema_migrations` o usar `migration repair`, el procedimiento propuesto es:
+1. `supabase migration list --remote=ptnmewclkvgbzfrlvdow`
+2. `supabase db push --dry-run --include-all --remote=ptnmewclkvgbzfrlvdow`
+3. Revisar que el plan contenga exactamente las cuatro migraciones pendientes conocidas: `20261125021939` (no-op), `20261128161224` (función audio), `20261203160000` (reconciliación de checkpoints) y `20261203161000` (reconciliación del campo calculado).
+4. Solo tras autorización expresa y plan exacto, ejecutar `supabase db push --include-all --remote=ptnmewclkvgbzfrlvdow`.
+5. Volver a listar el ledger y verificar por consultas de solo lectura los dos checkpoints, tipos bigint, privilegios mínimos y función PostgREST.
+
+La CLI v3 requiere `--remote=<project-ref>` para operaciones alojadas; sin esa bandera, comandos de base de datos se dirigen a local. El push remoto solicita confirmación y el predeterminado es No. No usar `db reset` ni modificar a mano el ledger.
