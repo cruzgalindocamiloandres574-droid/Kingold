@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  assertLibriVoxPageHasImportableEntries,
   formatLibriVoxHttpError,
   LIBRIVOX_IMPORT_BATCH_SIZE,
   parseLibriVoxBooks,
@@ -60,7 +61,7 @@ test("skips malformed entries but preserves valid books and the raw offset count
   assert.equal(page.skippedInvalidCount, 4);
 });
 
-test("a full page of malformed entries still advances by the provider page length", () => {
+test("does not advance a full page containing only malformed entries", () => {
   const page = parseLibriVoxBooks(JSON.stringify({
     books: Array.from({ length: LIBRIVOX_IMPORT_BATCH_SIZE }, (_, index) => index),
   }));
@@ -68,7 +69,25 @@ test("a full page of malformed entries still advances by the provider page lengt
   assert.equal(page.books.length, 0);
   assert.equal(page.fetchedCount, LIBRIVOX_IMPORT_BATCH_SIZE);
   assert.equal(page.skippedInvalidCount, LIBRIVOX_IMPORT_BATCH_SIZE);
-  assert.equal(page.fetchedCount < LIBRIVOX_IMPORT_BATCH_SIZE, false);
+  assert.throws(
+    () => assertLibriVoxPageHasImportableEntries(page.fetchedCount, page.books.length),
+    /se conserva el cursor para reintentar/,
+  );
+});
+
+test("does not mark a short malformed-only page complete", () => {
+  const page = parseLibriVoxBooks(JSON.stringify({ books: [null, "bad"] }));
+
+  assert.equal(page.fetchedCount, 2);
+  assert.throws(
+    () => assertLibriVoxPageHasImportableEntries(page.fetchedCount, page.books.length),
+    /se conserva el cursor para reintentar/,
+  );
+});
+
+test("allows an empty final page and a page with at least one importable row", () => {
+  assert.doesNotThrow(() => assertLibriVoxPageHasImportableEntries(0, 0));
+  assert.doesNotThrow(() => assertLibriVoxPageHasImportableEntries(6, 1));
 });
 
 test("formats provider errors without control characters and caps diagnostic detail", () => {
