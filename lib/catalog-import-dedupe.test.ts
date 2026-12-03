@@ -36,6 +36,15 @@ test("LibriVox deduplicates repeated titles and provider URLs inside one batch",
   assert.deepEqual(filterNewLibriVoxRows(rows, [], []), [rows[0]]);
 });
 
+test("LibriVox reserves a provider URL even when its first title collides", () => {
+  const rows = [
+    { title: "Already in catalogue", catalog_source: "https://librivox.org/same-id" },
+    { title: "Second title for same provider ID", catalog_source: "https://librivox.org/same-id" },
+  ];
+
+  assert.deepEqual(filterNewLibriVoxRows(rows, [], ["Already in catalogue"]), []);
+});
+
 test("Wikidata allows an existing title to be refreshed by the same QID", () => {
   const rows = [
     { title: "Example Film", wikidata_id: "Q123" },
