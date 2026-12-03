@@ -356,3 +356,15 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La ruta de catálogo general no forma parte de los archivos modificados por PR #56; el hallazgo es una auditoría adicional y no está cubierto por CI #846.
 - Estado verificado: la rama `test/harden-librivox-response` tiene 121 commits por delante y 0 por detrás de `main`; PR #56 abierta, sin fusionar. CI #846 está aprobado para el head previo documentado; no se afirma una ejecución #847.
 - No se ejecutaron consultas de escritura, importaciones, migraciones, despliegues ni cambios de producción, Supabase, DNS o pagos.
+
+
+## Hallazgo adicional: historial de esquema incompleto — 3 de diciembre de 2026
+
+- Se revisó el archivo `supabase/schema.sql` y el conjunto completo de 33 archivos SQL bajo `supabase/migrations` de esta rama.
+- Ninguna migración declara la creación de las columnas `audio_tracks`, `subtitle_tracks`, `audio_languages` y `has_latin_spanish`. Sin embargo, la API de catálogo las incluye en su `SELECT`, el panel las consulta/escribe y migraciones de derechos posteriores hacen referencia directa a `audio_tracks`.
+- La primera referencia en políticas aparece en `20261128161225_require_explicit_commercial_rights_for_playback.sql`; otras migraciones posteriores también dependen de esa columna. Por tanto, una instalación nueva basada exclusivamente en los archivos versionados podría fallar al aplicar esa migración si las columnas no se crearon por otro medio.
+- `supabase/schema.sql` es solo una línea base mínima de tablas y políticas; no sustituye las migraciones posteriores ni contiene esos campos.
+- Esta comprobación es del repositorio, no del esquema alojado. La herramienta de Supabase denegó la lectura de metadatos por permisos; no se puede afirmar que la base actual carezca de las columnas. Tampoco se ejecutó SQL.
+- Trabajo pendiente: preparar una migración aditiva situada antes de la primera migración que dependa de esos campos, verificar compatibilidad con los tipos reales y probar desde una base limpia/aislada. No modificar migraciones ya aplicadas en la base compartida ni aplicar DDL a Producción.
+- La corrección de filtros de audio debe cubrir cualquier pista del array, validar la URL según el mismo criterio que el reproductor y mantener consistentes los filtros interno/externo y sus contadores. La opción preferida debe respetar RLS; cualquier función SQL/RPC deberá ejecutarse como invocador salvo una justificación de seguridad revisada.
+- No se hicieron importaciones, escrituras o migraciones en Supabase; no hubo cambios de datos, políticas, DNS, secretos, SMTP, pagos, despliegues ni gastos.
