@@ -71,6 +71,7 @@ npm run test:premium-playback-readiness
 npm run test:librivox-import
 npm run test:catalog-import-dedupe
 npm run test:wikidata-import
+npm run test:license-url
 ```
 
 ## Variables de entorno
