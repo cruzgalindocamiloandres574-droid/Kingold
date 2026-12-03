@@ -459,3 +459,21 @@ La corrección de orden y su migración futura pasaron GitHub Actions **NOIR VAU
 La migración `20261125021939` quedó como marcador inocuo para compatibilidad de historial. La reparación activa es `20261203160000`, ordenada después de las migraciones existentes.
 
 **Pendiente externo:** el ledger real de Supabase sigue bloqueado por permisos de lectura. La cadena y los escenarios de reconciliación están probados en PostgreSQL temporal, pero no confirman qué versiones figuran en el proyecto remoto. No se aplicó la reparación a Supabase, no se ejecutó `db push` ni `migration repair`, no se desplegó ni fusionó y no hubo gasto.
+
+## Diagnóstico real del proyecto Supabase y correcciones exactas — 3 de diciembre de 2026
+
+Se corrigió el identificador de proyecto utilizado por la conexión: el ref verificado en Supabase es `ptnmewclkvgbzfrlvdow` (la referencia previa contenía caracteres intercambiados). El proyecto está `ACTIVE_HEALTHY`, en `us-west-2`, PostgreSQL `17.12.0.000`.
+
+Las consultas de solo lectura confirman:
+- El ledger remoto registra `20261125021940` y `20261128161225`, pero **no** `20261128161224`. La última migración del historial es `20261201213157`.
+- Las cuatro columnas de audio existen con sus tipos correctos, pero `public.has_playable_audio_track(public.movies)` no existe. Por eso el filtro del catálogo que depende de ese campo calculado todavía no está disponible en el remoto.
+- `public.catalog_import_state` existe, tiene RLS activado, PK por `source`, dos registros y las dos políticas de administrador. Sus `next_offset` y `total_imported` son `integer/int4`, no `bigint/int8`; sus datos actuales se preservan y los tipos se ampliarán de forma lossless.
+- `anon` no tiene permisos en la tabla; `authenticated` tiene SELECT/UPDATE limitado por RLS; el `service_role` remoto aún tiene privilegios heredados `TRUNCATE`, `REFERENCES` y `TRIGGER`, además de los permisos del importador.
+
+Se prepararon dos migraciones forward-only posteriores al historial remoto:
+1. `20261203160000_reconcile_catalog_import_state.sql`: completa/valida la tabla sin borrar filas, convierte los dos contadores de int4 a bigint, conserva el PK/checks y los checkpoints, restablece las políticas y quita privilegios sobrantes de `service_role`.
+2. `20261203161000_reconcile_audio_playable_computed_field.sql`: verifica o completa las columnas de audio existentes y crea la función calculada que falta, con `SECURITY INVOKER`, permisos para roles API y recarga del schema PostgREST.
+
+Las migraciones omitidas `20261128161224` y el marcador de compatibilidad `20261125021939` no se van a forzar por detrás de la historia remota. Las nuevas migraciones incorporan su resultado funcional en versiones posteriores y el ledger se reconciliará únicamente después de verificar la aplicación controlada.
+
+**Estado de cambios remotos:** hasta este punto solo se ejecutaron consultas SELECT/introspección; no se aplicó ninguna migración, no se actualizaron filas ni permisos. Los dos checkpoints del importador se mantienen intactos. La cadena local y las pruebas de recuperación están en CI; todavía no se ha desplegado el PR.
