@@ -365,7 +365,7 @@ async function runCatalogSync(request: NextRequest) {
       });
       const librivoxCount = await db.from("movies")
         .select("id", { count: "exact", head: true })
-        .like("catalog_source", "https://librivox.org/%");
+        .eq("content_metadata->>catalog_provider", "librivox");
       if (librivoxCount.error) throw librivoxCount.error;
       const total = librivoxCount.count || 0;
       const updated = await db.from("catalog_import_state").update({
@@ -549,6 +549,14 @@ async function runCatalogSync(request: NextRequest) {
         skipped: rows.length - safeRows.length,
       });
     }
+    const qidRows = safeRows.length
+      ? await db.from("movies").select("wikidata_id").in("wikidata_id", safeRows.map((row) => row.wikidata_id))
+      : { data: [], error: null };
+    if (qidRows.error) throw qidRows.error;
+    const existingQids = new Set((qidRows.data || []).map((row: { wikidata_id: string }) => row.wikidata_id));
+    const importedThisBatch = safeRows.filter((row) => !existingQids.has(row.wikidata_id)).length;
+    const updatedThisBatch = safeRows.length - importedThisBatch;
+
     if (safeRows.length) {
       const { error } = await db.from("movies").upsert(safeRows, {
         onConflict: "wikidata_id",
@@ -596,7 +604,9 @@ async function runCatalogSync(request: NextRequest) {
 
     return NextResponse.json({
       source: "Wikidata + imágenes de Wikimedia Commons con licencias reutilizables",
-      importedThisBatch: safeRows.length,
+      importedThisBatch,
+      updatedThisBatch,
+      processedThisBatch: safeRows.length,
       skippedDuplicateTitles: rows.length - safeRows.length,
       skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
       importedSoFar,
