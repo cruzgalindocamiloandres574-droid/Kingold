@@ -4,6 +4,7 @@ import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
 import { getStripeTestConfig } from "@/lib/stripe-test-config";
 import { hasSafePremiumPlayback } from "@/lib/premium-playback-readiness";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
 
 export const runtime = "nodejs";
 
@@ -62,7 +63,10 @@ const BILLING_IN_PROGRESS = new Set([
   "incomplete",
 ]);
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (!isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json({ error: "La solicitud de pago debe proceder de NOIR VAULT." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const stripeConfig = getStripeTestConfig();
     if (!stripeConfig) {
