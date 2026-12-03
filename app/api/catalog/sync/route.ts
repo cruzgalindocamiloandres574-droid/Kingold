@@ -213,6 +213,7 @@ async function runCatalogSync(request: NextRequest) {
       const state = stateResult.data;
       if (!state) throw new Error("LibriVox import state missing");
       const checkpointOffset = Math.max(0, Number(state.next_offset) || 0);
+      const observedTotal = Number(state.total_imported) || 0;
       if (
         offsetOverride.offset !== null &&
         !isCurrentLibriVoxCheckpoint(checkpointOffset, Boolean(state.completed), expectedOffsetOverride.offset!)
@@ -399,6 +400,7 @@ async function runCatalogSync(request: NextRequest) {
         .eq("source", LIBRIVOX_SOURCE)
         .eq("next_offset", checkpointOffset)
         .eq("completed", false)
+        .eq("total_imported", observedTotal)
         .select("source")
         .maybeSingle();
       if (updated.error) throw updated.error;
