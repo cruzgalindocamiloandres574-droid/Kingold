@@ -133,6 +133,7 @@ DECLARE
   has_premium_rights_policy boolean;
   has_import_state boolean;
   has_import_state_rls boolean;
+  has_import_state_user_trigger boolean;
 BEGIN
   -- Subscription schema survives all three overlapping table migrations.
   SELECT count(*)
@@ -261,6 +262,20 @@ BEGIN
 
   IF has_import_state_rls IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'catalog_import_state is missing or RLS is disabled';
+  END IF;
+
+  -- The application uses updated_at as a future lease deadline. A row trigger
+  -- that rewrites updated_at on UPDATE would erase the lease and permit overlap.
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_trigger AS t
+    WHERE t.tgrelid = 'public.catalog_import_state'::regclass
+      AND NOT t.tgisinternal
+  )
+  INTO has_import_state_user_trigger;
+
+  IF has_import_state_user_trigger IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'catalog_import_state must not have row triggers that can rewrite the importer lease';
   END IF;
 
   IF NOT EXISTS (
