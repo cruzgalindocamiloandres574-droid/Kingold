@@ -422,7 +422,7 @@ La prueba `scripts/test-initial-migration-order.sh` ejecuta en una base PostgreS
 
 La auditoría encontró que el repositorio concedía permisos y definía políticas para `public.catalog_import_state` en `20261125021940_secure_catalog_import_admin_policies.sql`, pero no contenía la migración de creación de la tabla. En la primera corrección se propuso `20261125021939_create_catalog_import_state.sql`; esa variante quedó supersedida por la estrategia forward-only documentada más abajo, para evitar una migración nueva fechada antes de una versión ya existente.
 
-La tabla crea un checkpoint por proveedor (`source` PK, `next_offset`, `completed`, `total_imported`, `updated_at` nullable para representar ausencia de lease), activa RLS, retira permisos de `anon` y roles de navegador, y concede privilegios completos solo a `service_role`. La migración inmediatamente posterior conserva la lectura/actualización administrativa mediante sus grants y políticas RLS existentes.
+La tabla crea un checkpoint por proveedor (`source` PK, `next_offset`, `completed`, `total_imported`, `updated_at` nullable para representar ausencia de lease), activa RLS, retira permisos de `anon` y roles de navegador, y concede a `service_role` solo SELECT/INSERT/UPDATE/DELETE. La migración inmediatamente posterior conserva la lectura/actualización administrativa mediante sus grants y políticas RLS existentes.
 
 Se amplió `scripts/test-initial-migration-order.sh` para ejecutar **todos** los archivos `*.sql` de `supabase/migrations` en orden lexicográfico, en una base temporal PostgreSQL 17. Las comprobaciones finales abarcan:
 - Las 15 columnas de suscripciones, incluidos los campos Mercado Pago y cancelación; `updated_at` con NOT NULL/default; RLS y política propia.
@@ -434,10 +434,10 @@ Se amplió `scripts/test-initial-migration-order.sh` para ejecutar **todos** los
 
 **Bloqueo remoto intacto en esa iteración:** el historial real de migraciones de Supabase no se podía leer. Esa migración fechada fue retirada y sustituida posteriormente por el marcador compatible y la reparación forward-only descritos abajo. No se aplicó nada a Supabase ni se desplegó.
 
-## Reordenamiento seguro de migraciones — CI pendiente — 3 de diciembre de 2026
+## Reordenamiento seguro de migraciones — validado en CI #878 — 3 de diciembre de 2026
 
 Se corrigió la estrategia anterior para no depender de una migración nueva fechada antes de una versión ya existente:
-- `20261125021939_create_catalog_import_state.sql` queda como marcador sin cambios (`SELECT 1)) para conservar compatibilidad si algún entorno hubiera registrado esa versión.
+- `20261125021939_create_catalog_import_state.sql` queda como marcador sin cambios (`SELECT 1`) para conservar compatibilidad si algún entorno hubiera registrado esa versión.
 - La creación inicial de `catalog_import_state`, RLS y las políticas administrativas quedan integradas en `20261125021940_secure_catalog_import_admin_policies.sql`, antes de sus grants/policies.
 - Se añade `20261203160000_reconcile_catalog_import_state.sql` como migración hacia adelante. Usa `CREATE TABLE IF NOT EXISTS`, completa columnas ausentes con defaults, valida tipos/datos existentes, no borra checkpoints, restablece RLS/grants/policies y rechaza con error claro los estados incompatibles. Se ejecutará al final de la cadena normal.
 - La prueba completa ahora incluye dos escenarios extra: tabla ausente (la reparación la crea) y tabla antigua/incompleta con un cursor existente (la reparación conserva offset, total y timestamp). Ejecuta la reparación dos veces para comprobar idempotencia.
