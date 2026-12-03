@@ -72,8 +72,6 @@ npm run test:librivox-import
 npm run test:catalog-import-dedupe
 npm run test:wikidata-import
 npm run test:license-url
-npm run test:catalog-import-dedupe
-npm run test:wikidata-import
 npm run test:catalog-sync-method
 npm run test:same-origin-write
 ```
