@@ -276,7 +276,7 @@ export default function AdminPage(){
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2>
   <p style={{opacity:.8}}>El importador automático actual añade fichas de cine desde Wikidata y Wikimedia Commons. Series, anime, manga, podcasts, audiolibros y conciertos se registran con tipo, fuente, créditos y permisos. El contenido solo se activa al disponer de una fuente multimedia o lectora autorizada.</p>
-  <button className="btn" type="button" onClick={syncCatalog} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
    <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
