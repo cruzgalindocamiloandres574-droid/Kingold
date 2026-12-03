@@ -3,6 +3,18 @@
 **Actualizado:** 2 de diciembre de 2026  
 **Objetivo:** preparar una primera publicación estable, segura y sin gastos nuevos. Este documento ordena el trabajo; no afirma que el sitio ya esté publicado ni que todos los contenidos tengan autorización.
 
+## Estado más reciente comprobado — 3 de diciembre de 2026
+
+- Rama de trabajo: `test/harden-librivox-response`; PR #56 continúa **abierta, sin fusionar y mergeable**.
+- Head actual: `dee72d56f3415a8ad741e72574c8423485358cca`.
+- GitHub Actions **NOIR VAULT CI #821 — SUCCESS** para ese head. Pasaron build/TypeScript, ESLint y las 13 suites automatizadas, incluida la nueva validación de respuestas de Wikimedia Commons.
+- El cambio más reciente limita a 8 segundos la consulta opcional de imágenes Commons. Una caída, timeout o respuesta malformada omite el póster y no detiene la importación de metadatos. Solo se aceptan URL HTTPS del host oficial de imágenes Wikimedia y licencias reutilizables reconocidas.
+- CI verde valida el código de la rama, no lo publica. No se ha creado un deployment desde este head y no se ha fusionado PR #56.
+- Producción Vercel, DNS, secretos, datos/esquema/políticas de Supabase, SMTP y pagos permanecen sin cambios; no hubo gasto ni importación real.
+- Siguiente puerta externa: conectar el repositorio a Netlify Free desde la cuenta del propietario y compartir el hostname HTTPS asignado. Después se configuran URL canónica y callbacks de Supabase y se realizan pruebas reales de correo, cuentas y reproducción.
+- La definición de salida permanece igual: **preparada para publicación, pendiente de validación externa**. No marcar como publicada ni terminada hasta cerrar las pruebas de la sección 6.
+
+
 ## 1. Decisión de producto para la primera publicación
 
 NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción de contenidos con fuentes y permisos comprobados. La primera versión debe priorizar estabilidad y claridad sobre el tamaño anunciado del catálogo.
@@ -298,3 +310,14 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La protección SSO sigue activa en Preview. La regla de compilación automática ignorada por Git se restauró a `exit 0` después del despliegue puntual.
 - No se ejecutaron importaciones reales ni escrituras de base de datos. La consulta a índices, políticas y estructura fue solo lectura; no se alteraron políticas, índices, usuarios, datos, producción, DNS, secretos, SMTP o pagos.
 - La validación HTTP no incluye sesión real de administrador, confirmación de correo real, reproducción multimedia en Android ni pruebas con dos cuentas. El catálogo API y la CI no sustituyen esas pruebas.
+
+
+## Endurecimiento de Wikimedia Commons — CI #821
+
+- Se creó `lib/commons-image-response.ts` para validar la estructura de la respuesta, el título de archivo, el dominio y los campos de licencia/crédito.
+- Solo se acepta una miniatura HTTPS del hostname exacto `upload.wikimedia.org`, sin credenciales, puerto ni fragmento, y con ruta bajo `/wikipedia/`.
+- Se consideran únicamente etiquetas reconocidas de CC0, dominio público y CC BY / CC BY-SA. Etiquetas desconocidas o restrictivas se omiten; la aceptación automática de la etiqueta sigue sin ser una certificación de derechos territoriales o comerciales en Colombia.
+- `fetchCommonsImages` tiene timeout de 8 segundos y maneja fallos HTTP, timeout, JSON inválido y payload inesperado como ausencia opcional de póster. La importación Wikidata puede continuar con sus fichas de metadatos.
+- Se añadieron cinco pruebas automatizadas y el paso `test:commons-image-response` a GitHub Actions.
+- CI #821 finalizó en `success` para `dee72d56f3415a8ad741e72574c8423485358cca`: build, TypeScript, ESLint y las 13 suites pasaron.
+- No se ejecutó ninguna importación, no se escribió en Supabase, no se desplegó esta rama y no se fusionó la PR.
