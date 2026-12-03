@@ -33,3 +33,15 @@ export function getSafeVideoUrl(value: unknown): string | undefined {
 export function getSafeAudioUrl(value: unknown): string | undefined {
   return getSecureMediaUrl(value, AUDIO_EXTENSIONS);
 }
+
+
+/** Return a validated direct-audio URL from one untrusted track object. */
+export function getSafeAudioTrackUrl(track: unknown): string | undefined {
+  if (!track || typeof track !== "object" || !("url" in track)) return undefined;
+  return getSafeAudioUrl((track as { url: unknown }).url);
+}
+
+/** True when any entry in an untrusted audio_tracks value is playable. */
+export function hasSafeAudioTrack(tracks: unknown): boolean {
+  return Array.isArray(tracks) && tracks.some((track) => Boolean(getSafeAudioTrackUrl(track)));
+}
