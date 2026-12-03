@@ -8,6 +8,7 @@ import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
+import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -228,9 +229,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
         }];
       })
     : [];
-  const safeReaderUrl = typeof movie.reader_url === "string" && /^https:\/\//i.test(movie.reader_url.trim())
-    ? movie.reader_url.trim()
-    : undefined;
+  const safeReaderUrl = getSafeExternalPageUrl(movie.reader_url);
   const externalEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
   const hasPlayableMedia = Boolean(
     videoUrl || fallbackVideoUrl || audioUrl || safeReaderUrl || externalEmbedUrl || audioTracks.length
@@ -249,9 +248,9 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     audioUrl,
     readerUrl: safeReaderUrl,
     externalEmbedUrl,
-    licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
+    licensePageUrl: getSafeExternalPageUrl(metadata?.license_url),
     silentFilm: Boolean(metadata?.silent_film),
-    subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
+    subtitleDownloadUrl: getSafeExternalPageUrl(metadata?.spanish_subtitles_download),
     subtitleNote: metadata && typeof metadata.subtitle_note === "string" ? metadata.subtitle_note : undefined,
     subtitleCredit: metadata && typeof metadata.subtitle_credit === "string" ? metadata.subtitle_credit : undefined,
     contentAdvisory: metadata && typeof metadata.content_advisory === "string" ? metadata.content_advisory : undefined,
@@ -265,7 +264,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     creator: String(movie.creator || "Autoría por confirmar"),
     license: String(movie.license || "Licencia por confirmar"),
     credit: String(movie.credit || ""),
-    sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
+    sourcePageUrl: getSafeExternalPageUrl(movie.catalog_source),
     audioTracks,
     subtitleTracks: normalizeSafeSubtitleTracks(movie.subtitle_tracks),
     audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
