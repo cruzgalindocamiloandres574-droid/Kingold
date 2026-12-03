@@ -35,6 +35,13 @@ Si la interfaz intenta iniciar el despliegue antes de que puedas configurar las 
 
 ## Después de enlazarlo
 
+Cuando Netlify asigne el hostname HTTPS, abre **Supabase → Authentication → URL Configuration** y configura:
+
+- **Site URL:** `https://HOSTNAME-NETLIFY`.
+- **Redirect URLs:** `https://HOSTNAME-NETLIFY/auth/confirm` y `https://HOSTNAME-NETLIFY/auth/callback`.
+
+El registro y reenvío de confirmación de NOIR VAULT generan actualmente `/auth/confirm`; `/auth/callback` se conserva para los flujos OAuth o compatibles. Añade también las dos rutas equivalentes del dominio propio únicamente después de verificar ese dominio.
+
 Envía solo una captura de la página de Netlify donde se vea el nombre del sitio y su URL pública. Oculta cualquier variable, clave, token o dato sensible. Con el hostname podré revisar el ajuste de URL canónica, los redirects de Supabase y la lista final de pruebas.
 
 **Importante:** enlazar GitHub no significa que la web esté publicada. El lanzamiento se considera terminado únicamente después de que el despliegue esté correcto y pasen las pruebas de cuenta, catálogo, administración y reproducción.
