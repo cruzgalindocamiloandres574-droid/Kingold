@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
+import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -22,8 +23,9 @@ type WikidataFilm = {
   imageSample?: Binding;
 };
 
-function safeText(value?: string) {
-  return (value || "")
+function safeText(value: unknown) {
+  const text = typeof value === "string" ? value : "";
+  return text
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
@@ -361,7 +363,11 @@ async function runCatalogSync(request: NextRequest) {
         nextOffset,
         complete,
       });
-      const total = Number(state.total_imported || 0) + importedCount;
+      const librivoxCount = await db.from("movies")
+        .select("id", { count: "exact", head: true })
+        .like("catalog_source", "https://librivox.org/%");
+      if (librivoxCount.error) throw librivoxCount.error;
+      const total = librivoxCount.count || 0;
       const updated = await db.from("catalog_import_state").update({
         next_offset: nextOffset, completed: complete, total_imported: total, updated_at: new Date().toISOString()
       })
@@ -372,6 +378,12 @@ async function runCatalogSync(request: NextRequest) {
         .maybeSingle();
       if (updated.error) throw updated.error;
       if (!updated.data) {
+        // This request may have inserted rows before losing the checkpoint race.
+        // Reconcile the display counter without touching the cursor/completion flag.
+        const reconciled = await db.from("catalog_import_state")
+          .update({ total_imported: total })
+          .eq("source", LIBRIVOX_SOURCE);
+        if (reconciled.error) console.error("[catalog-sync:librivox] import counter reconciliation failed", reconciled.error);
         return NextResponse.json(
           {
             error: "Otra sincronización avanzó el checkpoint de LibriVox. El resultado de este lote no puede sobrescribir el estado actual.",
@@ -410,6 +422,10 @@ async function runCatalogSync(request: NextRequest) {
     if (stateError) throw stateError;
     if (!state) throw new Error("No existe el estado inicial de la importación");
 
+    const checkpointOffset = Number(state.next_offset);
+    if (!Number.isSafeInteger(checkpointOffset) || checkpointOffset < 0) {
+      throw new Error("El checkpoint guardado de Wikidata no es válido.");
+    }
     if (state.completed) {
       return NextResponse.json({
         source: "Wikidata + Wikimedia Commons",
@@ -418,12 +434,9 @@ async function runCatalogSync(request: NextRequest) {
         message: "La importación inicial ya terminó.",
       });
     }
-
-    const urlPage = new URL(request.url).searchParams.get("page");
-    const requestedPage = urlPage ? Number(urlPage) : null;
-    const offset = requestedPage && Number.isFinite(requestedPage)
-      ? Math.max(0, Math.min(399960, (Math.max(1, Math.floor(requestedPage)) - 1) * BATCH_SIZE))
-      : state.next_offset;
+    // Always continue from the persisted checkpoint. A caller-supplied page
+    // must never rewind or skip the shared import cursor.
+    const offset = checkpointOffset;
 
     const sparql = `
       SELECT ?film ?filmLabel ?filmDescription
@@ -464,8 +477,25 @@ async function runCatalogSync(request: NextRequest) {
       throw new Error(`Wikidata query failed: ${response.status}${responseDetail ? " · " + responseDetail : ""}`);
     }
 
-    const json = await response.json();
-    const bindings = (json.results?.bindings || []) as WikidataFilm[];
+    const json: unknown = await response.json();
+    const wikidataPage = parseWikidataBindings(json);
+    const bindings = wikidataPage.bindings as WikidataFilm[];
+    if (wikidataPage.skippedInvalidCount > 0) {
+      console.warn("[catalog-sync:wikidata] skipped malformed provider rows", {
+        offset,
+        fetched: wikidataPage.fetchedCount,
+        skipped: wikidataPage.skippedInvalidCount,
+      });
+    }
+    if (wikidataPage.fetchedCount > 0 && bindings.length === 0) {
+      return NextResponse.json({
+        error: "Wikidata devolvió una página no vacía sin registros utilizables; se conserva el cursor para reintentar.",
+        code: "invalid-provider-page",
+        fetchedThisBatch: wikidataPage.fetchedCount,
+        skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
+        offset,
+      }, { status: 409 });
+    }
     const fileTitles = bindings
       .map((item) => item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null)
       .filter((value): value is string => Boolean(value));
@@ -475,6 +505,7 @@ async function runCatalogSync(request: NextRequest) {
     const rows = bindings.flatMap((item) => {
       const qid = item.film.value.split("/").pop() || "";
       const title = safeText(item.filmLabel.value);
+      if (!/^Q[1-9][0-9]*$/i.test(qid)) return [];
       const genre = safeText(item.genres?.value) || "Cine";
       // Do not publish unlabelled Wikidata entities or adult-film records.
       if (!title || /^Q[0-9]+$/i.test(title)) return [];
@@ -526,24 +557,49 @@ async function runCatalogSync(request: NextRequest) {
       if (error) throw error;
     }
 
-    const nextOffset = offset + bindings.length;
-    const complete = bindings.length < BATCH_SIZE;
-    const { error: updateError } = await db
+    // Recompute the source total from persisted rows rather than incrementing
+    // from a stale checkpoint. This keeps retries idempotent after a partial
+    // success and reconciles rows inserted by a request that lost the CAS race.
+    const wikidataCount = await db.from("movies")
+      .select("id", { count: "exact", head: true })
+      .not("wikidata_id", "is", null);
+    if (wikidataCount.error) throw wikidataCount.error;
+    const importedSoFar = wikidataCount.count || 0;
+    const nextOffset = offset + wikidataPage.fetchedCount;
+    const complete = wikidataPage.fetchedCount < BATCH_SIZE;
+    const updated = await db
       .from("catalog_import_state")
       .update({
         next_offset: nextOffset,
         completed: complete,
-        total_imported: state.total_imported + safeRows.length,
+        total_imported: importedSoFar,
         updated_at: new Date().toISOString(),
       })
-      .eq("source", SOURCE);
-    if (updateError) throw updateError;
+      .eq("source", SOURCE)
+      .eq("next_offset", checkpointOffset)
+      .eq("completed", false)
+      .select("source")
+      .maybeSingle();
+    if (updated.error) throw updated.error;
+    if (!updated.data) {
+      // Keep the count accurate even when this request lost the cursor race.
+      const reconciled = await db.from("catalog_import_state")
+        .update({ total_imported: importedSoFar })
+        .eq("source", SOURCE);
+      if (reconciled.error) console.error("[catalog-sync:wikidata] import counter reconciliation failed", reconciled.error);
+      return NextResponse.json({
+        error: "Otra sincronización avanzó el checkpoint de Wikidata. El cursor de esta solicitud no puede sobrescribir el estado actual.",
+        code: "stale-checkpoint",
+        importedSoFar,
+      }, { status: 409 });
+    }
 
     return NextResponse.json({
       source: "Wikidata + imágenes de Wikimedia Commons con licencias reutilizables",
       importedThisBatch: safeRows.length,
       skippedDuplicateTitles: rows.length - safeRows.length,
-      importedSoFar: state.total_imported + safeRows.length,
+      skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
+      importedSoFar,
       postersWithVerifiedLicense: safeRows.filter((row) => row.poster_url).length,
       offset,
       nextOffset,
