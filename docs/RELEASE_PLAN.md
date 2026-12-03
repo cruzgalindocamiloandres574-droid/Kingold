@@ -345,3 +345,14 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La PR #56 continúa **abierta y sin fusionar**. El head sigue siendo `01928cb6fb104242752fd795afa0d1c91ee6a662`; GitHub la marca integrable. La ejecución #846 valida este head. Esta actualización del plan es documental.
 - Siguen bloqueando el lanzamiento: conectar Netlify y conocer el hostname final; ajustar Site URL/Redirect URLs y `NEXT_PUBLIC_SITE_URL`; probar confirmación real con un correo del equipo; disponer de un método de correo apto para registro público; hacer pruebas E2E de dos cuentas, administración y reproducción en Android/escritorio; verificar derechos de cada contenido para Colombia; y probar el lease contra una base Supabase aislada y sus triggers.
 - No se han ejecutado importaciones, escrituras Supabase, cambios de producción/DNS/secretos/SMTP/pagos ni despliegues manuales. No se generó ningún gasto.
+
+## Hallazgo pendiente: filtros de pistas de audio — 3 de diciembre de 2026
+
+- Se comparó la detección de medios en la ruta de detalle por ID con los filtros y contadores de la consulta general del catálogo.
+- La ruta de detalle usa una comprobación sobre todas las entradas de `audio_tracks`; en cambio, los filtros PostgREST de `playback=internal`, `playback=external` y los contadores de resumen solo inspeccionan `audio_tracks[0].url`.
+- Consecuencia: una ficha cuyo primer elemento no sea reproducible, pero que tenga una pista posterior válida, puede aparecer como no interna o quedar fuera del filtro interno aunque la ficha individual sí la considere reproducible. Los contadores también pueden diferir de la elegibilidad de la ficha individual.
+- No se aplicó una corrección parcial mediante índices fijos: eso solo cubriría una cantidad arbitraria de pistas y seguiría fallando para arrays más largos. Tampoco se relajó el filtro a cualquier `audio_tracks` no nulo, porque podría clasificar URLs inválidas como reproducibles.
+- Corrección completa pendiente: una consulta que evalúe de forma segura todas las pistas y mantenga conteos/paginación coherentes, idealmente mediante una función SQL/RPC revisada y probada en Supabase aislado. No crear ni aplicar migraciones en producción.
+- La ruta de catálogo general no forma parte de los archivos modificados por PR #56; el hallazgo es una auditoría adicional y no está cubierto por CI #846.
+- Estado verificado: la rama `test/harden-librivox-response` tiene 121 commits por delante y 0 por detrás de `main`; PR #56 abierta, sin fusionar. CI #846 está aprobado para el head previo documentado; no se afirma una ejecución #847.
+- No se ejecutaron consultas de escritura, importaciones, migraciones, despliegues ni cambios de producción, Supabase, DNS o pagos.
