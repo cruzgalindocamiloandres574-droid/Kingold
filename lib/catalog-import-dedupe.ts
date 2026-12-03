@@ -29,11 +29,18 @@ export function filterNewLibriVoxRows<T extends LibriVoxCatalogRow>(
   for (const row of candidates) {
     const title = row.title.trim();
     const source = row.catalog_source.trim();
-    if (!title || !source || knownSources.has(source) || knownTitles.has(title)) {
+    if (!title || !source) {
       continue;
     }
 
+    // Reserve the provider URL even when this title conflicts with another
+    // catalogue record, so a second malformed duplicate URL cannot slip in.
+    const sourceAlreadySeen = knownSources.has(source);
     knownSources.add(source);
+    if (sourceAlreadySeen || knownTitles.has(title)) {
+      continue;
+    }
+
     knownTitles.add(title);
     accepted.push(row);
   }
