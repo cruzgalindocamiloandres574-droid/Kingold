@@ -281,3 +281,20 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La recuperación de offset sigue limitada a POST con sesión administradora; Cron/GET no puede sobrescribir el cursor. No se ejecutó ninguna importación real ni se escribieron datos en Supabase.
 - No se realizaron pruebas reales de correo, OAuth, reproducción de medios, administrador en navegador Android ni dos cuentas distintas. Los smoke tests son HTTP y no demuestran hidratación JavaScript ni playback.
 - No se modificaron Producción, DNS, claves, configuración privada de Supabase, SMTP ni pagos. El proyecto Vercel mantiene la regla de builds automáticos ignorados restaurada a `exit 0` tras el despliegue puntual.
+
+## Deduplicación por título, CI #792 y staging actualizado — 3 de diciembre de 2026
+
+- Auditoría de solo lectura del esquema Supabase: `public.movies` tiene un índice único global `movies_title_unique_idx`; `catalog_source` no tiene índice único. Un registro con el mismo título de otra fuente podía hacer fallar un lote LibriVox y dejar su cursor sin avanzar.
+- Se incorporó `lib/catalog-import-dedupe.ts` con filtros específicos para ambas fuentes:
+  - LibriVox comprueba URL de origen y título ya existentes y elimina títulos/URLs repetidos en el lote antes de insertar.
+  - La inserción LibriVox usa `ON CONFLICT (title) DO NOTHING` y cuenta las filas realmente insertadas; las colisiones concurrentes no bloquean el cursor.
+  - Wikidata permite refrescar una ficha cuando el título pertenece al mismo QID, pero omite títulos que ya pertenecen a otra fuente/QID.
+- Se agregaron siete pruebas de deduplicación y un paso dedicado en GitHub Actions. La documentación de desarrollo incluye el comando `npm run test:catalog-import-dedupe`.
+- GitHub Actions **NOIR VAULT CI #792** terminó en `success` para el head `f2de675b3dd07ddf3c1931c7f810d05c6222212f`: build/TypeScript, ESLint y todas las suites, incluidas LibriVox y deduplicación por título.
+- Vercel staging actualizado: deployment `dpl_4rJaPixYcinFEuxZcVLzZ2qqh56L`, estado `READY`, URL https://noir-vault-lac3xzho1-cruzgalindocamiloandres574-8998.vercel.app; Next.js 15.5.29, 29/29 páginas y funciones serverless.
+- Smoke HTTP: home/login/registro/confirmación 200; catálogo general 352 fichas; películas 144 (3 con medios internos reconocidos, 16 externas); audiolibros 3, todos externos; filtro interno 175 y externo 51; página 999 vacía 200; GET LibriVox sin secreto 401; Checkout 503 fail-closed.
+- Runtime logs de Vercel filtrados por errores/fatales en los últimos 30 minutos: sin registros.
+- `robots.txt` y sitemap continúan usando el valor de `NEXT_PUBLIC_SITE_URL` configurado en este staging, el hostname Vercel heredado. Las rutas ya leen esa variable; definir el hostname correcto en Netlify resolverá la canonical sin editar código ni utilizar URLs temporales.
+- La protección SSO sigue activa en Preview. La regla de compilación automática ignorada por Git se restauró a `exit 0` después del despliegue puntual.
+- No se ejecutaron importaciones reales ni escrituras de base de datos. La consulta a índices, políticas y estructura fue solo lectura; no se alteraron políticas, índices, usuarios, datos, producción, DNS, secretos, SMTP o pagos.
+- La validación HTTP no incluye sesión real de administrador, confirmación de correo real, reproducción multimedia en Android ni pruebas con dos cuentas. El catálogo API y la CI no sustituyen esas pruebas.
