@@ -3,17 +3,17 @@
 **Actualizado:** 2 de diciembre de 2026  
 **Objetivo:** preparar una primera publicación estable, segura y sin gastos nuevos. Este documento ordena el trabajo; no afirma que el sitio ya esté publicado ni que todos los contenidos tengan autorización.
 
-## Estado más reciente comprobado — 3 de diciembre de 2026
+## Estado más reciente comprobado — 2 de diciembre de 2026
 
-- Rama de trabajo: `test/harden-librivox-response`; PR #56 continúa **abierta, sin fusionar y mergeable**.
-- Head actual: `dee72d56f3415a8ad741e72574c8423485358cca`.
-- GitHub Actions **NOIR VAULT CI #821 — SUCCESS** para ese head. Pasaron build/TypeScript, ESLint y las 13 suites automatizadas, incluida la nueva validación de respuestas de Wikimedia Commons.
-- El cambio más reciente limita a 8 segundos la consulta opcional de imágenes Commons. Una caída, timeout o respuesta malformada omite el póster y no detiene la importación de metadatos. Solo se aceptan URL HTTPS del host oficial de imágenes Wikimedia y licencias reutilizables reconocidas.
-- CI verde valida el código de la rama, no lo publica. No se ha creado un deployment desde este head y no se ha fusionado PR #56.
-- Producción Vercel, DNS, secretos, datos/esquema/políticas de Supabase, SMTP y pagos permanecen sin cambios; no hubo gasto ni importación real.
-- Siguiente puerta externa: conectar el repositorio a Netlify Free desde la cuenta del propietario y compartir el hostname HTTPS asignado. Después se configuran URL canónica y callbacks de Supabase y se realizan pruebas reales de correo, cuentas y reproducción.
-- La definición de salida permanece igual: **preparada para publicación, pendiente de validación externa**. No marcar como publicada ni terminada hasta cerrar las pruebas de la sección 6.
-
+- Rama de trabajo: `test/harden-librivox-response`; PR #56 continúa **abierta, sin fusionar** y GitHub la marca limpia para integrar.
+- Head de integración validado: `1077e11abd19bf6368384263015a0d6029e7f577`. La rama está al día con `main`; no hay commits detrás.
+- GitHub Actions **NOIR VAULT CI #845 — SUCCESS**: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47020001694. Pasaron build/TypeScript, ESLint y las **16 suites automatizadas**.
+- Las correcciones nuevas conservan póster, licencia y crédito de imágenes ya guardados cuando Commons falla; mantienen atribución del autor y del crédito; rechazan etiquetas de licencia desconocidas como si fueran BY; y permiten recuperarse de páginas dañadas de Wikidata/LibriVox.
+- Ambos importadores usan una reserva temporal en el campo existente `updated_at`, con compare-and-set sobre el checkpoint, para impedir que dos lotes normales o una recuperación se pisen entre sí. No se añadió migración. La CI prueba los helpers y el build; **no demuestra el comportamiento del lease frente a triggers de la base de datos ni reemplaza una prueba de concurrencia en Supabase aislado**. La conexión de Supabase no permitió inspección de esquema de solo lectura en esta sesión.
+- El botón normal de importación del panel se ajustó para no pasar el evento del clic como parámetro numérico; ese era el error de tipos detectado en CI #838/#839. La versión corregida pasó en CI #845.
+- No se ejecutó ninguna importación real ni se hizo escritura en Supabase. No se desplegó esta rama ni se modificaron Producción Vercel, DNS, secretos, SMTP, pagos o gastos.
+- La publicación sigue pendiente de que el propietario conecte `Kingold` a Netlify Free y comparta el hostname HTTPS asignado. Después habrá que alinear URL canónica/callbacks de Supabase y probar correo, cuentas, permisos y reproducción real.
+- Estado correcto: **preparada para publicación, pendiente de validación externa**. No declarar el sitio terminado ni publicado hasta cerrar la sección 6.
 
 ## 1. Decisión de producto para la primera publicación
 
@@ -321,3 +321,18 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - Se añadieron cinco pruebas automatizadas y el paso `test:commons-image-response` a GitHub Actions.
 - CI #821 finalizó en `success` para `dee72d56f3415a8ad741e72574c8423485358cca`: build, TypeScript, ESLint y las 13 suites pasaron.
 - No se ejecutó ninguna importación, no se escribió en Supabase, no se desplegó esta rama y no se fusionó la PR.
+
+
+## Correcciones de integridad y concurrencia — CI #845
+
+- `buildWikidataImageMetadata` conserva el póster, la licencia y el crédito actuales de una ficha con QID si el siguiente intento no obtiene una imagen nueva. Una imagen Commons validada sí puede reemplazarlos.
+- La atribución de Commons usa el campo personalizado `Attribution` cuando existe; en caso contrario conserva tanto `Artist` como `Credit`. Se añadieron pruebas.
+- `getLicenseUrl` devuelve la página general de licencias para etiquetas no reconocidas incluso cuando contienen una versión numérica; ya no deduce una licencia BY sin evidencia. Se añadió una prueba de regresión.
+- La recuperación de Wikidata requiere una sesión administradora por POST, el checkpoint esperado y un salto máximo de un lote. El destino sugerido se calcula con el tamaño bruto real de la página dañada, no con el tamaño máximo del lote.
+- La recuperación confirmada persiste el salto con compare-and-set antes de consultar la página siguiente; así se pueden recuperar páginas consecutivas sin dejar el checkpoint antiguo.
+- LibriVox aplica la misma transición confirmada, protege el contador con el total observado al inicio y conserva un checkpoint que no puede ser sobrescrito por un lote competidor.
+- Ambos importadores reclaman una reserva temporal en `catalog_import_state.updated_at`, con vencimiento de 90 segundos y liberación al finalizar. Esta estrategia reutiliza una columna existente y no requiere migración; queda pendiente verificarla con una prueba real en Supabase aislado, especialmente que ningún trigger modifique automáticamente ese campo.
+- El panel de administración expone la recuperación de lotes dañados de Wikidata con confirmación explícita. Se corrigió además el manejador del botón normal para que no pase el evento React a la función de sincronización.
+- Se añadieron tres comandos/suites: `test:wikidata-image-metadata`, `test:wikidata-import-offset` y `test:catalog-import-lock`. En total CI #845 ejecutó 16 suites, todas correctas.
+- La rama se alineó con el historial actual de `main`; la comparación muestra cero commits detrás. PR #56 queda abierta y no fusionada.
+- No se realizaron importaciones ni escrituras en Supabase; tampoco se desplegó el nuevo código ni se tocaron pagos, DNS, secretos o Producción.
