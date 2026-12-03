@@ -47,6 +47,20 @@ export function parseLibriVoxBooks(responseText: string): LibriVoxImportPage {
   };
 }
 
+export function assertLibriVoxPageHasImportableEntries(
+  fetchedCount: number,
+  importableCount: number,
+): void {
+  // Never commit a non-empty provider page when every record was rejected or
+  // filtered out. Keeping the cursor unchanged allows an authorized retry to
+  // process the same offset if LibriVox corrects the response.
+  if (fetchedCount > 0 && importableCount === 0) {
+    throw new Error(
+      "LibriVox devolvió una página no vacía sin audiolibros importables; se conserva el cursor para reintentar."
+    );
+  }
+}
+
 export function formatLibriVoxHttpError(status: number, responseText: string): string {
   const detail = responseText
     .replace(/[\u0000-\u001f\u007f]/g, " ")
