@@ -103,3 +103,37 @@ SELECT
 - No se debe usar `supabase migration repair`, `supabase db push`, `ALTER TABLE`, `CREATE POLICY` ni otras operaciones de escritura hasta revisar los resultados y aprobar un plan específico.
 
 Referencia oficial: [Supabase CLI — migration list](https://supabase.com/docs/reference/cli/supabase-migration-list) y [Deploy database migrations](https://supabase.com/docs/guides/deployment/database-migrations). En CLI v3, indica el proyecto de forma explícita: `supabase migration list --remote=ptnmewlckvgbzfrlvdow`. No omitas `--remote`: en CLI v3 las órdenes de base de datos apuntan a la instancia local por defecto. Este comando solo compara archivos locales con el ledger remoto; no aplica migraciones.
+
+## Reparación controlada cuando haya autorización explícita
+
+La referencia correcta del proyecto es `ptnmewclkvgbzfrlvdow`. Supabase CLI v3 ejecuta las operaciones sobre la pila local por defecto; para un proyecto alojado hay que pasar `--remote=<project-ref>` explícitamente.
+
+Primero lista el historial remoto y presenta el plan sin aplicar nada:
+
+```bash
+supabase migration list --remote=ptnmewclkvgbzfrlvdow
+supabase db push --dry-run --include-all --remote=ptnmewclkvgbzfrlvdow
+```
+
+El dry-run esperado debe incluir exactamente estas cuatro migraciones que faltan:
+1. `20261125021939_create_catalog_import_state.sql` — marcador sin cambios (`SELECT 1`).
+2. `20261128161224_add_audio_track_columns_and_playable_filter.sql` — las columnas existen; añade la función calculada ausente.
+3. `20261203160000_reconcile_catalog_import_state.sql` — amplía los contadores y corrige los privilegios, conservando las filas existentes.
+4. `20261203161000_reconcile_audio_playable_computed_field.sql` — vuelve a validar/crear la función calculada.
+
+**Detente** si el dry-run muestra cualquier otra migración, una operación destructiva inesperada o un target distinto del project ref esperado. No uses `db reset`, `db reset --linked`, ni SQL manual sobre `supabase_migrations.schema_migrations`.
+
+Solo después de aprobación expresa y de confirmar que el dry-run contiene exactamente esas cuatro versiones:
+
+```bash
+supabase db push --include-all --remote=ptnmewclkvgbzfrlvdow
+supabase migration list --remote=ptnmewclkvgbzfrlvdow
+```
+
+El CLI v3 solicita confirmación para cambios alojados y el valor predeterminado es No. Este procedimiento ejecuta el SQL versionado y actualiza el ledger al aplicar cada archivo; no hace falta un `migration repair` manual si el push incluye las cuatro versiones esperadas.
+
+Después, repetir las consultas de las secciones 2–6 y comprobar que:
+- `catalog_import_state.next_offset` y `total_imported` sean bigint y se conserven las dos filas/valores anteriores.
+- `service_role` no tenga TRUNCATE/REFERENCES/TRIGGER en esa tabla.
+- `public.has_playable_audio_track(public.movies)` exista y esté expuesta como campo calculado de PostgREST.
+- las dos versiones históricas ausentes y las dos nuevas aparezcan aplicadas en el ledger remoto.
