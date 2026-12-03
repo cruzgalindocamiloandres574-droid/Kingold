@@ -4,6 +4,7 @@ import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
+import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -115,6 +116,17 @@ async function runCatalogSync(request: NextRequest) {
 
   if (!cronAuthorized && !adminAuthorized) {
     return NextResponse.json({ error: "Debes iniciar sesión con una cuenta administradora." }, { status: 401 });
+  }
+
+  if (!isCatalogSyncMethodAllowed(request.method, cronAuthorized, adminAuthorized)) {
+    return NextResponse.json(
+      {
+        error: cronAuthorized
+          ? "El cron solo puede ejecutar la sincronización mediante GET."
+          : "Las sincronizaciones manuales requieren POST con sesión administradora.",
+      },
+      { status: 405, headers: { Allow: cronAuthorized ? "GET" : "POST" } },
+    );
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
