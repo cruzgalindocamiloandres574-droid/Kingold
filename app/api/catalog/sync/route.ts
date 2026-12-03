@@ -506,15 +506,68 @@ async function runCatalogSync(request: NextRequest) {
     }
     const { data: state, error: stateError } = await db
       .from("catalog_import_state")
-      .select("next_offset,completed,total_imported")
+      .select("next_offset,completed,total_imported,updated_at")
       .eq("source", SOURCE)
       .maybeSingle();
     if (stateError) throw stateError;
     if (!state) throw new Error("No existe el estado inicial de la importación");
 
+    const requestUrl = new URL(request.url);
+    const isAuthorizedAdminPost = request.method === "POST" && adminAuthorized;
+    const offsetOverride = parseWikidataOffsetOverride(
+      requestUrl.searchParams.get("offset"),
+      isAuthorizedAdminPost,
+    );
+    const expectedOffsetOverride = parseWikidataOffsetOverride(
+      requestUrl.searchParams.get("expected_offset"),
+      isAuthorizedAdminPost,
+    );
+    if (!offsetOverride.ok || !expectedOffsetOverride.ok) {
+      const invalid = offsetOverride.ok ? expectedOffsetOverride : offsetOverride;
+      const forbidden = !invalid.ok && invalid.reason === "admin-post-required";
+      return NextResponse.json(
+        {
+          error: forbidden
+            ? "La recuperación de Wikidata requiere una sesión administradora y una solicitud POST."
+            : "Los offsets de recuperación de Wikidata deben ser enteros seguros no negativos.",
+        },
+        { status: forbidden ? 403 : 400 },
+      );
+    }
+    if ((offsetOverride.offset === null) !== (expectedOffsetOverride.offset === null)) {
+      return NextResponse.json(
+        { error: "La recuperación de Wikidata debe incluir el offset de destino y el checkpoint esperado." },
+        { status: 400 },
+      );
+    }
+    if (
+      offsetOverride.offset !== null
+      && !isValidWikidataRecoveryTarget(offsetOverride.offset, expectedOffsetOverride.offset!)
+    ) {
+      return NextResponse.json(
+        { error: "La recuperación de Wikidata solo puede saltar una página de 20 resultados." },
+        { status: 400 },
+      );
+    }
+
     const checkpointOffset = Number(state.next_offset);
+    const observedTotal = Number(state.total_imported) || 0;
     if (!Number.isSafeInteger(checkpointOffset) || checkpointOffset < 0) {
       throw new Error("El checkpoint guardado de Wikidata no es válido.");
+    }
+    if (
+      offsetOverride.offset !== null
+      && (Boolean(state.completed) || expectedOffsetOverride.offset !== checkpointOffset)
+    ) {
+      return NextResponse.json(
+        {
+          error: "El checkpoint de Wikidata cambió o la importación ya terminó. Actualiza el panel.",
+          code: "stale-checkpoint",
+          currentOffset: checkpointOffset,
+          complete: Boolean(state.completed),
+        },
+        { status: 409 },
+      );
     }
     if (state.completed) {
       return NextResponse.json({
@@ -524,9 +577,54 @@ async function runCatalogSync(request: NextRequest) {
         message: "La importación inicial ya terminó.",
       });
     }
-    // Always continue from the persisted checkpoint. A caller-supplied page
-    // must never rewind or skip the shared import cursor.
-    const offset = checkpointOffset;
+    if (isCatalogImportLockActive(state.updated_at)) {
+      return NextResponse.json(
+        { error: "Ya hay una sincronización de Wikidata en curso. Inténtalo de nuevo cuando termine.", code: "import-in-progress" },
+        { status: 409, headers: { "Retry-After": "15" } },
+      );
+    }
+
+    const lockUntil = createCatalogImportLockUntil();
+    let claimQuery = db.from("catalog_import_state")
+      .update({ updated_at: lockUntil })
+      .eq("source", SOURCE)
+      .eq("next_offset", checkpointOffset)
+      .eq("completed", false);
+    claimQuery = state.updated_at == null
+      ? claimQuery.is("updated_at", null)
+      : claimQuery.eq("updated_at", state.updated_at);
+    const claimed = await claimQuery.select("source").maybeSingle();
+    if (claimed.error) throw claimed.error;
+    if (!claimed.data) {
+      return NextResponse.json(
+        { error: "Otra sincronización de Wikidata reservó este lote. Actualiza el panel e inténtalo de nuevo.", code: "import-in-progress" },
+        { status: 409, headers: { "Retry-After": "15" } },
+      );
+    }
+
+    let checkpointCommitted = false;
+    let offset = checkpointOffset;
+    try {
+      if (offsetOverride.offset !== null) {
+        const transition = await db.from("catalog_import_state")
+          .update({ next_offset: offsetOverride.offset })
+          .eq("source", SOURCE)
+          .eq("next_offset", checkpointOffset)
+          .eq("completed", false)
+          .eq("updated_at", lockUntil)
+          .select("source")
+          .maybeSingle();
+        if (transition.error) throw transition.error;
+        if (!transition.data) {
+          return NextResponse.json(
+            { error: "El checkpoint de Wikidata cambió durante la recuperación. Actualiza el panel.", code: "stale-checkpoint" },
+            { status: 409 },
+          );
+        }
+        // Persist the administrator-confirmed skip before fetching the page.
+        // This makes a second consecutive blocked page recoverable as well.
+        offset = offsetOverride.offset;
+      }
 
     const sparql = `
       SELECT ?film ?filmLabel ?filmDescription
