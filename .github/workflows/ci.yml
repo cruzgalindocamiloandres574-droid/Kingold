@@ -79,6 +79,9 @@ jobs:
       - name: Test direct media URLs and normalized audio metadata
         run: npm run test:safe-media-url
 
+      - name: Test bounded audiobook chapter metadata
+        run: npm run test:safe-audio-chapters
+
       - name: Test same-origin subtitle track validation
         run: npm run test:safe-subtitle-track
 
