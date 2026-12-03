@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
+import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 
 type Movie = {
   id: string; title: string; genre: string | null; release_year: number | null;
@@ -16,10 +18,18 @@ type ProgressRow = { movie_id: string; seconds_watched: number; track_index: num
 type ContinueItem = ProgressRow & { movie: Movie };
 
 function hasMedia(movie: Movie) {
-  const embed = movie.content_metadata?.external_embed_url;
-  return Boolean(movie.video_url || movie.fallback_video_url || movie.audio_url ||
-    (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0) ||
-    (typeof embed === "string" && /^https:\/\//i.test(embed)));
+  const tracks = Array.isArray(movie.audio_tracks) ? movie.audio_tracks : [];
+  const hasSafeAudioTrack = tracks.some((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    return Boolean(getSafeAudioUrl((value as Record<string, unknown>).url));
+  });
+  return Boolean(
+    getSafeVideoUrl(movie.video_url)
+    || getSafeVideoUrl(movie.fallback_video_url)
+    || getSafeAudioUrl(movie.audio_url)
+    || hasSafeAudioTrack
+    || getSafeExternalEmbedUrl(movie.content_metadata?.external_embed_url)
+  );
 }
 function watchUrl(movieId: string, trackIndex = 0) {
   return "/?watch=" + encodeURIComponent(movieId) + "&track=" + encodeURIComponent(String(trackIndex)) + "#catalogo";
