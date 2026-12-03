@@ -30,9 +30,9 @@ test("rejects malformed, fractional, exponent and unsafe offsets", () => {
 test("recovery can skip only one bounded provider page", () => {
   assert.equal(isValidWikidataRecoveryTarget(20, 0), true);
   assert.equal(isValidWikidataRecoveryTarget(40, 20), true);
-  assert.equal(isValidWikidataRecoveryTarget(21, 0), true);
-  assert.equal(isValidWikidataRecoveryTarget(41, 20), true);
-  assert.equal(isValidWikidataRecoveryTarget(41, 0), false);
+  assert.equal(isValidWikidataRecoveryTarget(19, 0), true);
+  assert.equal(isValidWikidataRecoveryTarget(39, 20), true);
+  assert.equal(isValidWikidataRecoveryTarget(21, 0), false);
   assert.equal(isValidWikidataRecoveryTarget(20, 20), false);
   assert.equal(isValidWikidataRecoveryTarget(-1, 0), false);
   assert.equal(isValidWikidataRecoveryTarget(1.5, 0), false);
