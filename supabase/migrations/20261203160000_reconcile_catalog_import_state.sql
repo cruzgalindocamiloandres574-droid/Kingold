@@ -43,7 +43,14 @@ BEGIN
       AND c.table_name = 'catalog_import_state'
       AND c.column_name = column_contract.column_name;
 
-    IF actual_type IS DISTINCT FROM column_contract.udt_name THEN
+    IF column_contract.column_name IN ('next_offset', 'total_imported') THEN
+      IF actual_type IS NULL OR actual_type NOT IN ('int4', 'int8') THEN
+        RAISE EXCEPTION
+          'public.catalog_import_state.% must have type integer or bigint, found %',
+          column_contract.column_name,
+          COALESCE(actual_type, '<missing>');
+      END IF;
+    ELSIF actual_type IS DISTINCT FROM column_contract.udt_name THEN
       RAISE EXCEPTION
         'public.catalog_import_state.% must have type %, found %',
         column_contract.column_name,
@@ -70,6 +77,26 @@ BEGIN
   ) THEN
     RAISE EXCEPTION
       'catalog_import_state contains invalid checkpoints; inspect rows before applying this migration';
+  END IF;
+
+  IF (SELECT udt_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'catalog_import_state'
+        AND column_name = 'next_offset') = 'int4' THEN
+    ALTER TABLE public.catalog_import_state
+      ALTER COLUMN next_offset TYPE bigint
+      USING next_offset::bigint;
+  END IF;
+
+  IF (SELECT udt_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND table_name = 'catalog_import_state'
+        AND column_name = 'total_imported') = 'int4' THEN
+    ALTER TABLE public.catalog_import_state
+      ALTER COLUMN total_imported TYPE bigint
+      USING total_imported::bigint;
   END IF;
 
   ALTER TABLE public.catalog_import_state
@@ -106,20 +133,20 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.catalog_import_state'::regclass
-      AND conname = 'catalog_import_state_next_offset_nonnegative'
+      AND conname = 'catalog_import_state_next_offset_check'
   ) THEN
     ALTER TABLE public.catalog_import_state
-      ADD CONSTRAINT catalog_import_state_next_offset_nonnegative
+      ADD CONSTRAINT catalog_import_state_next_offset_check
       CHECK (next_offset >= 0);
   END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
     WHERE conrelid = 'public.catalog_import_state'::regclass
-      AND conname = 'catalog_import_state_total_imported_nonnegative'
+      AND conname = 'catalog_import_state_total_imported_check'
   ) THEN
     ALTER TABLE public.catalog_import_state
-      ADD CONSTRAINT catalog_import_state_total_imported_nonnegative
+      ADD CONSTRAINT catalog_import_state_total_imported_check
       CHECK (total_imported >= 0);
   END IF;
 END;
