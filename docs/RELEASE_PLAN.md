@@ -244,3 +244,16 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La URL protegida de staging conserva SSO. La regla de ignorar builds automáticos de Git se restauró a `exit 0` tras crear la vista.
 - GitHub Actions aún no presenta una ejecución ni un estado de workflow asociado al head actualizado. El resultado de Vercel no se presenta como check de Actions.
 - No se ejecutó importación real de LibriVox ni se escribió en Supabase. No hubo cambios en Producción, DNS, secretos o pagos.
+
+## Cierre de revisión #56 — 3 de diciembre de 2026
+
+- Head de código validado: `c25e9771432aee758d04121c1d0323de23b338d6`.
+- GitHub Actions **NOIR VAULT CI #775** terminó en `success`: build y tipos, lint, guardia de Stripe de pruebas y todas las pruebas configuradas, incluida la suite LibriVox.
+- La guía de Supabase Auth ahora limita el SMTP predeterminado a pruebas controladas con direcciones de miembros del equipo. El registro público queda bloqueado hasta configurar y probar un método de correo apto para producción.
+- El importador LibriVox conserva el cursor cuando una respuesta JSON válida trae registros, pero ninguno produce una ficha importable. La excepción se lanza antes de actualizar `catalog_import_state`; un reintento autorizado vuelve al mismo offset. Una lista vacía real sigue cerrando el lote final.
+- Vercel staging: deployment `dpl_6vWbucpVEiJov2dED4mYj3UHGZKw`, estado `READY`, URL https://noir-vault-icxzcxpde-cruzgalindocamiloandres574-8998.vercel.app. Compilación de Next.js correcta, lint/tipos, 29/29 páginas y funciones serverless.
+- Smoke tests HTTP en staging: home, login, registro y confirmación 200; catálogo general y películas 200; página 999 vacía 200; GET LibriVox sin secreto 401; Checkout 503 fail-closed porque no hay backend aislado de pagos configurado.
+- `robots.txt` y `sitemap.xml` responden 200, pero siguen usando el host Vercel heredado. Corregirlos únicamente después de que el propietario conecte Netlify y confirme el hostname definitivo.
+- La URL de staging conserva SSO. Se restauró `commandForIgnoringBuildStep=exit 0` tras crear el deployment puntual.
+- No se ejecutó importación LibriVox, no se escribió en Supabase, no se probaron correos con destinatarios reales y no se hizo prueba de reproducción Android. No se cambiaron Producción, DNS, claves, pagos o datos.
+- La PR #56 continúa abierta y sin fusionar; las observaciones nuevas de CodeRabbit ya fueron tratadas, pero aún no se ha publicado una nueva revisión del bot sobre el último SHA.
