@@ -36,7 +36,7 @@ Do not copy secret values into this document. Do not set any Stripe live key. St
 
 1. Connect the GitHub repository `cruzgalindocamiloandres574-droid/Kingold` to a Netlify site on the Free plan. Confirm the account and team remain on the Free plan with no paid add-ons or auto-recharge.
 2. Configure the environment variables above before publishing the first usable deployment. The final `NEXT_PUBLIC_SITE_URL` is not known until Netlify assigns the site URL.
-3. In Supabase Auth URL Configuration, set the Site URL to the new HTTPS production URL and add its exact callback URL `https://<netlify-site-host>/auth/callback` to the allowed redirect URLs. Add the custom-domain callback too after that domain has been verified.
+3. In Supabase Auth URL Configuration, set the Site URL to the new HTTPS production URL and add both exact application callbacks to the allowed Redirect URLs: `https://<netlify-site-host>/auth/confirm` (the current email-confirmation flow used by registration and resend) and `https://<netlify-site-host>/auth/callback` (the retained callback route for OAuth/compatible flows). Add both corresponding custom-domain URLs only after that domain has been verified.
 4. In Stripe **test mode only**, update the webhook endpoint to `https://<netlify-site-host>/api/stripe-webhook` and retain the existing event subscriptions documented in the README. Store the new test signing secret as `STRIPE_WEBHOOK_SECRET`.
 5. Test the production URL before changing DNS or removing the existing Vercel deployment. Keep the Vercel URL as a rollback reference until the new site passes the checks below.
 6. Attach the domain already owned by the project only after its exact hostname is confirmed. Do not purchase a new domain.
