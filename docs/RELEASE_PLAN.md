@@ -519,3 +519,21 @@ Se confirma en la documentación vigente que `supabase db push --include-all` ap
 5. Volver a listar el ledger y verificar por consultas de solo lectura los dos checkpoints, tipos bigint, privilegios mínimos y función PostgREST.
 
 La CLI v3 requiere `--remote=<project-ref>` para operaciones alojadas; sin esa bandera, comandos de base de datos se dirigen a local. El push remoto solicita confirmación y el predeterminado es No. No usar `db reset` ni modificar a mano el ledger.
+
+
+## Verificación remota renovada y limpieza SQL — 3 de diciembre de 2026
+
+La conexión de lectura de Supabase volvió a estar disponible. Se verificó el proyecto ptnmewclkvgbzfrlvdow (ACTIVE_HEALTHY, PostgreSQL 17.12) y se leyó directamente el ledger remoto. Las migraciones registradas terminan en 20261201213157; las versiones locales aún no registradas son exactamente:
+
+- 20261125021939 — marcador no-op de compatibilidad.
+- 20261128161224 — función de filtro de audio; las columnas de audio ya existen remotamente.
+- 20261203160000 — reparación forward-only de checkpoints.
+- 20261203161000 — reconciliación del campo calculado de audio.
+
+Una consulta SELECT adicional confirmó dos filas de checkpoint que deben preservarse: LibriVox next_offset=0, total_imported=0; Wikidata next_offset=200, total_imported=124. Ambos contadores siguen como integer/int4; la función public.has_playable_audio_track(public.movies) no existe. anon no tiene SELECT; authenticated conserva SELECT/UPDATE sujetos a RLS. Se detectaron privilegios heredados TRUNCATE, REFERENCES y TRIGGER en service_role, que la migración forward-only revoca conservando SELECT/INSERT/UPDATE/DELETE.
+
+Se limpió un bloque duplicado de conversión int4→bigint en 20261203160000_reconcile_catalog_import_state.sql; queda una sola conversión condicional por columna. Commit de limpieza: 91a46eeebb5151c647bc59a0577dee07c4c123cc. CI #893 SUCCESS corresponde al commit anterior 9a507889d4d435708fed117853587c6fa07a7ae8; todavía no se ha observado una ejecución CI para el commit de limpieza, por lo que no se atribuye a este último la aprobación de CI.
+
+El único siguiente paso que modificaría el proyecto Supabase sería aplicar las cuatro migraciones pendientes mediante supabase db push --dry-run --include-all y luego supabase db push --include-all. Aunque el ledger y los datos ahora están confirmados, ese paso escribe esquema, tipos y privilegios en el proyecto alojado. No se ejecuta sin autorización expresa del usuario. No usar SQL manual ni alterar el ledger. Después del push se deben volver a comprobar los dos checkpoints, los tipos bigint, los permisos mínimos y el campo calculado.
+
+El aviso de seguridad auth_leaked_password_protection permanece activo; no se cambió la configuración de Auth. No se ejecutaron migraciones, escrituras, despliegues, fusiones ni cambios de DNS, secretos, SMTP o pagos. Gasto: $0.
