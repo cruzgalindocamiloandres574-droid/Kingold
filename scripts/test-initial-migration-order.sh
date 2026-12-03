@@ -71,9 +71,9 @@ psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DROP TABLE public.catalog_import_state;
 CREATE TABLE public.catalog_import_state (
   source text PRIMARY KEY,
-  next_offset bigint,
+  next_offset integer,
   completed boolean,
-  total_imported bigint,
+  total_imported integer,
   updated_at timestamptz
 );
 INSERT INTO public.catalog_import_state (
@@ -90,6 +90,20 @@ psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+
+# Simulate the remote project: audio columns exist but the earlier migration's
+# PostgREST computed function was never applied. Recreate it through the
+# forward-only migration, without replaying the backdated migration.
+psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
+  'DROP FUNCTION public.has_playable_audio_track(public.movies);'
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203161000_reconcile_audio_playable_computed_field.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.movies (title, published, status, audio_tracks)
+VALUES
+  ('CI FORWARD AUDIO VALID', true, 'available', '[{"url":"https://example.org/audio.mp3"}]'::jsonb),
+  ('CI FORWARD AUDIO INVALID', true, 'available', '[{"url":"https://example.org/player"}]'::jsonb);
+SQL
 
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $assertions$
@@ -269,8 +283,42 @@ BEGIN
       AND column_name = 'next_offset'
       AND is_nullable = 'NO'
       AND column_default IS NOT NULL
+      AND udt_name = 'int8'
+  ) OR NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'catalog_import_state'
+      AND column_name = 'total_imported'
+      AND is_nullable = 'NO'
+      AND column_default IS NOT NULL
+      AND udt_name = 'int8'
   ) THEN
-    RAISE EXCEPTION 'catalog_import_state.next_offset must be NOT NULL with a default';
+    RAISE EXCEPTION 'catalog_import_state offsets and counters must be bigint NOT NULL with defaults';
+  END IF;
+
+  IF (SELECT count(*) FROM pg_constraint
+      WHERE conrelid = 'public.catalog_import_state'::regclass
+        AND conname IN ('catalog_import_state_next_offset_check','catalog_import_state_total_imported_check')) <> 2 THEN
+    RAISE EXCEPTION 'Importer checkpoint range constraints are missing or duplicated';
+  END IF;
+
+  IF NOT (SELECT public.has_playable_audio_track(m)
+          FROM public.movies AS m
+          WHERE m.title = 'CI FORWARD AUDIO VALID') THEN
+    RAISE EXCEPTION 'Forward audio repair did not recognize a valid playable track';
+  END IF;
+
+  IF (SELECT public.has_playable_audio_track(m)
+      FROM public.movies AS m
+      WHERE m.title = 'CI FORWARD AUDIO INVALID') THEN
+    RAISE EXCEPTION 'Forward audio repair accepted a non-media page URL';
+  END IF;
+
+  IF NOT has_function_privilege('anon', 'public.has_playable_audio_track(public.movies)', 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'public.has_playable_audio_track(public.movies)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.has_playable_audio_track(public.movies)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'API roles are missing execute permission on the computed audio function';
   END IF;
 
   SELECT count(*)
