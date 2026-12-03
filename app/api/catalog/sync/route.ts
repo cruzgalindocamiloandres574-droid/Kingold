@@ -445,17 +445,30 @@ async function runCatalogSync(request: NextRequest) {
       }];
     });
 
+    // Insert-only: never update existing rows, so reviewer-owned fields
+    // (rights evidence, publication state) cannot be overwritten here.
+    let existingIds = new Set<string>();
     if (rows.length) {
-      const { error } = await db.from("movies").upsert(rows, {
-        onConflict: "wikidata_id",
-        ignoreDuplicates: false,
-      });
+      const { data: existing, error: existingError } = await db
+        .from("movies")
+        .select("wikidata_id")
+        .in("wikidata_id", rows.map((row) => row.wikidata_id));
+      if (existingError) throw existingError;
+      existingIds = new Set((existing || []).map((row) => row.wikidata_id as string));
+    }
+    const freshRows = rows.filter((row) => !existingIds.has(row.wikidata_id));
+    if (freshRows.length) {
+      const { error } = await db.from("movies").insert(freshRows);
       if (error) throw error;
     }
 
-    const lastNum = entries.size
-      ? [...entries.values()][entries.size - 1].num
-      : afterNum;
+    // Advance the cursor with the raw last binding's Q-id so a fully filtered
+    // page can never stall the import.
+    let lastNum = afterNum;
+    for (const binding of pageBindings) {
+      const num = Number(binding.num?.value);
+      if (Number.isFinite(num) && num > lastNum) lastNum = num;
+    }
     const nextOffset = lastNum;
     const complete = pageBindings.length < BATCH_SIZE;
     const { error: updateError } = await db
@@ -463,7 +476,7 @@ async function runCatalogSync(request: NextRequest) {
       .update({
         next_offset: nextOffset,
         completed: complete,
-        total_imported: state.total_imported + rows.length,
+        total_imported: state.total_imported + freshRows.length,
         updated_at: new Date().toISOString(),
       })
       .eq("source", SOURCE);
@@ -471,8 +484,8 @@ async function runCatalogSync(request: NextRequest) {
 
     return NextResponse.json({
       source: "Wikidata (QLever) + imágenes de Wikimedia Commons con licencias reutilizables",
-      importedThisBatch: rows.length,
-      importedSoFar: state.total_imported + rows.length,
+      importedThisBatch: freshRows.length,
+      importedSoFar: state.total_imported + freshRows.length,
       postersWithVerifiedLicense: rows.filter((row) => row.poster_url).length,
       offset: afterNum,
       nextOffset,

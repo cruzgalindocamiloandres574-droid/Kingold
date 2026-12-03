@@ -11,7 +11,7 @@
 //   - Reanudable mediante la tabla catalog_import_state (source: wikidata_script).
 //
 // Uso:
-//   node scripts/catalog-import-wikidata.mjs --target 10000 [--batch 500] [--dry-run] [--images] [--no-genres]
+//   node scripts/catalog-import-wikidata.mjs --target 10000 [--batch 500] [--dry-run] [--images]
 //
 // Requiere en .env.local (o en el entorno):
 //   NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SECRET_KEY (o SUPABASE_SERVICE_ROLE_KEY).
@@ -38,7 +38,6 @@ const target = numberArg("--target", 10000, 1, 400000);
 const batchSize = numberArg("--batch", 500, 50, 2000);
 const dryRun = flag("--dry-run");
 const withImages = flag("--images");
-const withGenres = !flag("--no-genres");
 
 const SPARQL_PREFIXES = `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX wd: <http://www.wikidata.org/entity/>
@@ -113,20 +112,16 @@ LIMIT ${batchSize}`;
 }
 
 function enrichQuery(ids) {
-  const genresOptional = withGenres
-    ? `OPTIONAL {
-    ?film wdt:P136 ?genre.
-    ?genre rdfs:label ?genreLabel.
-    FILTER(LANG(?genreLabel) = "es" || LANG(?genreLabel) = "en")
-  }`
-    : "";
-  const genreBinding = withGenres ? "?genreLabel" : "";
   return SPARQL_PREFIXES + `
-SELECT ?film ?date ?desc ${genreBinding} WHERE {
+SELECT ?film ?date ?desc ?genreLabel WHERE {
   VALUES ?film { ${ids.map((id) => "wd:" + id).join(" ")} }
   OPTIONAL { ?film wdt:P577 ?date. }
   OPTIONAL { ?film schema:description ?desc. FILTER(LANG(?desc) = "es") }
-  ${genresOptional}
+  OPTIONAL {
+    ?film wdt:P136 ?genre.
+    ?genre rdfs:label ?genreLabel.
+    FILTER(LANG(?genreLabel) = "es" || LANG(?genreLabel) = "en")
+  }
 }`;
 }
 
@@ -140,15 +135,18 @@ SELECT ?film ?image WHERE {
 
 async function fetchPage(afterNum) {
   const json = await qleverQuery(pageQuery(afterNum));
+  const bindings = json.results?.bindings || [];
   const byId = new Map();
-  for (const binding of json.results?.bindings || []) {
+  let lastBindingNum = afterNum;
+  for (const binding of bindings) {
     const num = Number(binding.num?.value);
+    if (Number.isFinite(num) && num > lastBindingNum) lastBindingNum = num;
     const qid = binding.film?.value?.split("/").pop();
     const title = safeText(binding.filmLabel?.value);
     if (!Number.isFinite(num) || !qid || !title || /^Q[0-9]+$/i.test(title)) continue;
     if (!byId.has(qid)) byId.set(qid, { num, title });
   }
-  return [...byId.entries()];
+  return { entries: [...byId.entries()], lastBindingNum, fetched: bindings.length };
 }
 
 async function fetchEnrichment(ids) {
@@ -279,19 +277,23 @@ function toRows(entries, meta, images, today) {
   return rows;
 }
 
-async function insertRows(db, rows) {
-  const inserted = await db.from("movies").upsert(rows, {
-    onConflict: "wikidata_id",
-    ignoreDuplicates: false,
-  });
-  if (!inserted.error) return rows.length;
+// Sólo inserta fichas nuevas: nunca actualiza filas existentes, para no
+// sobrescribir evidencia de derechos ni decisiones de publicación hechas a mano.
+async function insertNewRows(db, rows) {
+  if (!rows.length) return 0;
+  const { data: existing, error } = await db.from("movies")
+    .select("wikidata_id")
+    .in("wikidata_id", rows.map((row) => row.wikidata_id));
+  if (error) throw error;
+  const existingIds = new Set((existing || []).map((row) => row.wikidata_id));
+  const fresh = rows.filter((row) => !existingIds.has(row.wikidata_id));
+  if (!fresh.length) return 0;
+  const inserted = await db.from("movies").insert(fresh);
+  if (!inserted.error) return fresh.length;
   if (inserted.error.code !== "23505") throw inserted.error;
   let count = 0;
-  for (const row of rows) {
-    const single = await db.from("movies").upsert(row, {
-      onConflict: "wikidata_id",
-      ignoreDuplicates: false,
-    });
+  for (const row of fresh) {
+    const single = await db.from("movies").insert(row);
     if (!single.error) count += 1;
     else if (single.error.code !== "23505") throw single.error;
   }
@@ -300,7 +302,7 @@ async function insertRows(db, rows) {
 
 async function main() {
   loadEnvFile();
-  console.info(`Importador Wikidata → catálogo NOIR VAULT · objetivo ${target} · lote ${batchSize}${dryRun ? " · DRY-RUN" : ""}${withImages ? " · con imágenes" : ""}${withGenres ? "" : " · sin géneros"}`);
+  console.info(`Importador Wikidata → catálogo NOIR VAULT · objetivo ${target} · lote ${batchSize}${dryRun ? " · DRY-RUN" : ""}${withImages ? " · con imágenes" : ""}`);
 
   let db = null;
   if (!dryRun) {
@@ -338,8 +340,8 @@ async function main() {
   const startedAt = Date.now();
 
   while (state.total_imported + imported < target) {
-    const entries = await fetchPage(afterNum);
-    if (!entries.length) {
+    const { entries, lastBindingNum, fetched } = await fetchPage(afterNum);
+    if (!fetched) {
       console.info("Wikidata ya no devuelve más películas con etiqueta en español. Fin.");
       break;
     }
@@ -349,12 +351,12 @@ async function main() {
     const rows = toRows(entries, meta, images, today);
 
     if (db) {
-      imported += await insertRows(db, rows);
+      imported += await insertNewRows(db, rows);
     } else {
       imported += rows.length;
     }
 
-    afterNum = entries[entries.length - 1][1].num;
+    afterNum = lastBindingNum;
     if (db) {
       const updated = await db.from("catalog_import_state").update({
         next_offset: afterNum,

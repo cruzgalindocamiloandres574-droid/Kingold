@@ -41,10 +41,11 @@ npm run catalog:import
 
 # Con pósters de Wikimedia Commons (licencia verificada por título):
 npm run catalog:import -- --target 10000 --images
-
-# Sin géneros (más rápido):
-npm run catalog:import -- --no-genres
 ```
+
+Nota: el script sólo inserta fichas nuevas; nunca modifica fichas existentes,
+por lo que no puede sobrescribir evidencia de derechos ni decisiones de
+publicación hechas desde el panel de administración.
 
 Requisitos: `NEXT_PUBLIC_SUPABASE_URL` y `SUPABASE_SECRET_KEY` (o
 `SUPABASE_SERVICE_ROLE_KEY`) en `.env.local`. El script respeta el objetivo
@@ -61,7 +62,7 @@ La migración `20261125021700_add_wikidata_id_and_catalog_import_state.sql`
 añade al repositorio dos piezas que antes solo existían en la base de datos en
 vivo:
 
-- `movies.wikidata_id` (texto, índice único parcial donde no es nulo), usado
+- `movies.wikidata_id` (texto, índice único completo), usado
   como clave de deduplicación por el importador web y por este script.
 - La tabla `public.catalog_import_state` con RLS habilitado (solo los admins
   la leen o actualizan; el acceso de escritura del servidor usa la clave de
