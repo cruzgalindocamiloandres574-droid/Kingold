@@ -16,7 +16,7 @@ Plataforma web de descubrimiento y reproducción de cine, series, anime, manga, 
 - Panel de administración protegido por rol, con altas de catálogo, contadores por sección e importaciones.
 - Importadores de metadatos desde Wikidata/Wikimedia Commons y fichas de audiolibros de LibriVox.
 - Integración de Stripe Checkout, portal de facturación y webhook de sincronización de suscripciones, con barreras de seguridad que mantienen los cobros cerrados mientras no se cumplan las condiciones de prueba y derechos.
-- Pruebas automatizadas para configuración segura de Stripe, duración de subtítulos, redirecciones de autenticación, allowlist de embeds, validación de URLs multimedia, elegibilidad Premium, respuestas de importación LibriVox y validación de respuestas SPARQL de Wikidata. Deduplicación por URL de origen y título para evitar bloqueos contra el índice único global del catálogo.
+- Pruebas automatizadas para configuración segura de Stripe, duración de subtítulos, redirecciones de autenticación, allowlist de embeds, validación de URLs multimedia, elegibilidad Premium, respuestas de importación LibriVox y validación de respuestas SPARQL de Wikidata, deduplicación por QID y título, autorización de métodos de sincronización y protección de escrituras contra solicitudes cross-origin. Las licencias Creative Commons se enlazan conservando sus restricciones NC/ND.
 - Bloqueo atómico por usuario para evitar sesiones de Checkout duplicadas; cada intento se identifica por UUID y se libera mediante webhooks firmados cuando termina o expira.
 
 ## Estado y límites importantes
@@ -72,6 +72,10 @@ npm run test:librivox-import
 npm run test:catalog-import-dedupe
 npm run test:wikidata-import
 npm run test:license-url
+npm run test:catalog-import-dedupe
+npm run test:wikidata-import
+npm run test:catalog-sync-method
+npm run test:same-origin-write
 ```
 
 ## Variables de entorno
