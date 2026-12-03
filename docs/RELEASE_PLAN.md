@@ -420,7 +420,7 @@ La prueba `scripts/test-initial-migration-order.sh` ejecuta en una base PostgreS
 
 ## Cadena SQL completa y tabla de checkpoints faltante — CI #872 — 3 de diciembre de 2026
 
-La auditoría encontró que el repositorio concedía permisos y definía políticas para `public.catalog_import_state` en `20261125021940_secure_catalog_import_admin_policies.sql`, pero no contenía la migración de creación de la tabla. Se añadió `20261125021939_create_catalog_import_state.sql` justo antes de esa política.
+La auditoría encontró que el repositorio concedía permisos y definía políticas para `public.catalog_import_state` en `20261125021940_secure_catalog_import_admin_policies.sql`, pero no contenía la migración de creación de la tabla. En la primera corrección se propuso `20261125021939_create_catalog_import_state.sql`; esa variante quedó supersedida por la estrategia forward-only documentada más abajo, para evitar una migración nueva fechada antes de una versión ya existente.
 
 La tabla crea un checkpoint por proveedor (`source` PK, `next_offset`, `completed`, `total_imported`, `updated_at` nullable para representar ausencia de lease), activa RLS, retira permisos de `anon` y roles de navegador, y concede privilegios completos solo a `service_role`. La migración inmediatamente posterior conserva la lectura/actualización administrativa mediante sus grants y políticas RLS existentes.
 
@@ -432,7 +432,7 @@ Se amplió `scripts/test-initial-migration-order.sh` para ejecutar **todos** los
 
 **GitHub Actions NOIR VAULT CI #872 — SUCCESS** para `5b3d98668768afa9ff603440308103b91853d23d`: la cadena SQL completa se ejecutó sin errores, y pasaron build/TypeScript, pruebas de PostgreSQL y PostgREST, ESLint y las demás suites automatizadas. Se usó solo PostgreSQL desechable de CI; no se conectó a Supabase.
 
-**Bloqueo remoto intacto:** el historial real de migraciones de Supabase no se puede leer con los permisos actuales. La nueva migración `20261125021939` debe reconciliarse contra ese ledger antes de cualquier aplicación remota, especialmente porque la secuencia remota podría haber avanzado ya más allá de `20261125021940`. No ejecutar migraciones a ciegas. No se fusionó ni desplegó el PR y no hubo cambios de producción ni gastos.
+**Bloqueo remoto intacto en esa iteración:** el historial real de migraciones de Supabase no se podía leer. Esa migración fechada fue retirada y sustituida posteriormente por el marcador compatible y la reparación forward-only descritos abajo. No se aplicó nada a Supabase ni se desplegó.
 
 ## Reordenamiento seguro de migraciones — CI pendiente — 3 de diciembre de 2026
 
