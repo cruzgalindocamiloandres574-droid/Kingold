@@ -33,6 +33,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
     CREATE ROLE authenticated NOLOGIN;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  END IF;
 END;
 $roles$;
 
@@ -55,7 +58,12 @@ for migration in \
   supabase/migrations/20261124012629_create_subscriptions_table.sql \
   supabase/migrations/20261124195316_noir_catalog_metadata_and_admin_policies.sql \
   supabase/migrations/20261124195503_grant_catalog_admin_writes.sql \
-  supabase/migrations/20261124195545_optimize_subscription_policies_and_indexes.sql
+  supabase/migrations/20261124195545_optimize_subscription_policies_and_indexes.sql \
+  supabase/migrations/20261124205037_add_movie_fallback_video_url.sql \
+  supabase/migrations/20261124211230_expand_movie_catalog_metadata.sql \
+  supabase/migrations/20261125020348_add_multi_format_catalog_fields.sql \
+  supabase/migrations/20261125021939_create_catalog_import_state.sql \
+  supabase/migrations/20261125021940_secure_catalog_import_admin_policies.sql
 do
   psql "$test_database_url" -v ON_ERROR_STOP=1 -f "$migration"
 done
@@ -69,6 +77,12 @@ DECLARE
   has_updated_at boolean;
   has_old_index boolean;
   has_watch_progress_index boolean;
+  has_import_state boolean;
+  has_import_state_rls boolean;
+  has_anon_select boolean;
+  has_authenticated_select boolean;
+  has_authenticated_update boolean;
+  has_service_all boolean;
 BEGIN
   SELECT count(*)
     INTO column_count
@@ -146,6 +160,58 @@ BEGIN
 
   IF has_watch_progress_index IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'The watch-progress movie index should exist';
+  END IF;
+
+  SELECT count(*)
+    INTO column_count
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'catalog_import_state'
+    AND column_name IN ('source', 'next_offset', 'completed', 'total_imported', 'updated_at');
+
+  IF column_count <> 5 THEN
+    RAISE EXCEPTION 'Expected 5 catalog_import_state columns, received %', column_count;
+  END IF;
+
+  SELECT c.relrowsecurity
+    INTO has_import_state_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'catalog_import_state';
+
+  IF has_import_state_rls IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'catalog_import_state RLS must be enabled';
+  END IF;
+
+  SELECT count(*)
+    INTO policy_count
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'catalog_import_state'
+    AND policyname IN ('Admins read catalog import state', 'Admins update catalog import state');
+
+  IF policy_count <> 2 THEN
+    RAISE EXCEPTION 'Expected both administrator policies, received %', policy_count;
+  END IF;
+
+  SELECT has_table_privilege('anon', 'public.catalog_import_state', 'SELECT')
+    INTO has_anon_select;
+  SELECT has_table_privilege('authenticated', 'public.catalog_import_state', 'SELECT')
+    INTO has_authenticated_select;
+  SELECT has_table_privilege('authenticated', 'public.catalog_import_state', 'UPDATE')
+    INTO has_authenticated_update;
+  SELECT has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT,INSERT,UPDATE,DELETE')
+    INTO has_service_all;
+
+  IF has_anon_select IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'anon must not have direct catalog_import_state access';
+  END IF;
+  IF has_authenticated_select IS DISTINCT FROM true
+    OR has_authenticated_update IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'authenticated needs the SELECT/UPDATE grants used by admin RLS';
+  END IF;
+  IF has_service_all IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role must retain importer table privileges';
   END IF;
 END;
 $assertions$;
