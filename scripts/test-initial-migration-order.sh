@@ -299,7 +299,11 @@ BEGIN
     INTO has_authenticated_select;
   SELECT has_table_privilege('authenticated', 'public.catalog_import_state', 'UPDATE')
     INTO has_authenticated_update;
-  SELECT has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT,INSERT,UPDATE,DELETE')
+  SELECT
+    has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT')
+    AND has_table_privilege('service_role', 'public.catalog_import_state', 'INSERT')
+    AND has_table_privilege('service_role', 'public.catalog_import_state', 'UPDATE')
+    AND has_table_privilege('service_role', 'public.catalog_import_state', 'DELETE')
     INTO has_service_all;
 
   IF has_anon_select IS DISTINCT FROM false
@@ -312,8 +316,10 @@ BEGIN
     RAISE EXCEPTION 'authenticated must have only SELECT/UPDATE grants for admin RLS';
   END IF;
   IF has_service_all IS DISTINCT FROM true
-    OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRUNCATE,REFERENCES,TRIGGER') IS DISTINCT FROM false THEN
-    RAISE EXCEPTION 'service_role must have only the importer table privileges';
+    OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRUNCATE') IS DISTINCT FROM false
+    OR has_table_privilege('service_role', 'public.catalog_import_state', 'REFERENCES') IS DISTINCT FROM false
+    OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRIGGER') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'service_role must have only SELECT/INSERT/UPDATE/DELETE on importer checkpoints';
   END IF;
 
   -- User library and per-user checkout-lock data are protected by RLS.
