@@ -54,3 +54,6 @@ jobs:
 
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
+
+      - name: Test agent desktop gateway
+        run: npm run test:agent-desktop

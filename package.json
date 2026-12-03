@@ -13,7 +13,8 @@
     "test:safe-external-embed": "node --experimental-strip-types --test lib/safe-external-embed.test.ts",
     "test:safe-media-url": "node --experimental-strip-types --test lib/safe-media-url.test.ts",
     "test:premium-playback-readiness": "node --experimental-strip-types --test lib/premium-playback-readiness.test.ts",
-    "catalog:import": "node scripts/catalog-import-wikidata.mjs"
+    "catalog:import": "node scripts/catalog-import-wikidata.mjs",
+    "test:agent-desktop": "node --test tools/agent-desktop/server.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
