@@ -6,6 +6,7 @@ import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getLicenseUrl } from "@/lib/license-url";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -168,26 +169,6 @@ const initialFilms: Film[] = [
     credit: "La versión disponible públicamente es un teaser; reproducción completa deshabilitada.", status: "soon",
   },
 ];
-
-function licenseUrl(license: string) {
-  // Public Domain Mark is a status label, not the CC0 dedication.
-  const primaryLicense = license.split(/[;|]/)[0].trim();
-  if (/public\s+domain\s+mark|pdm\s*1\.0/i.test(primaryLicense)) {
-    return "https://creativecommons.org/publicdomain/mark/1.0/";
-  }
-  if (/\bCC0\b/i.test(primaryLicense)) {
-    return "https://creativecommons.org/publicdomain/zero/1.0/";
-  }
-  if (/public domain|dominio público/i.test(primaryLicense)) {
-    return "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_0023_1982.htm";
-  }
-  const versionMatch = primaryLicense.match(/\b(1\.0|2\.0|2\.5|3\.0|4\.0)\b/);
-  if (!versionMatch) return "https://creativecommons.org/share-your-work/cclicenses/";
-  const version = versionMatch[1];
-  const licenseFamily = /BY-SA|Attribution-ShareAlike/i.test(primaryLicense) ? "by-sa" : "by";
-  const jurisdiction = version === "3.0" && /\bUnited States\b|\bUS\b/i.test(primaryLicense) ? "us/" : "";
-  return "https://creativecommons.org/licenses/" + licenseFamily + "/" + version + "/" + jurisdiction;
-}
 
 function videoMimeType(url: string) {
   // Some Commons mobile fallbacks use an MPEG-4 QuickTime (.mov) wrapper.
@@ -914,9 +895,9 @@ export default function Home() {
         <div className="sectionOverline">NOIR VAULT MEMBERSHIP</div>
         <h2>Tu próxima película<br />está <em>por comenzar.</em></h2>
         <p>Crea tu cuenta y acompaña el crecimiento de una biblioteca dedicada a las buenas historias.</p>
-        <div className="membershipPrice"><strong>$20.000</strong><span>COP / MES</span></div>
+        <div className="membershipPrice"><strong>$20.000</strong><span>PRECIO DE REFERENCIA · COP / MES</span></div>
         <a className="buttonPrimary membershipButton" href="/planes">VER MEMBRESÍA <span>↗</span></a>
-        <small>Stripe está conectado en modo de prueba. NOIR VAULT aún no realiza cobros reales; el lanzamiento comercial está pendiente de validar el recorrido de pago y la biblioteca con licencias de distribución.</small>
+        <small>Los pagos están desactivados y no se realizan cobros. El precio mostrado es una referencia; la membresía se habilitará solo cuando se validen el proceso de pago y los derechos de distribución del catálogo.</small>
       </section>
 
       <footer className="siteFooter">
@@ -1165,7 +1146,7 @@ export default function Home() {
               )}
               {selected.audioUrl && <p className="playerLanguageNote">Audio disponible · {(selected.audioLanguages || []).join(", ") || "idioma por confirmar"}</p>}
               {selected.readerUrl && <p className="playerLanguageNote"><a href={selected.readerUrl} target="_blank" rel="noreferrer">{selected.contentType === "manga" ? "ABRIR LECTOR OFICIAL ↗" : selected.contentType === "podcast" ? "ABRIR PÁGINA DEL PODCAST ↗" : selected.contentType === "audiobook" ? "VER FICHA DEL AUDIOLIBRO ↗" : "VER PÁGINA OFICIAL ↗"}</a>{selected.chapterCount ? " · " + selected.chapterCount + " capítulos registrados" : ""}</p>}
-              <div className="attributionBlock"><strong>CRÉDITOS Y LICENCIA</strong><span>{selected.creator} · {selected.credit}</span><span>{selected.license} · Consulta las condiciones de atribución.</span><a href={selected.licensePageUrl || licenseUrl(selected.license)} target="_blank" rel="noreferrer">LEER LICENCIA ↗</a>{selected.sourcePageUrl && <a href={selected.sourcePageUrl} target="_blank" rel="noreferrer">ARCHIVO Y FUENTE ↗</a>}</div>
+              <div className="attributionBlock"><strong>CRÉDITOS Y LICENCIA</strong><span>{selected.creator} · {selected.credit}</span><span>{selected.license} · Consulta las condiciones de atribución.</span><a href={selected.licensePageUrl || getLicenseUrl(selected.license)} target="_blank" rel="noreferrer">LEER LICENCIA ↗</a>{selected.sourcePageUrl && <a href={selected.sourcePageUrl} target="_blank" rel="noreferrer">ARCHIVO Y FUENTE ↗</a>}</div>
             </div>
           </section>
         </div>
