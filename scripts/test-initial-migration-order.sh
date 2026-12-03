@@ -100,8 +100,8 @@ BEGIN
       'Subscriptions select own'
     );
 
-  IF policy_count <> 2 THEN
-    RAISE EXCEPTION 'Expected both own-subscription policies to remain, received %', policy_count;
+  IF policy_count <> 1 THEN
+    RAISE EXCEPTION 'Expected only the canonical own-subscription policy, received %', policy_count;
   END IF;
 END;
 $assertions$;
