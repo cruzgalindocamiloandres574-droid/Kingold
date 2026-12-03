@@ -488,3 +488,22 @@ Proyecto verificado: `ptnmewclkvgbzfrlvdow`, `ACTIVE_HEALTHY`, PostgreSQL `17.12
 - Informe de rendimiento: cuatro índices aparecen como no usados (`movies_audio_languages_idx`, `movies_catalog_genre_idx`, `movies_catalog_language_idx`, `user_library_movie_id_idx`). No se eliminan: el sitio nuevo aún no tiene carga real suficiente y no hay evidencia para considerar seguros esos borrados.
 
 La consulta del ledger confirmó la ruta de migraciones forward-only. **No se ejecutó ninguna escritura en el proyecto remoto**; no se aplicaron migraciones ni se modificó Auth/RLS/datos. Los dos checkpoints se mantienen intactos.
+
+## Catálogo real y preparación de reproducción — lectura del 3 de diciembre de 2026
+
+La lectura agregada del proyecto remoto encontró **385 fichas**:
+- Películas: 151
+- Cortos: 136
+- Documentales: 49
+- Anime: 23
+- Series: 13
+- Podcasts: 6
+- Audiolibros: 3
+- Manga: 2
+- Conciertos: 2
+
+Hay 381 fichas publicadas y 254 marcadas como disponibles. Se detectaron 185 con `video_url`, 184 con `fallback_video_url`, 20 con embed externo y 63 marcadas como enlace externo únicamente. No hay ninguna con `audio_url` ni con `audio_tracks`; por tanto, la reproducción directa de audio no está configurada todavía. No hay fichas marcadas `requires_premium=true`.
+
+De las fichas disponibles con algún medio, 175 satisfacen la expresión estructurada de evidencia comercial usada por las políticas actuales (bandera de permiso, fundamento, base de licencia y URL HTTPS de evidencia). Esto **no constituye una auditoría jurídica** de los documentos fuente, del titular, de la traducción, de la grabación ni de los derechos territoriales en Colombia. No habilitar reproducción de ninguna obra por ese recuento agregado solamente.
+
+La función calculada ausente es una de las causas de que el filtro API no pueda evaluar correctamente pistas de audio. La migración `20261203161000` la restaura; los medios de vídeo existentes y sus derechos siguen sujetos a validación individual.
