@@ -613,3 +613,19 @@ Una consulta SQL de solo lectura confirma de nuevo en el proyecto remoto:
 El endpoint `app/api/catalog/route.ts` filtra los medios internos y calcula contadores mediante el campo calculado `has_playable_audio_track`. Hasta que la migración que crea esa función y las otras tres migraciones pendientes se apliquen correctamente, publicar este código contra el Supabase remoto actual puede hacer que las consultas del catálogo fallen y devuelvan HTTP 500. Por tanto, la secuencia segura es: revisar el dry-run de las cuatro migraciones; obtener autorización; aplicar primero las migraciones; verificar función, permisos y checkpoints; solo después publicar el código web.
 
 **No se intentó el despliegue ni se ejecutó ningún cambio remoto.** El PR continúa abierto y sin fusionar.
+
+## Normalización adicional del metadata de audio — rama de trabajo — 3 de diciembre de 2026
+
+Se endureció `lib/safe-media-url.ts` para que las pistas y los idiomas del catálogo no se confíen como arrays de texto sin validar:
+
+- Las pistas de audio deben tener URL HTTPS con extensión de audio permitida; se descartan objetos malformados y URLs duplicadas.
+- Las etiquetas se limitan a 120 caracteres y los códigos de idioma pasan una validación sintáctica, con `und` como alternativa segura.
+- La lista se limita a 12 pistas; los idiomas, a 24. El campo `verified` solo se conserva cuando es exactamente `true`.
+- `app/page.tsx` usa estas funciones para construir las opciones del reproductor y las insignias de idioma, en lugar de hacer un cast directo de datos no confiables.
+- Las nuevas comprobaciones se integran en la suite existente `test:safe-media-url`, que ya forma parte del flujo CI.
+
+**Prueba local reproducida en Node 22.16.0: 11/11 casos aprobados.** La comprobación aislada de tipos de `lib/safe-media-url.ts` con TypeScript también terminó sin errores. Esto no equivale a ejecutar el build completo ni a validar CI.
+
+A fecha de esta actualización, GitHub no muestra una ejecución CI ni checks asociados al head nuevo `b89d9aa951ef3425336c6b7a1ab927fdf5995118`. CI #908 sigue siendo la validación previa del código anterior `e431f911bb23cf9ef1fe839d59a0ef3a0b48b86d`, y no se atribuye a estos cambios posteriores.
+
+No se modificó Supabase, no se importaron fichas, no se cambió Auth, Stripe, DNS o SMTP, y no se fusionó ni publicó la rama. Gasto: $0.
