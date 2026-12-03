@@ -704,14 +704,15 @@ async function runCatalogSync(request: NextRequest) {
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (existingQidResult.error) throw existingQidResult.error;
-    const existingByQid = new Map(
-      (existingQidResult.data || []).map((row: {
-        wikidata_id: string;
-        poster_url: string | null;
-        license: string | null;
-        credit: string | null;
-      }) => [row.wikidata_id, row]),
-    );
+    const existingByQid = new Map<string, {
+      wikidata_id: string;
+      poster_url: string | null;
+      license: string | null;
+      credit: string | null;
+    }>();
+    for (const row of existingQidResult.data || []) {
+      existingByQid.set(row.wikidata_id, row);
+    }
 
     const today = new Date().toISOString().slice(0, 10);
     const rows = bindings.flatMap((item) => {
