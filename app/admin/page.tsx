@@ -198,8 +198,8 @@ export default function AdminPage(){
    const data=await response.json().catch(()=>({}));
    if(!response.ok){setMessage(data.error||"No se pudo iniciar la importación.");return}
    setMessage(data.complete
-    ? `Importación completada: ${data.importedSoFar||0} fichas procesadas.`
-    : `Lote importado: ${data.importedThisBatch||0} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`);
+    ? `Importación completada: ${data.importedSoFar||0} fichas en catálogo.`
+    : `Lote procesado: ${data.importedThisBatch||0} nuevas${data.updatedThisBatch?` · ${data.updatedThisBatch} actualizadas`:""} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`);
    await load();
   }catch{
    setMessage("No pudimos conectar con el importador. Comprueba la conexión e inténtalo de nuevo.");
