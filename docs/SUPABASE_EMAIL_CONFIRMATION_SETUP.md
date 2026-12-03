@@ -25,7 +25,7 @@ Es el camino compatible con el plan actual y el presupuesto de cero, pero **solo
 **NOIR VAULT no debe abrir el registro a usuarios públicos mientras use este SMTP.** Antes de habilitar registros públicos será obligatorio configurar y verificar un SMTP propio o un Auth Send Email Hook, sin asumir que el proveedor externo sea gratuito.
 
 1. En **Authentication → URL Configuration**, fijar el **Site URL** al hostname HTTPS definitivo de NOIR VAULT cuando Netlify esté conectado.
-2. Añadir a **Redirect URLs** el callback del hostname definitivo: `https://HOSTNAME-FINAL/auth/confirm`. Añadir el callback de pruebas solo cuando sea necesario.
+2. Añadir a **Redirect URLs** los callbacks exactos del hostname definitivo: `https://HOSTNAME-FINAL/auth/confirm` (usado actualmente por registro y reenvío de confirmación) y `https://HOSTNAME-FINAL/auth/callback` (ruta conservada para OAuth/compatibilidad). Añadir las rutas equivalentes del dominio propio solo después de verificarlo; añadir callbacks de pruebas únicamente cuando sean necesarios.
 3. Mantener activa la confirmación de correo.
 4. No intentar cambiar **Authentication → Email Templates → Confirm signup**; en este proyecto Free con SMTP predeterminado las plantillas no son editables.
 5. Probar el correo predeterminado. El callback acepta el código PKCE de `{{ .ConfirmationURL }}`.
