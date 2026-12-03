@@ -8,13 +8,15 @@ import { parseCommonsImageResponse } from "@/lib/commons-image-response";
 import { buildWikidataImageMetadata } from "@/lib/wikidata-image-metadata";
 import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
 import { isSameOriginWrite } from "@/lib/same-origin-write";
+import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/catalog-import-lock";
+import { isValidWikidataRecoveryTarget, parseWikidataOffsetOverride, WIKIDATA_IMPORT_BATCH_SIZE } from "@/lib/wikidata-import-offset";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"; // Stable endpoint for this aggregate query while the QLever v2 migration is validated.
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const BATCH_SIZE = 20;
+const BATCH_SIZE = WIKIDATA_IMPORT_BATCH_SIZE;
 const SOURCE = "wikidata";
 
 type Binding = { value: string; "xml:lang"?: string };
@@ -207,7 +209,7 @@ async function runCatalogSync(request: NextRequest) {
       );
       if (seed.error) throw seed.error;
       const stateResult = await db.from("catalog_import_state")
-        .select("next_offset,completed,total_imported")
+        .select("next_offset,completed,total_imported,updated_at")
         .eq("source", LIBRIVOX_SOURCE).maybeSingle();
       if (stateResult.error) throw stateResult.error;
       const state = stateResult.data;
