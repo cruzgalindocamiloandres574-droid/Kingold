@@ -233,8 +233,55 @@ async function runCatalogSync(request: NextRequest) {
       if (state.completed) {
         return NextResponse.json({ source: "LibriVox", complete: true, importedSoFar: state.total_imported });
       }
+      if (isCatalogImportLockActive(state.updated_at)) {
+        return NextResponse.json(
+          { error: "Ya hay una sincronización de LibriVox en curso. Inténtalo de nuevo cuando termine.", code: "import-in-progress" },
+          { status: 409, headers: { "Retry-After": "15" } },
+        );
+      }
 
-      const offset = offsetOverride.offset ?? checkpointOffset;
+      const lockUntil = createCatalogImportLockUntil();
+      let claimQuery = db.from("catalog_import_state")
+        .update({ updated_at: lockUntil })
+        .eq("source", LIBRIVOX_SOURCE)
+        .eq("next_offset", checkpointOffset)
+        .eq("completed", false);
+      claimQuery = state.updated_at == null
+        ? claimQuery.is("updated_at", null)
+        : claimQuery.eq("updated_at", state.updated_at);
+      const claimed = await claimQuery.select("source").maybeSingle();
+      if (claimed.error) throw claimed.error;
+      if (!claimed.data) {
+        return NextResponse.json(
+          { error: "Otra sincronización de LibriVox reservó este lote. Actualiza el panel e inténtalo de nuevo.", code: "import-in-progress" },
+          { status: 409, headers: { "Retry-After": "15" } },
+        );
+      }
+
+      let checkpointCommitted = false;
+      let offset = checkpointOffset;
+      try {
+        if (offsetOverride.offset !== null) {
+          const transition = await db.from("catalog_import_state")
+            .update({ next_offset: offsetOverride.offset })
+            .eq("source", LIBRIVOX_SOURCE)
+            .eq("next_offset", checkpointOffset)
+            .eq("completed", false)
+            .eq("updated_at", lockUntil)
+            .select("source")
+            .maybeSingle();
+          if (transition.error) throw transition.error;
+          if (!transition.data) {
+            return NextResponse.json(
+              { error: "El checkpoint de LibriVox cambió durante la recuperación. Actualiza el panel.", code: "stale-checkpoint" },
+              { status: 409 },
+            );
+          }
+          // Persist the confirmed skip before fetching. A second blocked page
+          // can then be recovered against this newly durable checkpoint.
+          offset = offsetOverride.offset;
+        }
+
       console.info("[catalog-sync:librivox] batch started", {
         offset,
         previousTotal: Number(state.total_imported) || 0,
@@ -400,9 +447,10 @@ async function runCatalogSync(request: NextRequest) {
         next_offset: nextOffset, completed: complete, total_imported: total, updated_at: new Date().toISOString()
       })
         .eq("source", LIBRIVOX_SOURCE)
-        .eq("next_offset", checkpointOffset)
+        .eq("next_offset", offset)
         .eq("completed", false)
         .eq("total_imported", observedTotal)
+        .eq("updated_at", lockUntil)
         .select("source")
         .maybeSingle();
       if (updated.error) throw updated.error;
@@ -422,6 +470,7 @@ async function runCatalogSync(request: NextRequest) {
           { status: 409 },
         );
       }
+      checkpointCommitted = true;
       return NextResponse.json({
         source: "LibriVox",
         fetchedThisBatch: page.fetchedCount,
@@ -436,6 +485,17 @@ async function runCatalogSync(request: NextRequest) {
         playback: "Solo se abre la ficha oficial de LibriVox. La reproducción directa dentro de NOIR queda desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación.",
         rights: "Las grabaciones son de dominio público en EE. UU.; revisar la situación legal del texto en Colombia."
       });
+      } finally {
+        if (!checkpointCommitted) {
+          const released = await db.from("catalog_import_state")
+            .update({ updated_at: new Date().toISOString() })
+            .eq("source", LIBRIVOX_SOURCE)
+            .eq("updated_at", lockUntil);
+          if (released.error) {
+            console.error("[catalog-sync:librivox] import lease release failed", released.error);
+          }
+        }
+      }
     };
     const requestedSource = new URL(request.url).searchParams.get("source") || SOURCE;
     if (requestedSource === LIBRIVOX_SOURCE) {
