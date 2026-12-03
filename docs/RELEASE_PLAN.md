@@ -433,3 +433,15 @@ Se amplió `scripts/test-initial-migration-order.sh` para ejecutar **todos** los
 **GitHub Actions NOIR VAULT CI #872 — SUCCESS** para `5b3d98668768afa9ff603440308103b91853d23d`: la cadena SQL completa se ejecutó sin errores, y pasaron build/TypeScript, pruebas de PostgreSQL y PostgREST, ESLint y las demás suites automatizadas. Se usó solo PostgreSQL desechable de CI; no se conectó a Supabase.
 
 **Bloqueo remoto intacto:** el historial real de migraciones de Supabase no se puede leer con los permisos actuales. La nueva migración `20261125021939` debe reconciliarse contra ese ledger antes de cualquier aplicación remota, especialmente porque la secuencia remota podría haber avanzado ya más allá de `20261125021940`. No ejecutar migraciones a ciegas. No se fusionó ni desplegó el PR y no hubo cambios de producción ni gastos.
+
+## Reordenamiento seguro de migraciones — CI pendiente — 3 de diciembre de 2026
+
+Se corrigió la estrategia anterior para no depender de una migración nueva fechada antes de una versión ya existente:
+- `20261125021939_create_catalog_import_state.sql` queda como marcador sin cambios (`SELECT 1)) para conservar compatibilidad si algún entorno hubiera registrado esa versión.
+- La creación inicial de `catalog_import_state`, RLS y las políticas administrativas quedan integradas en `20261125021940_secure_catalog_import_admin_policies.sql`, antes de sus grants/policies.
+- Se añade `20261203160000_reconcile_catalog_import_state.sql` como migración hacia adelante. Usa `CREATE TABLE IF NOT EXISTS`, completa columnas ausentes con defaults, valida tipos/datos existentes, no borra checkpoints, restablece RLS/grants/policies y rechaza con error claro los estados incompatibles. Se ejecutará al final de la cadena normal.
+- La prueba completa ahora incluye dos escenarios extra: tabla ausente (la reparación la crea) y tabla antigua/incompleta con un cursor existente (la reparación conserva offset, total y timestamp). Ejecuta la reparación dos veces para comprobar idempotencia.
+
+Esta estrategia aborda ambos escenarios sin reescribir el ledger remoto: instalación nueva (la tabla se crea antes de la política) y proyecto existente donde la versión antigua pudo estar registrada (se usa la nueva versión posterior). Aún debe leerse el ledger remoto para confirmar qué archivos ya figuran aplicados. No ejecutar ningún cambio remoto ni despliegue hasta esa comprobación.
+
+**Sin cambios remotos:** no se aplicaron migraciones, no se escribieron datos, no se tocó Producción, DNS, secretos, SMTP ni pagos. Gasto: $0.
