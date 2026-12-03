@@ -586,3 +586,17 @@ Se volvió a consultar la tabla `public.movies` en modo solo lectura. Resultado 
 - Se observaron dos podcasts con el indicador de metadata `direct_playback_enabled=true` a pesar de tener `playback_mode='external_link_only'`; la aplicación no los considera medios internos porque no tienen `audio_url` ni `audio_tracks`. Deben reconciliarse los marcadores cuando se autorice una limpieza de datos.
 
 Conclusión: la cifra `status='available'` representa una ficha que puede abrir su fuente oficial, no necesariamente un archivo reproducible dentro del player. El catálogo está muy cargado hacia cortos; no alcanza aún el objetivo de largometrajes ni ofrece reproducción de audio interna o subtítulos suficientes. No se modificaron filas. Antes de activar un título para streaming deben validarse individualmente licencia, evidencia, archivo, códec, disponibilidad, audio, subtítulos y derechos en Colombia.
+
+
+## Endurecimiento de pistas de subtítulos y enlaces salientes — CI #908 — 3 de diciembre de 2026
+
+- Se añadió lib/safe-subtitle-track.ts: solo permite rutas de adaptadores same-origin con el patrón /api/subtitles/<slug>; descarta URLs remotas directas, protocol-relative, traversal, query/fragment, duplicados, valores malformados y metadatos de etiqueta/idioma excesivos.
+- app/page.tsx normaliza subtitle_tracks antes de crear elementos HTML <track>; las dos fichas actuales con subtítulos utilizan las rutas internas Dominion y Sintel, por lo que permanecen compatibles.
+- Se añadió lib/safe-external-page-url.ts para enlaces de lectura, licencia, descarga de subtítulos y fuente: exige HTTPS y rechaza credenciales, puertos, controles y valores sobredimensionados.
+- Se añadieron suites unitarias para ambos validadores y pasos propios en .github/workflows/ci.yml.
+
+**CI #908 SUCCESS**, run 47179893056, commit validado e431f911bb23cf9ef1fe839d59a0ef3a0b48b86d. Pasaron build/TypeScript, migraciones en PostgreSQL 17 temporal, filtros SQL y HTTP PostgREST, ESLint, la prueba de pistas same-origin, la prueba de enlaces externos y todas las suites restantes.
+
+Los nuevos validadores están limitados deliberadamente a las rutas internas existentes. Para añadir otro proveedor de subtítulos, primero debe crearse un adaptador de servidor revisado; no se permiten URLs de subtítulos arbitrarias desde la base de datos.
+
+La CI usa exclusivamente PostgreSQL efímero y no realiza consultas ni escrituras en la base alojada. El commit no despliega ni fusiona la rama. No se cambió Supabase, Auth, pagos, DNS, SMTP o secretos. Gasto: $0.
