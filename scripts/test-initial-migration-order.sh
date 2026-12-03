@@ -71,10 +71,10 @@ psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DROP TABLE public.catalog_import_state;
 CREATE TABLE public.catalog_import_state (
   source text PRIMARY KEY,
-  next_offset integer,
-  completed boolean,
-  total_imported integer,
-  updated_at timestamptz
+  next_offset integer NOT NULL DEFAULT 0 CHECK (next_offset >= 0),
+  completed boolean NOT NULL DEFAULT false,
+  total_imported integer NOT NULL DEFAULT 0 CHECK (total_imported >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 INSERT INTO public.catalog_import_state (
   source, next_offset, completed, total_imported, updated_at
