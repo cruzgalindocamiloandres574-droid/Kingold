@@ -33,7 +33,6 @@ INSERT INTO public.movies (id, audio_tracks) VALUES
   (4, '[{"url":"https://media.example:8443/chapter.mp3"}]'::jsonb),
   (5, '[{"url":"https://media.example/chapter.mp3#part"}]'::jsonb),
   (6, '[{"url":"https://media.example/chapter.wav/extra"}]'::jsonb),
-  (7, NULL),
   (8, '{"url":"https://media.example/chapter.mp3"}'::jsonb),
   (9, '[{"url":"https://media.example/chapter.mp3?download=1"}]'::jsonb),
   (10, '[]'::jsonb);
@@ -70,10 +69,10 @@ BEGIN
     RAISE EXCEPTION 'A media suffix in a page query was incorrectly accepted';
   END IF;
 
-  SELECT public.has_playable_audio_track(movie)
-    INTO row_value
-  FROM public.movies AS movie
-  WHERE movie.id = 7;
+  SELECT public.has_playable_audio_track(
+    ROW(99, NULL::jsonb, '[]'::jsonb, ARRAY[]::text[], false)::public.movies
+  )
+    INTO row_value;
 
   IF row_value IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'NULL audio_tracks must not be playable';
