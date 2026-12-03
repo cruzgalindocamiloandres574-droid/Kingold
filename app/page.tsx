@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks } from "@/lib/safe-media-url";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
@@ -215,20 +215,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
   const videoUrl = getSafeVideoUrl(movie.video_url);
   const fallbackVideoUrl = getSafeVideoUrl(movie.fallback_video_url);
   const audioUrl = getSafeAudioUrl(movie.audio_url);
-  const audioTracks = Array.isArray(movie.audio_tracks)
-    ? movie.audio_tracks.flatMap((value) => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-        const track = value as Record<string, unknown>;
-        const url = getSafeAudioUrl(track.url);
-        if (!url) return [];
-        return [{
-          label: typeof track.label === "string" ? track.label : "Pista de audio",
-          language: typeof track.language === "string" ? track.language : "und",
-          url,
-          verified: track.verified === true,
-        }];
-      })
-    : [];
+  const audioTracks = normalizeSafeAudioTracks(movie.audio_tracks);
   const safeReaderUrl = getSafeExternalPageUrl(movie.reader_url);
   const externalEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
   const hasPlayableMedia = Boolean(
@@ -267,7 +254,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     sourcePageUrl: getSafeExternalPageUrl(movie.catalog_source),
     audioTracks,
     subtitleTracks: normalizeSafeSubtitleTracks(movie.subtitle_tracks),
-    audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
+    audioLanguages: normalizeSafeAudioLanguages(movie.audio_languages),
     audioChapters: parseAudioChapters(metadata),
     hasLatinSpanish: Boolean(movie.has_latin_spanish),
     status: movie.status === "available" && hasPlayableMedia ? "available" : "soon",
