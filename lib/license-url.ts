@@ -22,9 +22,10 @@ export function getLicenseUrl(value: unknown): string {
   const versionMatch = primaryLicense.match(/\b(1\.0|2\.0|2\.5|3\.0|4\.0)\b/);
   if (!versionMatch) return CREATIVE_COMMONS_URL;
 
-  const hasNonCommercial = /\bBY-NC\b|Attribution[-\s]+NonCommercial/i.test(primaryLicense);
-  const hasNoDerivatives = /\bBY-ND\b|Attribution[-\s]+NoDerivatives|NoDerivs/i.test(primaryLicense);
-  const hasShareAlike = /\bBY-SA\b|Attribution[-\s]+ShareAlike/i.test(primaryLicense);
+  const normalizedLicense = primaryLicense.toLowerCase().replace(/[_\s]+/g, "-");
+  const hasNonCommercial = /by-nc(?:-|$)|attribution-noncommercial/i.test(normalizedLicense);
+  const hasNoDerivatives = /by-(?:nc-)?nd(?:-|$)|no-?derivatives|no-?derivs/i.test(normalizedLicense);
+  const hasShareAlike = /by-(?:nc-)?sa(?:-|$)|sharealike/i.test(normalizedLicense);
 
   let family = "by";
   if (hasNonCommercial && hasNoDerivatives) family = "by-nc-nd";
