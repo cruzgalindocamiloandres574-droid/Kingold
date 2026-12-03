@@ -1,5 +1,6 @@
 
-create table if not exists public.subscriptions (
+
+CREATE TABLE IF NOT EXISTS public.subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   stripe_customer_id text,
@@ -9,6 +10,13 @@ create table if not exists public.subscriptions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- The legacy 002_subscriptions migration or the initial schema may have
+-- created this table already. CREATE TABLE IF NOT EXISTS does not add
+-- columns to an existing table, so explicitly reconcile updated_at.
+ALTER TABLE public.subscriptions
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+
 create index if not exists subscriptions_user_id_created_at_idx
   on public.subscriptions(user_id, created_at desc);
 alter table public.subscriptions enable row level security;
