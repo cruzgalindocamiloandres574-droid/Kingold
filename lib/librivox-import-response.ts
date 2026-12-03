@@ -73,6 +73,35 @@ export function parseLibriVoxOffsetOverride(
   return { ok: true, offset };
 }
 
+export function isCurrentLibriVoxCheckpoint(
+  currentOffset: number,
+  completed: boolean,
+  expectedOffset: number,
+): boolean {
+  return (
+    !completed &&
+    Number.isSafeInteger(currentOffset) &&
+    currentOffset >= 0 &&
+    Number.isSafeInteger(expectedOffset) &&
+    expectedOffset >= 0 &&
+    currentOffset === expectedOffset
+  );
+}
+
+export function isValidLibriVoxRecoveryTarget(
+  targetOffset: number,
+  expectedOffset: number,
+): boolean {
+  return (
+    Number.isSafeInteger(targetOffset) &&
+    targetOffset >= 0 &&
+    Number.isSafeInteger(expectedOffset) &&
+    expectedOffset >= 0 &&
+    targetOffset > expectedOffset &&
+    targetOffset - expectedOffset <= LIBRIVOX_IMPORT_BATCH_SIZE
+  );
+}
+
 export function assertLibriVoxPageHasImportableEntries(
   fetchedCount: number,
   importableCount: number,
