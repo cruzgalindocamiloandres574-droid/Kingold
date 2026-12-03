@@ -74,9 +74,10 @@ export function parseCommonsImageResponse(payload: unknown): Map<string, Commons
     const url = getTrustedThumbnailUrl(info.thumburl);
     if (!url) continue;
 
+    const attribution = cleanText(isRecord(meta.Attribution) ? meta.Attribution.value : "");
     const artist = cleanText(isRecord(meta.Artist) ? meta.Artist.value : "");
     const declaredCredit = cleanText(isRecord(meta.Credit) ? meta.Credit.value : "");
-    const credit = declaredCredit || artist || title;
+    const credit = attribution || [artist, declaredCredit].filter(Boolean).join(" · ") || title;
     result.set(title, { url, license, credit });
   }
 
