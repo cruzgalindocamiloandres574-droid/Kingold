@@ -42,7 +42,7 @@ BEGIN
         COALESCE(actual_type, '<missing>');
     END IF;
   END LOOP;
-END
+END;
 $migration$;
 
 -- PostgREST computed field: usable in filters and OR expressions without
