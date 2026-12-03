@@ -24,7 +24,9 @@ create table public.watch_progress (
   updated_at timestamptz not null default now(),
   unique(user_id,movie_id)
 );
-create table public.subscriptions (
+-- 002_subscriptions.sql is a legacy, lexically earlier migration that may
+-- already have created this table. Keep fresh installs idempotent.
+create table if not exists public.subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   stripe_customer_id text,
