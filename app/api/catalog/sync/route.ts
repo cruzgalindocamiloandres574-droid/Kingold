@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
-import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 
 export const runtime = "nodejs";
@@ -133,19 +133,44 @@ async function runCatalogSync(request: NextRequest) {
     const db = createClient(url, serviceKey, { auth: { persistSession: false } });
     const importLibriVox = async () => {
       const requestUrl = new URL(request.url);
+      const isAuthorizedAdminPost = request.method === "POST" && adminAuthorized;
       const offsetOverride = parseLibriVoxOffsetOverride(
         requestUrl.searchParams.get("offset"),
-        request.method === "POST" && adminAuthorized,
+        isAuthorizedAdminPost,
       );
-      if (!offsetOverride.ok) {
-        const forbidden = offsetOverride.reason === "admin-post-required";
+      const expectedOffsetOverride = parseLibriVoxOffsetOverride(
+        requestUrl.searchParams.get("expected_offset"),
+        isAuthorizedAdminPost,
+      );
+      if (!offsetOverride.ok || !expectedOffsetOverride.ok) {
+        const invalid = offsetOverride.ok
+          ? expectedOffsetOverride
+          : offsetOverride;
+        const forbidden = !invalid.ok && invalid.reason === "admin-post-required";
         return NextResponse.json(
           {
             error: forbidden
               ? "La recuperación manual del cursor requiere una sesión administradora y una solicitud POST."
-              : "El offset de LibriVox debe ser un entero seguro no negativo.",
+              : "Los offsets de recuperación deben ser enteros seguros no negativos.",
           },
           { status: forbidden ? 403 : 400 },
+        );
+      }
+      const hasOffsetOverride = offsetOverride.offset !== null;
+      const hasExpectedOffset = expectedOffsetOverride.offset !== null;
+      if (hasOffsetOverride !== hasExpectedOffset) {
+        return NextResponse.json(
+          { error: "La recuperación debe incluir el offset de destino y el checkpoint esperado." },
+          { status: 400 },
+        );
+      }
+      if (
+        hasOffsetOverride &&
+        !isValidLibriVoxRecoveryTarget(offsetOverride.offset!, expectedOffsetOverride.offset!)
+      ) {
+        return NextResponse.json(
+          { error: "La recuperación solo puede saltar una página de LibriVox." },
+          { status: 400 },
         );
       }
 
@@ -160,11 +185,26 @@ async function runCatalogSync(request: NextRequest) {
       if (stateResult.error) throw stateResult.error;
       const state = stateResult.data;
       if (!state) throw new Error("LibriVox import state missing");
-      if (state.completed && offsetOverride.offset === null) {
+      const checkpointOffset = Math.max(0, Number(state.next_offset) || 0);
+      if (
+        offsetOverride.offset !== null &&
+        !isCurrentLibriVoxCheckpoint(checkpointOffset, Boolean(state.completed), expectedOffsetOverride.offset!)
+      ) {
+        return NextResponse.json(
+          {
+            error: "El checkpoint de LibriVox cambió o la importación ya terminó. Actualiza el panel antes de intentar otra recuperación.",
+            code: "stale-checkpoint",
+            currentOffset: checkpointOffset,
+            complete: Boolean(state.completed),
+          },
+          { status: 409 },
+        );
+      }
+      if (state.completed) {
         return NextResponse.json({ source: "LibriVox", complete: true, importedSoFar: state.total_imported });
       }
 
-      const offset = offsetOverride.offset ?? Math.max(0, Number(state.next_offset) || 0);
+      const offset = offsetOverride.offset ?? checkpointOffset;
       console.info("[catalog-sync:librivox] batch started", {
         offset,
         previousTotal: Number(state.total_imported) || 0,
@@ -324,8 +364,22 @@ async function runCatalogSync(request: NextRequest) {
       const total = Number(state.total_imported || 0) + importedCount;
       const updated = await db.from("catalog_import_state").update({
         next_offset: nextOffset, completed: complete, total_imported: total, updated_at: new Date().toISOString()
-      }).eq("source", LIBRIVOX_SOURCE);
+      })
+        .eq("source", LIBRIVOX_SOURCE)
+        .eq("next_offset", checkpointOffset)
+        .eq("completed", false)
+        .select("source")
+        .maybeSingle();
       if (updated.error) throw updated.error;
+      if (!updated.data) {
+        return NextResponse.json(
+          {
+            error: "Otra sincronización avanzó el checkpoint de LibriVox. El resultado de este lote no puede sobrescribir el estado actual.",
+            code: "stale-checkpoint",
+          },
+          { status: 409 },
+        );
+      }
       return NextResponse.json({
         source: "LibriVox",
         fetchedThisBatch: page.fetchedCount,
