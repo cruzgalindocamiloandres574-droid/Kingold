@@ -133,7 +133,7 @@ COMMENT ON COLUMN public.catalog_import_state.updated_at IS
 ALTER TABLE public.catalog_import_state ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.catalog_import_state FROM PUBLIC, anon, authenticated;
-GRANT ALL ON TABLE public.catalog_import_state TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.catalog_import_state TO service_role;
 GRANT SELECT, UPDATE ON TABLE public.catalog_import_state TO authenticated;
 
 DROP POLICY IF EXISTS "Admins read catalog import state"
