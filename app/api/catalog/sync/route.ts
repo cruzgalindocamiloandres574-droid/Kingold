@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
-import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks } from "@/lib/librivox-import-response";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -131,6 +131,23 @@ async function runCatalogSync(request: NextRequest) {
     // The import-state table is intentionally not exposed to anon/authenticated users.
     const db = createClient(url, serviceKey, { auth: { persistSession: false } });
     const importLibriVox = async () => {
+      const requestUrl = new URL(request.url);
+      const offsetOverride = parseLibriVoxOffsetOverride(
+        requestUrl.searchParams.get("offset"),
+        request.method === "POST" && adminAuthorized,
+      );
+      if (!offsetOverride.ok) {
+        const forbidden = offsetOverride.reason === "admin-post-required";
+        return NextResponse.json(
+          {
+            error: forbidden
+              ? "La recuperación manual del cursor requiere una sesión administradora y una solicitud POST."
+              : "El offset de LibriVox debe ser un entero seguro no negativo.",
+          },
+          { status: forbidden ? 403 : 400 },
+        );
+      }
+
       const seed = await db.from("catalog_import_state").upsert(
         { source: LIBRIVOX_SOURCE, next_offset: 0, completed: false, total_imported: 0 },
         { onConflict: "source", ignoreDuplicates: true }
@@ -142,9 +159,11 @@ async function runCatalogSync(request: NextRequest) {
       if (stateResult.error) throw stateResult.error;
       const state = stateResult.data;
       if (!state) throw new Error("LibriVox import state missing");
-      if (state.completed) return NextResponse.json({ source: "LibriVox", complete: true, importedSoFar: state.total_imported });
-    
-      const offset = Math.max(0, Number(state.next_offset) || 0);
+      if (state.completed && offsetOverride.offset === null) {
+        return NextResponse.json({ source: "LibriVox", complete: true, importedSoFar: state.total_imported });
+      }
+
+      const offset = offsetOverride.offset ?? Math.max(0, Number(state.next_offset) || 0);
       console.info("[catalog-sync:librivox] batch started", {
         offset,
         previousTotal: Number(state.total_imported) || 0,
@@ -244,7 +263,24 @@ async function runCatalogSync(request: NextRequest) {
       });
       // Do not advance the provider offset for a non-empty page that produced
       // no usable catalog rows; the same page must remain retryable.
-      assertLibriVoxPageHasImportableEntries(page.fetchedCount, entries.length);
+      try {
+        assertLibriVoxPageHasImportableEntries(page.fetchedCount, entries.length);
+      } catch (error) {
+        return NextResponse.json(
+          {
+            error: error instanceof Error
+              ? error.message
+              : "LibriVox devolvió una página sin audiolibros importables.",
+            recovery: {
+              offset,
+              nextOffset: offset + page.fetchedCount,
+              fetchedCount: page.fetchedCount,
+              validThisBatch: entries.length,
+            },
+          },
+          { status: 409 },
+        );
+      }
       const pages = entries.map((row: Record<string, unknown>) => row.catalog_source as string);
       const existing = pages.length
         ? await db.from("movies").select("catalog_source").in("catalog_source", pages)
