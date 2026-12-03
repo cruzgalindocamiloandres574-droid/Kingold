@@ -9,7 +9,7 @@ Este procedimiento sirve para comparar el estado real del proyecto Supabase con 
 3. Ejecuta cada bloque por separado.
 4. Comparte el resultado o una captura legible. No compartas claves, tokens, contraseñas ni cadenas de conexión.
 
-Proyecto esperado: `ptnmewlckvgbzfrlvdow`.
+Proyecto esperado: `ptnmewclkvgbzfrlvdow`.
 
 ## 1. Versiones registradas en el historial remoto
 
