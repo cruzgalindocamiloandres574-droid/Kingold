@@ -65,6 +65,15 @@ jobs:
       - name: Test Wikimedia Commons image response validation
         run: npm run test:commons-image-response
 
+      - name: Test Wikidata image metadata preservation
+        run: npm run test:wikidata-image-metadata
+
+      - name: Test bounded Wikidata recovery offsets
+        run: npm run test:wikidata-import-offset
+
+      - name: Test catalog import lease
+        run: npm run test:catalog-import-lock
+
       - name: Test catalog sync request method authorization
         run: npm run test:catalog-sync-method
 
