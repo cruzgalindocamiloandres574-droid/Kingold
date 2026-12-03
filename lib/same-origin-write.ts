@@ -8,6 +8,7 @@ export function isSameOriginWrite(originHeader: string | null, requestUrl: strin
     const expected = new URL(requestUrl);
     const supplied = new URL(originHeader);
     return (expected.protocol === "https:" || expected.protocol === "http:")
+      && originHeader === supplied.origin
       && supplied.origin === expected.origin
       && supplied.username === ""
       && supplied.password === "";
