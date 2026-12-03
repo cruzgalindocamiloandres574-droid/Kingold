@@ -557,3 +557,12 @@ No se aplicó ninguna migración, no se cambió Auth ni se alteró la configurac
 La ejecución GitHub Actions NOIR VAULT CI #897 terminó correctamente para el head `10804f37aa1975c9eaca95faad13af7a50b8105d`. Incluyó la nueva aserción de ausencia de triggers en `catalog_import_state`, junto con build/TypeScript, ejecución de todas las migraciones en PostgreSQL 17 temporal, prueba SQL del filtro de audio, integración HTTP PostgREST, ESLint y todas las suites automatizadas. La prueba se ejecutó en la base efímera de CI y no accedió al Supabase alojado.
 
 La PR permanece abierta y sin fusionar; no se ha aplicado ninguna migración al proyecto remoto ni se ha desplegado la aplicación.
+
+
+## Hallazgo de seguridad Auth y limitación del plan Free — 3 de diciembre de 2026
+
+Se volvió a consultar el informe de Supabase: continúa el aviso `auth_leaked_password_protection` y cuatro índices figuran como no usados. La organización del proyecto fue verificada como **Free**. La documentación oficial de Supabase aclara que la protección de contraseñas filtradas mediante HaveIBeenPwned está disponible en Pro y superiores. Por tanto, el aviso no se puede eliminar bajo el plan actual sin actualizar el plan; NOIR VAULT conserva el presupuesto de $0 y no se solicita ni ejecuta una actualización. La limitación queda registrada en `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md`.
+
+No se eliminan los cuatro índices no usados: aún no hay suficiente carga real de producción para concluir que sean prescindibles. Tampoco se cambian ajustes de Auth. Se recomienda mantener contraseñas robustas y llevar esta limitación al checklist de seguridad previo al lanzamiento.
+
+La documentación del proyecto se actualizó después de CI #897; el commit nuevo es únicamente documental, por lo que el código validado no cambió. No hubo escrituras en Supabase, cambios de plan, despliegue, fusión, DNS, SMTP, secretos ni pagos. Gasto: $0.
