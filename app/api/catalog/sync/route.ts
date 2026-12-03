@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
-import { formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks } from "@/lib/librivox-import-response";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks } from "@/lib/librivox-import-response";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -241,7 +241,10 @@ async function runCatalogSync(request: NextRequest) {
           published: true,
           status: "available",
         }];
-      });    
+      });
+      // Do not advance the provider offset for a non-empty page that produced
+      // no usable catalog rows; the same page must remain retryable.
+      assertLibriVoxPageHasImportableEntries(page.fetchedCount, entries.length);
       const pages = entries.map((row: Record<string, unknown>) => row.catalog_source as string);
       const existing = pages.length
         ? await db.from("movies").select("catalog_source").in("catalog_source", pages)
