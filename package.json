@@ -24,7 +24,8 @@
     "test:catalog-sync-method": "node --experimental-strip-types --test lib/catalog-sync-method.test.ts",
     "test:same-origin-write": "node --experimental-strip-types --test lib/same-origin-write.test.ts",
     "test:catalog-audio-filter": "bash scripts/test-catalog-audio-filter.sh",
-    "test:postgrest-catalog-audio-filter": "bash scripts/test-postgrest-catalog-audio-filter.sh"
+    "test:postgrest-catalog-audio-filter": "bash scripts/test-postgrest-catalog-audio-filter.sh",
+    "test:initial-migration-order": "bash scripts/test-initial-migration-order.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
