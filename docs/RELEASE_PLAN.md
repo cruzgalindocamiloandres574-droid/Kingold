@@ -354,7 +354,7 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - No se aplicó una corrección parcial mediante índices fijos: eso solo cubriría una cantidad arbitraria de pistas y seguiría fallando para arrays más largos. Tampoco se relajó el filtro a cualquier `audio_tracks` no nulo, porque podría clasificar URLs inválidas como reproducibles.
 - Corrección completa pendiente: una consulta que evalúe de forma segura todas las pistas y mantenga conteos/paginación coherentes, idealmente mediante una función SQL/RPC revisada y probada en Supabase aislado. No crear ni aplicar migraciones en producción.
 - La ruta de catálogo general no forma parte de los archivos modificados por PR #56; el hallazgo es una auditoría adicional y no está cubierto por CI #846.
-- Estado verificado: la rama `test/harden-librivox-response` tiene 121 commits por delante y 0 por detrás de `main`; PR #56 abierta, sin fusionar. CI #846 está aprobado para el head previo documentado; no se afirma una ejecución #847.
+- Estado verificado en la revisión más reciente: PR #56 sigue abierta y sin fusionar; la comparación con `main` confirma cero commits detrás. Se omite el número de commits por delante porque cambia con cada actualización documental. CI #846 valida un head de código anterior; no se afirma una ejecución #847.
 - No se ejecutaron consultas de escritura, importaciones, migraciones, despliegues ni cambios de producción, Supabase, DNS o pagos.
 
 
@@ -366,5 +366,8 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - `supabase/schema.sql` es solo una línea base mínima de tablas y políticas; no sustituye las migraciones posteriores ni contiene esos campos.
 - Esta comprobación es del repositorio, no del esquema alojado. La herramienta de Supabase denegó la lectura de metadatos por permisos; no se puede afirmar que la base actual carezca de las columnas. Tampoco se ejecutó SQL.
 - Trabajo pendiente: preparar una migración aditiva situada antes de la primera migración que dependa de esos campos, verificar compatibilidad con los tipos reales y probar desde una base limpia/aislada. No modificar migraciones ya aplicadas en la base compartida ni aplicar DDL a Producción.
+- El workflow `.github/workflows/ci.yml` ejecuta Node.js, instalación npm, build/TypeScript, ESLint y suites JavaScript; no inicia PostgreSQL ni aplica/valida las migraciones SQL. Por ello, la integridad de la cadena de migraciones no queda cubierta por CI #846.
 - La corrección de filtros de audio debe cubrir cualquier pista del array, validar la URL según el mismo criterio que el reproductor y mantener consistentes los filtros interno/externo y sus contadores. La opción preferida debe respetar RLS; cualquier función SQL/RPC deberá ejecutarse como invocador salvo una justificación de seguridad revisada.
 - No se hicieron importaciones, escrituras o migraciones en Supabase; no hubo cambios de datos, políticas, DNS, secretos, SMTP, pagos, despliegues ni gastos.
+
+- La actualización de este registro solo modifica Markdown, ruta que CI excluye expresamente; no se espera una nueva ejecución de GitHub Actions para este commit documental. La última CI aprobada que se puede citar sigue siendo #846 para el head de código anterior.
