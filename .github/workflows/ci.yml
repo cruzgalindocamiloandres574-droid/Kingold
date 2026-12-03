@@ -49,6 +49,11 @@ jobs:
       - name: Check TypeScript and build
         run: npm run build
 
+      - name: Test initial migration order
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
+        run: npm run test:initial-migration-order
+
       - name: Test PostgreSQL audio-track computed filter
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
