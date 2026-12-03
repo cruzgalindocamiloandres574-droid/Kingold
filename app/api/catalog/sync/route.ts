@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -282,15 +283,32 @@ async function runCatalogSync(request: NextRequest) {
         );
       }
       const pages = entries.map((row: Record<string, unknown>) => row.catalog_source as string);
-      const existing = pages.length
-        ? await db.from("movies").select("catalog_source").in("catalog_source", pages)
-        : { data: [], error: null };
-      if (existing.error) throw existing.error;
-      const existingSet = new Set((existing.data || []).map((row: { catalog_source: string }) => row.catalog_source));
-      const newRows = entries.filter((row: Record<string, unknown>) => !existingSet.has(row.catalog_source as string));
+      const titles = [...new Set(entries.map((row: Record<string, unknown>) => row.title as string))];
+      const [existingSources, existingTitles] = await Promise.all([
+        pages.length
+          ? db.from("movies").select("catalog_source").in("catalog_source", pages)
+          : Promise.resolve({ data: [], error: null }),
+        titles.length
+          ? db.from("movies").select("title").in("title", titles)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (existingSources.error) throw existingSources.error;
+      if (existingTitles.error) throw existingTitles.error;
+      const newRows = filterNewLibriVoxRows(
+        entries,
+        (existingSources.data || []).map((row: { catalog_source: string }) => row.catalog_source),
+        (existingTitles.data || []).map((row: { title: string }) => row.title),
+      );
+      let importedCount = 0;
       if (newRows.length) {
-        const inserted = await db.from("movies").insert(newRows);
+        // The database enforces title uniqueness across every provider. Ignore
+        // a concurrent insert on that same unique key instead of wedging the
+        // LibriVox cursor after a successful provider response.
+        const inserted = await db.from("movies")
+          .upsert(newRows, { onConflict: "title", ignoreDuplicates: true })
+          .select("id");
         if (inserted.error) throw inserted.error;
+        importedCount = inserted.data?.length || 0;
       }
       const nextOffset = offset + page.fetchedCount;
       const complete = page.fetchedCount < LIBRIVOX_IMPORT_BATCH_SIZE;
@@ -298,11 +316,12 @@ async function runCatalogSync(request: NextRequest) {
         fetched: page.fetchedCount,
         valid: books.length,
         skippedMalformed: page.skippedInvalidCount,
-        inserted: newRows.length,
+        skippedExistingOrDuplicateTitles: entries.length - newRows.length,
+        inserted: importedCount,
         nextOffset,
         complete,
       });
-      const total = Number(state.total_imported || 0) + newRows.length;
+      const total = Number(state.total_imported || 0) + importedCount;
       const updated = await db.from("catalog_import_state").update({
         next_offset: nextOffset, completed: complete, total_imported: total, updated_at: new Date().toISOString()
       }).eq("source", LIBRIVOX_SOURCE);
@@ -312,7 +331,8 @@ async function runCatalogSync(request: NextRequest) {
         fetchedThisBatch: page.fetchedCount,
         validThisBatch: books.length,
         skippedMalformedThisBatch: page.skippedInvalidCount,
-        importedThisBatch: newRows.length,
+        importedThisBatch: importedCount,
+        skippedDuplicateThisBatch: entries.length - importedCount,
         importedSoFar: total,
         offset,
         nextOffset,
@@ -432,8 +452,20 @@ async function runCatalogSync(request: NextRequest) {
       }];
     });
 
-    if (rows.length) {
-      const { error } = await db.from("movies").upsert(rows, {
+    const titleRows = rows.length
+      ? await db.from("movies")
+        .select("title,wikidata_id")
+        .in("title", [...new Set(rows.map((row) => row.title))])
+      : { data: [], error: null };
+    if (titleRows.error) throw titleRows.error;
+    const safeRows = filterWikidataRowsWithoutTitleConflicts(rows, titleRows.data || []);
+    if (rows.length !== safeRows.length) {
+      console.warn("[catalog-sync:wikidata] skipped titles owned by another catalogue record", {
+        skipped: rows.length - safeRows.length,
+      });
+    }
+    if (safeRows.length) {
+      const { error } = await db.from("movies").upsert(safeRows, {
         onConflict: "wikidata_id",
         ignoreDuplicates: false,
       });
@@ -447,7 +479,7 @@ async function runCatalogSync(request: NextRequest) {
       .update({
         next_offset: nextOffset,
         completed: complete,
-        total_imported: state.total_imported + rows.length,
+        total_imported: state.total_imported + safeRows.length,
         updated_at: new Date().toISOString(),
       })
       .eq("source", SOURCE);
@@ -455,9 +487,10 @@ async function runCatalogSync(request: NextRequest) {
 
     return NextResponse.json({
       source: "Wikidata + imágenes de Wikimedia Commons con licencias reutilizables",
-      importedThisBatch: rows.length,
-      importedSoFar: state.total_imported + rows.length,
-      postersWithVerifiedLicense: rows.filter((row) => row.poster_url).length,
+      importedThisBatch: safeRows.length,
+      skippedDuplicateTitles: rows.length - safeRows.length,
+      importedSoFar: state.total_imported + safeRows.length,
+      postersWithVerifiedLicense: safeRows.filter((row) => row.poster_url).length,
       offset,
       nextOffset,
       complete,
