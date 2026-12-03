@@ -1,13 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
+import { parseWikidataBindings } from "@/lib/wikidata-import-response";
+import { parseCommonsImageResponse } from "@/lib/commons-image-response";
+import { buildWikidataImageMetadata } from "@/lib/wikidata-image-metadata";
+import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
+import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/catalog-import-lock";
+import { isValidWikidataRecoveryTarget, parseWikidataOffsetOverride, WIKIDATA_IMPORT_BATCH_SIZE } from "@/lib/wikidata-import-offset";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"; // Stable endpoint for this aggregate query while the QLever v2 migration is validated.
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const BATCH_SIZE = 20;
+const BATCH_SIZE = WIKIDATA_IMPORT_BATCH_SIZE;
 const SOURCE = "wikidata";
 
 type Binding = { value: string; "xml:lang"?: string };
@@ -20,8 +29,9 @@ type WikidataFilm = {
   imageSample?: Binding;
 };
 
-function safeText(value?: string) {
-  return (value || "")
+function safeText(value: unknown) {
+  const text = typeof value === "string" ? value : "";
+  return text
     .replace(/<[^>]*>/g, " ")
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
@@ -40,14 +50,9 @@ function commonsFileTitle(imageUrl: string) {
   }
 }
 
-function reusableLicense(label: string) {
-  const normalized = label.toLowerCase().replace(/\s+/g, " ").trim();
-  return /\b(cc0|public domain|dominio público|cc by(?:-sa)? 1\.[0-9]|cc by(?:-sa)? 2\.[0-9]|cc by(?:-sa)? 3\.[0-9]|cc by(?:-sa)? 4\.[0-9])\b/.test(normalized);
-}
-
 async function fetchCommonsImages(titles: string[]) {
-  const result = new Map<string, { url: string; license: string; credit: string }>();
-  if (!titles.length) return result;
+  const empty = new Map<string, { url: string; license: string; credit: string }>();
+  if (!titles.length) return empty;
 
   const params = new URLSearchParams({
     action: "query",
@@ -58,29 +63,37 @@ async function fetchCommonsImages(titles: string[]) {
     iiurlwidth: "500",
     titles: titles.join("|"),
   });
-  const response = await fetch(COMMONS_API + "?" + params.toString(), {
-    headers: { "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)" },
-    cache: "no-store",
-  });
-  if (!response.ok) return result;
 
-  const json = await response.json();
-  for (const page of json.query?.pages || []) {
-    const info = page.imageinfo?.[0];
-    if (!info?.thumburl) continue;
-    const meta = info.extmetadata || {};
-    const license = safeText(meta.LicenseShortName?.value || "");
-    if (!reusableLicense(license)) continue;
-    const artist = safeText(meta.Artist?.value || "");
-    const credit = safeText(meta.Credit?.value || artist || page.title || "");
-    result.set(page.title, { url: info.thumburl, license, credit });
+  try {
+    const response = await fetch(COMMONS_API + "?" + params.toString(), {
+      headers: { "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)" },
+      cache: "no-store",
+      // Wikimedia images are optional metadata; do not let this lookup consume
+      // most of the route's execution budget or stall the catalog import.
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) {
+      console.warn("[catalog-sync:commons] image lookup returned an HTTP error", {
+        status: response.status,
+      });
+      return empty;
+    }
+
+    const payload: unknown = await response.json();
+    return parseCommonsImageResponse(payload);
+  } catch (error) {
+    // A poster is helpful, but a Commons timeout or malformed response must
+    // never prevent otherwise valid Wikidata metadata from being imported.
+    console.warn("[catalog-sync:commons] optional image lookup failed", {
+      errorName: error instanceof Error ? error.name : "UnknownError",
+    });
+    return empty;
   }
-  return result;
 }
 
 
 const LIBRIVOX_SOURCE = "librivox";
-const LIBRIVOX_BATCH_SIZE = 100;
+
 
 
 
@@ -113,6 +126,24 @@ async function runCatalogSync(request: NextRequest) {
     return NextResponse.json({ error: "Debes iniciar sesión con una cuenta administradora." }, { status: 401 });
   }
 
+  if (!isCatalogSyncMethodAllowed(request.method, cronAuthorized, adminAuthorized)) {
+    return NextResponse.json(
+      {
+        error: cronAuthorized
+          ? "El cron solo puede ejecutar la sincronización mediante GET."
+          : "Las sincronizaciones manuales requieren POST con sesión administradora.",
+      },
+      { status: 405, headers: { Allow: cronAuthorized ? "GET" : "POST" } },
+    );
+  }
+
+  if (adminAuthorized && request.method === "POST" && !isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json(
+      { error: "La sincronización manual solo acepta solicitudes del mismo origen." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url) {
@@ -130,20 +161,127 @@ async function runCatalogSync(request: NextRequest) {
     // The import-state table is intentionally not exposed to anon/authenticated users.
     const db = createClient(url, serviceKey, { auth: { persistSession: false } });
     const importLibriVox = async () => {
+      const requestUrl = new URL(request.url);
+      const isAuthorizedAdminPost = request.method === "POST" && adminAuthorized;
+      const offsetOverride = parseLibriVoxOffsetOverride(
+        requestUrl.searchParams.get("offset"),
+        isAuthorizedAdminPost,
+      );
+      const expectedOffsetOverride = parseLibriVoxOffsetOverride(
+        requestUrl.searchParams.get("expected_offset"),
+        isAuthorizedAdminPost,
+      );
+      if (!offsetOverride.ok || !expectedOffsetOverride.ok) {
+        const invalid = offsetOverride.ok
+          ? expectedOffsetOverride
+          : offsetOverride;
+        const forbidden = !invalid.ok && invalid.reason === "admin-post-required";
+        return NextResponse.json(
+          {
+            error: forbidden
+              ? "La recuperación manual del cursor requiere una sesión administradora y una solicitud POST."
+              : "Los offsets de recuperación deben ser enteros seguros no negativos.",
+          },
+          { status: forbidden ? 403 : 400 },
+        );
+      }
+      const hasOffsetOverride = offsetOverride.offset !== null;
+      const hasExpectedOffset = expectedOffsetOverride.offset !== null;
+      if (hasOffsetOverride !== hasExpectedOffset) {
+        return NextResponse.json(
+          { error: "La recuperación debe incluir el offset de destino y el checkpoint esperado." },
+          { status: 400 },
+        );
+      }
+      if (
+        hasOffsetOverride &&
+        !isValidLibriVoxRecoveryTarget(offsetOverride.offset!, expectedOffsetOverride.offset!)
+      ) {
+        return NextResponse.json(
+          { error: "La recuperación solo puede saltar una página de LibriVox." },
+          { status: 400 },
+        );
+      }
+
       const seed = await db.from("catalog_import_state").upsert(
         { source: LIBRIVOX_SOURCE, next_offset: 0, completed: false, total_imported: 0 },
         { onConflict: "source", ignoreDuplicates: true }
       );
       if (seed.error) throw seed.error;
       const stateResult = await db.from("catalog_import_state")
-        .select("next_offset,completed,total_imported")
+        .select("next_offset,completed,total_imported,updated_at")
         .eq("source", LIBRIVOX_SOURCE).maybeSingle();
       if (stateResult.error) throw stateResult.error;
       const state = stateResult.data;
       if (!state) throw new Error("LibriVox import state missing");
-      if (state.completed) return NextResponse.json({ source: "LibriVox", complete: true, importedSoFar: state.total_imported });
-    
-      const offset = Math.max(0, Number(state.next_offset) || 0);
+      const checkpointOffset = Math.max(0, Number(state.next_offset) || 0);
+      const observedTotal = Number(state.total_imported) || 0;
+      if (
+        offsetOverride.offset !== null &&
+        !isCurrentLibriVoxCheckpoint(checkpointOffset, Boolean(state.completed), expectedOffsetOverride.offset!)
+      ) {
+        return NextResponse.json(
+          {
+            error: "El checkpoint de LibriVox cambió o la importación ya terminó. Actualiza el panel antes de intentar otra recuperación.",
+            code: "stale-checkpoint",
+            currentOffset: checkpointOffset,
+            complete: Boolean(state.completed),
+          },
+          { status: 409 },
+        );
+      }
+      if (state.completed) {
+        return NextResponse.json({ source: "LibriVox", complete: true, importedSoFar: state.total_imported });
+      }
+      if (isCatalogImportLockActive(state.updated_at)) {
+        return NextResponse.json(
+          { error: "Ya hay una sincronización de LibriVox en curso. Inténtalo de nuevo cuando termine.", code: "import-in-progress" },
+          { status: 409, headers: { "Retry-After": "15" } },
+        );
+      }
+
+      const lockUntil = createCatalogImportLockUntil();
+      let claimQuery = db.from("catalog_import_state")
+        .update({ updated_at: lockUntil })
+        .eq("source", LIBRIVOX_SOURCE)
+        .eq("next_offset", checkpointOffset)
+        .eq("completed", false);
+      claimQuery = state.updated_at == null
+        ? claimQuery.is("updated_at", null)
+        : claimQuery.eq("updated_at", state.updated_at);
+      const claimed = await claimQuery.select("source").maybeSingle();
+      if (claimed.error) throw claimed.error;
+      if (!claimed.data) {
+        return NextResponse.json(
+          { error: "Otra sincronización de LibriVox reservó este lote. Actualiza el panel e inténtalo de nuevo.", code: "import-in-progress" },
+          { status: 409, headers: { "Retry-After": "15" } },
+        );
+      }
+
+      let checkpointCommitted = false;
+      let offset = checkpointOffset;
+      try {
+        if (offsetOverride.offset !== null) {
+          const transition = await db.from("catalog_import_state")
+            .update({ next_offset: offsetOverride.offset })
+            .eq("source", LIBRIVOX_SOURCE)
+            .eq("next_offset", checkpointOffset)
+            .eq("completed", false)
+            .eq("updated_at", lockUntil)
+            .select("source")
+            .maybeSingle();
+          if (transition.error) throw transition.error;
+          if (!transition.data) {
+            return NextResponse.json(
+              { error: "El checkpoint de LibriVox cambió durante la recuperación. Actualiza el panel.", code: "stale-checkpoint" },
+              { status: 409 },
+            );
+          }
+          // Persist the confirmed skip before fetching. A second blocked page
+          // can then be recovered against this newly durable checkpoint.
+          offset = offsetOverride.offset;
+        }
+
       console.info("[catalog-sync:librivox] batch started", {
         offset,
         previousTotal: Number(state.total_imported) || 0,
@@ -153,7 +291,7 @@ async function runCatalogSync(request: NextRequest) {
         format: "json",
         coverart: "1",
         fields: "{id,title,description,language,copyright_year,num_sections,url_rss,url_zip_file,url_librivox,totaltime,totaltimesecs,authors,coverart_jpg,coverart_thumbnail}",
-        limit: String(LIBRIVOX_BATCH_SIZE),
+        limit: String(LIBRIVOX_IMPORT_BATCH_SIZE),
         offset: String(offset),
         sort_order: "asc",
       });
@@ -164,16 +302,17 @@ async function runCatalogSync(request: NextRequest) {
       });
       const responseText = await response.text();
       if (!response.ok) {
-        const detail = responseText.replace(/\s+/g, " ").slice(0, 240);
-        throw new Error("LibriVox API status " + response.status + (detail ? " · " + detail : ""));
+        throw new Error(formatLibriVoxHttpError(response.status, responseText));
       }
-      let payload: { books?: unknown };
-      try {
-        payload = JSON.parse(responseText) as { books?: unknown };
-      } catch {
-        throw new Error("LibriVox API devolvió una respuesta JSON no válida.");
+      const page = parseLibriVoxBooks(responseText);
+      const books = page.books;
+      if (page.skippedInvalidCount > 0) {
+        console.warn("[catalog-sync:librivox] skipped malformed provider entries", {
+          offset,
+          skipped: page.skippedInvalidCount,
+          fetched: page.fetchedCount,
+        });
       }
-      const books = Array.isArray(payload.books) ? payload.books : [];
       const cleanUrl = (value: unknown, host: string) => {
         if (typeof value !== "string") return null;
         try {
@@ -187,7 +326,12 @@ async function runCatalogSync(request: NextRequest) {
         const title = safeText(String(book.title || ""));
         if (!id || !page || !title) return [];
         const authors = Array.isArray(book.authors)
-          ? book.authors.map((a: Record<string, unknown>) => safeText([a.first_name, a.last_name].filter(Boolean).map(String).join(" "))).filter(Boolean).join(", ")
+          ? book.authors.flatMap((author: unknown) => {
+            if (!author || typeof author !== "object" || Array.isArray(author)) return [];
+            const item = author as Record<string, unknown>;
+            const name = safeText([item.first_name, item.last_name].filter(Boolean).map(String).join(" "));
+            return name ? [name] : [];
+          }).join(", ")
           : "";
         const language = safeText(String(book.language || ""));
         const languageMap: Record<string, string> = {
@@ -234,35 +378,106 @@ async function runCatalogSync(request: NextRequest) {
           published: true,
           status: "available",
         }];
-      });    
-      const pages = entries.map((row: Record<string, unknown>) => row.catalog_source as string);
-      const existing = pages.length
-        ? await db.from("movies").select("catalog_source").in("catalog_source", pages)
-        : { data: [], error: null };
-      if (existing.error) throw existing.error;
-      const existingSet = new Set((existing.data || []).map((row: { catalog_source: string }) => row.catalog_source));
-      const newRows = entries.filter((row: Record<string, unknown>) => !existingSet.has(row.catalog_source as string));
-      if (newRows.length) {
-        const inserted = await db.from("movies").insert(newRows);
-        if (inserted.error) throw inserted.error;
+      });
+      // Do not advance the provider offset for a non-empty page that produced
+      // no usable catalog rows; the same page must remain retryable.
+      try {
+        assertLibriVoxPageHasImportableEntries(page.fetchedCount, entries.length);
+      } catch (error) {
+        return NextResponse.json(
+          {
+            error: error instanceof Error
+              ? error.message
+              : "LibriVox devolvió una página sin audiolibros importables.",
+            recovery: {
+              offset,
+              nextOffset: offset + page.fetchedCount,
+              fetchedCount: page.fetchedCount,
+              validThisBatch: entries.length,
+            },
+          },
+          { status: 409 },
+        );
       }
-      const nextOffset = offset + books.length;
-      const complete = books.length < LIBRIVOX_BATCH_SIZE;
+      const pages = entries.map((row: Record<string, unknown>) => row.catalog_source as string);
+      const titles = [...new Set(entries.map((row: Record<string, unknown>) => row.title as string))];
+      const [existingSources, existingTitles] = await Promise.all([
+        pages.length
+          ? db.from("movies").select("catalog_source").in("catalog_source", pages)
+          : Promise.resolve({ data: [], error: null }),
+        titles.length
+          ? db.from("movies").select("title").in("title", titles)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (existingSources.error) throw existingSources.error;
+      if (existingTitles.error) throw existingTitles.error;
+      const newRows = filterNewLibriVoxRows(
+        entries,
+        (existingSources.data || []).map((row: { catalog_source: string }) => row.catalog_source),
+        (existingTitles.data || []).map((row: { title: string }) => row.title),
+      );
+      let importedCount = 0;
+      if (newRows.length) {
+        // The database enforces title uniqueness across every provider. Ignore
+        // a concurrent insert on that same unique key instead of wedging the
+        // LibriVox cursor after a successful provider response.
+        const inserted = await db.from("movies")
+          .upsert(newRows, { onConflict: "title", ignoreDuplicates: true })
+          .select("id");
+        if (inserted.error) throw inserted.error;
+        importedCount = inserted.data?.length || 0;
+      }
+      const nextOffset = offset + page.fetchedCount;
+      const complete = page.fetchedCount < LIBRIVOX_IMPORT_BATCH_SIZE;
       console.info("[catalog-sync:librivox] batch processed", {
-        fetched: books.length,
-        inserted: newRows.length,
+        fetched: page.fetchedCount,
+        valid: books.length,
+        skippedMalformed: page.skippedInvalidCount,
+        skippedExistingOrDuplicateTitles: entries.length - newRows.length,
+        inserted: importedCount,
         nextOffset,
         complete,
       });
-      const total = Number(state.total_imported || 0) + newRows.length;
+      const librivoxCount = await db.from("movies")
+        .select("id", { count: "exact", head: true })
+        .eq("content_metadata->>catalog_provider", "librivox");
+      if (librivoxCount.error) throw librivoxCount.error;
+      const total = librivoxCount.count || 0;
       const updated = await db.from("catalog_import_state").update({
         next_offset: nextOffset, completed: complete, total_imported: total, updated_at: new Date().toISOString()
-      }).eq("source", LIBRIVOX_SOURCE);
+      })
+        .eq("source", LIBRIVOX_SOURCE)
+        .eq("next_offset", offset)
+        .eq("completed", false)
+        .eq("total_imported", observedTotal)
+        .eq("updated_at", lockUntil)
+        .select("source")
+        .maybeSingle();
       if (updated.error) throw updated.error;
+      if (!updated.data) {
+        // This request may have inserted rows before losing the checkpoint race.
+        // Reconcile the display counter without touching the cursor/completion flag.
+        const reconciled = await db.from("catalog_import_state")
+          .update({ total_imported: total })
+          .eq("source", LIBRIVOX_SOURCE)
+          .lt("total_imported", total);
+        if (reconciled.error) console.error("[catalog-sync:librivox] import counter reconciliation failed", reconciled.error);
+        return NextResponse.json(
+          {
+            error: "Otra sincronización avanzó el checkpoint de LibriVox. El resultado de este lote no puede sobrescribir el estado actual.",
+            code: "stale-checkpoint",
+          },
+          { status: 409 },
+        );
+      }
+      checkpointCommitted = true;
       return NextResponse.json({
         source: "LibriVox",
-        fetchedThisBatch: books.length,
-        importedThisBatch: newRows.length,
+        fetchedThisBatch: page.fetchedCount,
+        validThisBatch: books.length,
+        skippedMalformedThisBatch: page.skippedInvalidCount,
+        importedThisBatch: importedCount,
+        skippedDuplicateThisBatch: entries.length - importedCount,
         importedSoFar: total,
         offset,
         nextOffset,
@@ -270,6 +485,17 @@ async function runCatalogSync(request: NextRequest) {
         playback: "Solo se abre la ficha oficial de LibriVox. La reproducción directa dentro de NOIR queda desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación.",
         rights: "Las grabaciones son de dominio público en EE. UU.; revisar la situación legal del texto en Colombia."
       });
+      } finally {
+        if (!checkpointCommitted) {
+          const released = await db.from("catalog_import_state")
+            .update({ updated_at: new Date().toISOString() })
+            .eq("source", LIBRIVOX_SOURCE)
+            .eq("updated_at", lockUntil);
+          if (released.error) {
+            console.error("[catalog-sync:librivox] import lease release failed", released.error);
+          }
+        }
+      }
     };
     const requestedSource = new URL(request.url).searchParams.get("source") || SOURCE;
     if (requestedSource === LIBRIVOX_SOURCE) {
@@ -280,12 +506,69 @@ async function runCatalogSync(request: NextRequest) {
     }
     const { data: state, error: stateError } = await db
       .from("catalog_import_state")
-      .select("next_offset,completed,total_imported")
+      .select("next_offset,completed,total_imported,updated_at")
       .eq("source", SOURCE)
       .maybeSingle();
     if (stateError) throw stateError;
     if (!state) throw new Error("No existe el estado inicial de la importación");
 
+    const requestUrl = new URL(request.url);
+    const isAuthorizedAdminPost = request.method === "POST" && adminAuthorized;
+    const offsetOverride = parseWikidataOffsetOverride(
+      requestUrl.searchParams.get("offset"),
+      isAuthorizedAdminPost,
+    );
+    const expectedOffsetOverride = parseWikidataOffsetOverride(
+      requestUrl.searchParams.get("expected_offset"),
+      isAuthorizedAdminPost,
+    );
+    if (!offsetOverride.ok || !expectedOffsetOverride.ok) {
+      const invalid = offsetOverride.ok ? expectedOffsetOverride : offsetOverride;
+      const forbidden = !invalid.ok && invalid.reason === "admin-post-required";
+      return NextResponse.json(
+        {
+          error: forbidden
+            ? "La recuperación de Wikidata requiere una sesión administradora y una solicitud POST."
+            : "Los offsets de recuperación de Wikidata deben ser enteros seguros no negativos.",
+        },
+        { status: forbidden ? 403 : 400 },
+      );
+    }
+    if ((offsetOverride.offset === null) !== (expectedOffsetOverride.offset === null)) {
+      return NextResponse.json(
+        { error: "La recuperación de Wikidata debe incluir el offset de destino y el checkpoint esperado." },
+        { status: 400 },
+      );
+    }
+    if (
+      offsetOverride.offset !== null
+      && !isValidWikidataRecoveryTarget(offsetOverride.offset, expectedOffsetOverride.offset!)
+    ) {
+      return NextResponse.json(
+        { error: "La recuperación de Wikidata solo puede saltar una página de 20 resultados." },
+        { status: 400 },
+      );
+    }
+
+    const checkpointOffset = Number(state.next_offset);
+    const observedTotal = Number(state.total_imported) || 0;
+    if (!Number.isSafeInteger(checkpointOffset) || checkpointOffset < 0) {
+      throw new Error("El checkpoint guardado de Wikidata no es válido.");
+    }
+    if (
+      offsetOverride.offset !== null
+      && (Boolean(state.completed) || expectedOffsetOverride.offset !== checkpointOffset)
+    ) {
+      return NextResponse.json(
+        {
+          error: "El checkpoint de Wikidata cambió o la importación ya terminó. Actualiza el panel.",
+          code: "stale-checkpoint",
+          currentOffset: checkpointOffset,
+          complete: Boolean(state.completed),
+        },
+        { status: 409 },
+      );
+    }
     if (state.completed) {
       return NextResponse.json({
         source: "Wikidata + Wikimedia Commons",
@@ -294,12 +577,54 @@ async function runCatalogSync(request: NextRequest) {
         message: "La importación inicial ya terminó.",
       });
     }
+    if (isCatalogImportLockActive(state.updated_at)) {
+      return NextResponse.json(
+        { error: "Ya hay una sincronización de Wikidata en curso. Inténtalo de nuevo cuando termine.", code: "import-in-progress" },
+        { status: 409, headers: { "Retry-After": "15" } },
+      );
+    }
 
-    const urlPage = new URL(request.url).searchParams.get("page");
-    const requestedPage = urlPage ? Number(urlPage) : null;
-    const offset = requestedPage && Number.isFinite(requestedPage)
-      ? Math.max(0, Math.min(399960, (Math.max(1, Math.floor(requestedPage)) - 1) * BATCH_SIZE))
-      : state.next_offset;
+    const lockUntil = createCatalogImportLockUntil();
+    let claimQuery = db.from("catalog_import_state")
+      .update({ updated_at: lockUntil })
+      .eq("source", SOURCE)
+      .eq("next_offset", checkpointOffset)
+      .eq("completed", false);
+    claimQuery = state.updated_at == null
+      ? claimQuery.is("updated_at", null)
+      : claimQuery.eq("updated_at", state.updated_at);
+    const claimed = await claimQuery.select("source").maybeSingle();
+    if (claimed.error) throw claimed.error;
+    if (!claimed.data) {
+      return NextResponse.json(
+        { error: "Otra sincronización de Wikidata reservó este lote. Actualiza el panel e inténtalo de nuevo.", code: "import-in-progress" },
+        { status: 409, headers: { "Retry-After": "15" } },
+      );
+    }
+
+    let checkpointCommitted = false;
+    let offset = checkpointOffset;
+    try {
+      if (offsetOverride.offset !== null) {
+        const transition = await db.from("catalog_import_state")
+          .update({ next_offset: offsetOverride.offset })
+          .eq("source", SOURCE)
+          .eq("next_offset", checkpointOffset)
+          .eq("completed", false)
+          .eq("updated_at", lockUntil)
+          .select("source")
+          .maybeSingle();
+        if (transition.error) throw transition.error;
+        if (!transition.data) {
+          return NextResponse.json(
+            { error: "El checkpoint de Wikidata cambió durante la recuperación. Actualiza el panel.", code: "stale-checkpoint" },
+            { status: 409 },
+          );
+        }
+        // Persist the administrator-confirmed skip before fetching the page.
+        // This makes a second consecutive blocked page recoverable as well.
+        offset = offsetOverride.offset;
+      }
 
     const sparql = `
       SELECT ?film ?filmLabel ?filmDescription
@@ -340,17 +665,60 @@ async function runCatalogSync(request: NextRequest) {
       throw new Error(`Wikidata query failed: ${response.status}${responseDetail ? " · " + responseDetail : ""}`);
     }
 
-    const json = await response.json();
-    const bindings = (json.results?.bindings || []) as WikidataFilm[];
+    const json: unknown = await response.json();
+    const wikidataPage = parseWikidataBindings(json);
+    const bindings = wikidataPage.bindings as WikidataFilm[];
+    if (wikidataPage.skippedInvalidCount > 0) {
+      console.warn("[catalog-sync:wikidata] skipped malformed provider rows", {
+        offset,
+        fetched: wikidataPage.fetchedCount,
+        skipped: wikidataPage.skippedInvalidCount,
+      });
+    }
+    if (wikidataPage.fetchedCount > 0 && bindings.length === 0) {
+      return NextResponse.json({
+        error: "Wikidata devolvió una página no vacía sin registros utilizables; se conserva el cursor para reintentar o saltar esta página con confirmación.",
+        code: "invalid-provider-page",
+        fetchedThisBatch: wikidataPage.fetchedCount,
+        skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
+        recovery: {
+          offset,
+          nextOffset: offset + wikidataPage.fetchedCount,
+          fetchedCount: wikidataPage.fetchedCount,
+          validThisBatch: bindings.length,
+        },
+      }, { status: 409 });
+    }
     const fileTitles = bindings
       .map((item) => item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null)
       .filter((value): value is string => Boolean(value));
-    const images = await fetchCommonsImages(fileTitles);
+    const requestedQids = [...new Set(bindings
+      .map((item) => item.film.value.split("/").pop() || "")
+      .filter((qid) => /^Q[1-9][0-9]*$/i.test(qid)))];
+    const [images, existingQidResult] = await Promise.all([
+      fetchCommonsImages(fileTitles),
+      requestedQids.length
+        ? db.from("movies")
+          .select("wikidata_id,poster_url,license,credit")
+          .in("wikidata_id", requestedQids)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (existingQidResult.error) throw existingQidResult.error;
+    const existingByQid = new Map<string, {
+      wikidata_id: string;
+      poster_url: string | null;
+      license: string | null;
+      credit: string | null;
+    }>();
+    for (const row of existingQidResult.data || []) {
+      existingByQid.set(row.wikidata_id, row);
+    }
 
     const today = new Date().toISOString().slice(0, 10);
     const rows = bindings.flatMap((item) => {
       const qid = item.film.value.split("/").pop() || "";
       const title = safeText(item.filmLabel.value);
+      if (!/^Q[1-9][0-9]*$/i.test(qid)) return [];
       const genre = safeText(item.genres?.value) || "Cine";
       // Do not publish unlabelled Wikidata entities or adult-film records.
       if (!title || /^Q[0-9]+$/i.test(title)) return [];
@@ -358,6 +726,7 @@ async function runCatalogSync(request: NextRequest) {
 
       const fileTitle = item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null;
       const image = fileTitle ? images.get(fileTitle) : undefined;
+      const imageMetadata = buildWikidataImageMetadata(qid, image, existingByQid.get(qid));
       const releaseDate = item.releaseDate?.value?.slice(0, 10) || null;
       const releaseYear = releaseDate ? Number(releaseDate.slice(0, 4)) || null : null;
       return [{
@@ -367,12 +736,8 @@ async function runCatalogSync(request: NextRequest) {
         genre,
         release_year: releaseYear,
         release_date: releaseDate,
-        poster_url: image?.url || null,
+        ...imageMetadata,
         creator: "Información de Wikidata",
-        license: image ? `Datos estructurados: CC0; imagen: ${image.license}` : "Datos estructurados: CC0",
-        credit: image
-          ? `Datos: Wikidata (${qid}); imagen: ${image.credit} — Wikimedia Commons`
-          : `Datos: Wikidata (${qid})`,
         catalog_source: `https://www.wikidata.org/wiki/${qid}`,
         content_metadata: {
           catalog_availability: releaseDate && releaseDate > today ? "upcoming" : "source_pending",
@@ -382,37 +747,96 @@ async function runCatalogSync(request: NextRequest) {
       }];
     });
 
-    if (rows.length) {
-      const { error } = await db.from("movies").upsert(rows, {
+    const titleRows = rows.length
+      ? await db.from("movies")
+        .select("title,wikidata_id")
+        .in("title", [...new Set(rows.map((row) => row.title))])
+      : { data: [], error: null };
+    if (titleRows.error) throw titleRows.error;
+    const safeRows = filterWikidataRowsWithoutTitleConflicts(rows, titleRows.data || []);
+    if (rows.length !== safeRows.length) {
+      console.warn("[catalog-sync:wikidata] skipped titles owned by another catalogue record", {
+        skipped: rows.length - safeRows.length,
+      });
+    }
+    const existingQids = new Set(existingByQid.keys());
+    const importedThisBatch = safeRows.filter((row) => !existingQids.has(row.wikidata_id)).length;
+    const updatedThisBatch = safeRows.length - importedThisBatch;
+
+    if (safeRows.length) {
+      const { error } = await db.from("movies").upsert(safeRows, {
         onConflict: "wikidata_id",
         ignoreDuplicates: false,
       });
       if (error) throw error;
     }
 
-    const nextOffset = offset + bindings.length;
-    const complete = bindings.length < BATCH_SIZE;
-    const { error: updateError } = await db
+    // Recompute the source total from persisted rows rather than incrementing
+    // from a stale checkpoint. This keeps retries idempotent after a partial
+    // success and reconciles rows inserted by a request that lost the CAS race.
+    const wikidataCount = await db.from("movies")
+      .select("id", { count: "exact", head: true })
+      .not("wikidata_id", "is", null);
+    if (wikidataCount.error) throw wikidataCount.error;
+    const importedSoFar = wikidataCount.count || 0;
+    const nextOffset = offset + wikidataPage.fetchedCount;
+    const complete = wikidataPage.fetchedCount < BATCH_SIZE;
+    const updated = await db
       .from("catalog_import_state")
       .update({
         next_offset: nextOffset,
         completed: complete,
-        total_imported: state.total_imported + rows.length,
+        total_imported: importedSoFar,
         updated_at: new Date().toISOString(),
       })
-      .eq("source", SOURCE);
-    if (updateError) throw updateError;
+      .eq("source", SOURCE)
+      .eq("next_offset", offset)
+      .eq("completed", false)
+      .eq("total_imported", observedTotal)
+      .eq("updated_at", lockUntil)
+      .select("source")
+      .maybeSingle();
+    if (updated.error) throw updated.error;
+    if (!updated.data) {
+      // Keep the count accurate even when this request lost the cursor race.
+      const reconciled = await db.from("catalog_import_state")
+        .update({ total_imported: importedSoFar })
+        .eq("source", SOURCE)
+        .lt("total_imported", importedSoFar);
+      if (reconciled.error) console.error("[catalog-sync:wikidata] import counter reconciliation failed", reconciled.error);
+      return NextResponse.json({
+        error: "Otra sincronización avanzó el checkpoint de Wikidata. El cursor de esta solicitud no puede sobrescribir el estado actual.",
+        code: "stale-checkpoint",
+        importedSoFar,
+      }, { status: 409 });
+    }
 
+    checkpointCommitted = true;
     return NextResponse.json({
       source: "Wikidata + imágenes de Wikimedia Commons con licencias reutilizables",
-      importedThisBatch: rows.length,
-      importedSoFar: state.total_imported + rows.length,
-      postersWithVerifiedLicense: rows.filter((row) => row.poster_url).length,
+      importedThisBatch,
+      updatedThisBatch,
+      processedThisBatch: safeRows.length,
+      skippedDuplicateTitles: rows.length - safeRows.length,
+      skippedMalformedThisBatch: wikidataPage.skippedInvalidCount,
+      importedSoFar,
+      postersWithVerifiedLicense: safeRows.filter((row) => row.poster_url).length,
       offset,
       nextOffset,
       complete,
       playback: "No se asignan vídeos: los derechos de exhibición se verifican por separado.",
     });
+    } finally {
+      if (!checkpointCommitted) {
+        const released = await db.from("catalog_import_state")
+          .update({ updated_at: new Date().toISOString() })
+          .eq("source", SOURCE)
+          .eq("updated_at", lockUntil);
+        if (released.error) {
+          console.error("[catalog-sync:wikidata] import lease release failed", released.error);
+        }
+      }
+    }
   } catch (error) {
     console.error("Open catalog sync failed", error);
     const detail = error instanceof Error ? error.message.slice(0, 280) : "Error de origen o base de datos";

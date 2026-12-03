@@ -3,6 +3,18 @@
 **Actualizado:** 2 de diciembre de 2026  
 **Objetivo:** preparar una primera publicación estable, segura y sin gastos nuevos. Este documento ordena el trabajo; no afirma que el sitio ya esté publicado ni que todos los contenidos tengan autorización.
 
+## Estado más reciente comprobado — 3 de diciembre de 2026
+
+- Rama de trabajo: `test/harden-librivox-response`; PR #56 continúa **abierta, sin fusionar y mergeable**.
+- Head actual: `dee72d56f3415a8ad741e72574c8423485358cca`.
+- GitHub Actions **NOIR VAULT CI #821 — SUCCESS** para ese head. Pasaron build/TypeScript, ESLint y las 13 suites automatizadas, incluida la nueva validación de respuestas de Wikimedia Commons.
+- El cambio más reciente limita a 8 segundos la consulta opcional de imágenes Commons. Una caída, timeout o respuesta malformada omite el póster y no detiene la importación de metadatos. Solo se aceptan URL HTTPS del host oficial de imágenes Wikimedia y licencias reutilizables reconocidas.
+- CI verde valida el código de la rama, no lo publica. No se ha creado un deployment desde este head y no se ha fusionado PR #56.
+- Producción Vercel, DNS, secretos, datos/esquema/políticas de Supabase, SMTP y pagos permanecen sin cambios; no hubo gasto ni importación real.
+- Siguiente puerta externa: conectar el repositorio a Netlify Free desde la cuenta del propietario y compartir el hostname HTTPS asignado. Después se configuran URL canónica y callbacks de Supabase y se realizan pruebas reales de correo, cuentas y reproducción.
+- La definición de salida permanece igual: **preparada para publicación, pendiente de validación externa**. No marcar como publicada ni terminada hasta cerrar las pruebas de la sección 6.
+
+
 ## 1. Decisión de producto para la primera publicación
 
 NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción de contenidos con fuentes y permisos comprobados. La primera versión debe priorizar estabilidad y claridad sobre el tamaño anunciado del catálogo.
@@ -208,3 +220,104 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - Repetición independiente de la suite LibriVox en Node.js 22: **7 pruebas aprobadas, 0 fallidas**.
 - Se volvió a consultar el deployment de staging: sigue `READY` y corresponde exactamente al head SHA de la PR. La consulta de errores de ejecución de Vercel para la última hora no encontró errores.
 - La PR #56 permanece abierta y sin fusionar hasta disponer de CI verificable. Producción, DNS, secretos, base de datos productiva y pagos permanecen sin cambios.
+
+
+## Revisión de Supabase Auth y RLS — 2 de diciembre de 2026
+
+- El proyecto conectado está `ACTIVE_HEALTHY`, se creó el 23 de noviembre de 2026, está en región `us-west-2`, usa PostgreSQL 17.12.0.000 y pertenece a una organización con plan `free`.
+- Supabase publicó el 3 de junio de 2026 una restricción: los proyectos Free nuevos que usan el SMTP predeterminado no pueden personalizar plantillas Auth. Este proyecto fue creado después de esa fecha. Por tanto, la instrucción anterior de cambiar la plantilla `Confirm signup` no es aplicable mientras permanezca el SMTP predeterminado.
+- La ruta de callback existente admite el enlace estándar de Supabase/PKCE (`code`) y el flujo diferido (`token_hash`). El último solo puede usarse cuando el propietario configura un SMTP propio y puede editar la plantilla. Se actualizó `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md` para explicar las dos rutas y no pedir una acción imposible en el SMTP predeterminado Free.
+- El mensaje del login ahora recomienda intentar iniciar sesión cuando un enlace no se puede verificar o ya fue usado; solo si la cuenta sigue sin confirmar debe solicitarse otro correo.
+- El propietario todavía debe fijar el Site URL y Redirect URLs del hostname HTTPS definitivo. No se ha cambiado el panel de Auth ni se ha configurado un SMTP externo.
+- Auditoría de solo lectura: las 7 tablas públicas revisadas tienen RLS activado. Las políticas de `movies` aplican restricciones RLS de tipo `RESTRICTIVE` para exigir base y evidencia de derechos comerciales a material con medios para usuarios anónimos y autenticados (con excepción del administrador). Biblioteca, progreso y perfil tienen condiciones de propiedad por `auth.uid()`; no se modificó ninguna política ni grant.
+- Supabase Advisors: una advertencia de seguridad por protección contra contraseñas filtradas desactivada y cuatro avisos informativos de índices no usados. No se modificó la configuración ni se eliminaron índices; revisar la disponibilidad de la protección sin comprar un plan.
+- Las tablas consultadas y el catálogo siguen respondiendo por Data API. La comprobación de RLS es de configuración; no sustituye las pruebas de recorrido con dos cuentas reales distintas.
+
+## Correcciones adicionales de UX y documentación — 2 de diciembre de 2026
+
+- Se actualizó la guía de correo para distinguir el SMTP predeterminado Free del uso opcional de un SMTP propio. No se ha seleccionado ni conectado proveedor externo.
+- Se aclaró que la confirmación diferida mediante `token_hash` depende de una plantilla editable; con el SMTP predeterminado se conserva el enlace estándar `{{ .ConfirmationURL }}` y se debe probar el callback PKCE y el inicio de sesión.
+- El login ofrece una salida comprensible cuando un enlace fue consumido o venció: intentar iniciar sesión y pedir otro enlace solo si la cuenta continúa pendiente.
+- Cambios hechos en la rama de PR #56; falta desplegar y comprobar el nuevo head antes de considerar esta revisión cerrada.
+- La restricción económica continúa vigente: ningún SMTP de pago, ampliación Supabase, almacenamiento, upgrade, dominio o cobro se activa sin presupuesto y autorización explícita.
+
+
+## Revisión de CodeRabbit y tolerancia a registros LibriVox defectuosos — 2 de diciembre de 2026
+
+- CodeRabbit señaló que una entrada inválida individual dentro de una página de LibriVox podía detener la importación y dejar el cursor en el mismo offset. Se confirmó el caso y se corrigió en `lib/librivox-import-response.ts` y `app/api/catalog/sync/route.ts`.
+- La respuesta ahora conserva por separado los objetos de audiolibro válidos, el total bruto de entradas devueltas y la cantidad descartada por formato inválido.
+- El cursor `next_offset` y el indicador de fin de importación usan el total bruto recibido del proveedor; los registros válidos se procesan normalmente, mientras que nulos, primitivas y arrays defectuosos no bloquean los lotes posteriores.
+- La ruta también ignora autores malformados dentro de la ficha sin hacer fallar el lote.
+- JSON inválido, payload sin objeto raíz o `books` ausente/no-array continúan fallando de forma segura; no se confunden con una página final vacía.
+- Pruebas locales de la suite LibriVox con Node.js 22: **8/8 aprobadas**.
+- Vista de staging del código corregido: https://noir-vault-ozo435nla-cruzgalindocamiloandres574-8998.vercel.app, deployment `dpl_J8sfGKJboJ9qaGYk4uZSJ2YkczsG`, commit de código `4267329c05b10417b0b8d1b76fa9327feb09b913`, estado `READY`.
+- Build: Next.js compiló correctamente; lint y comprobación de tipos completados; **29/29 páginas** generadas y funciones serverless listas.
+- Smoke HTTP: home, login, registro y confirmación 200; catálogo general y películas 200; página 999 retorna lista vacía 200; GET de sincronización sin secreto 401; Checkout sigue cerrado 503 por falta de Supabase aislado.
+- La URL protegida de staging conserva SSO. La regla de ignorar builds automáticos de Git se restauró a `exit 0` tras crear la vista.
+- GitHub Actions aún no presenta una ejecución ni un estado de workflow asociado al head actualizado. El resultado de Vercel no se presenta como check de Actions.
+- No se ejecutó importación real de LibriVox ni se escribió en Supabase. No hubo cambios en Producción, DNS, secretos o pagos.
+
+## Cierre de revisión #56 — 3 de diciembre de 2026
+
+- Head de código validado: `c25e9771432aee758d04121c1d0323de23b338d6`.
+- GitHub Actions **NOIR VAULT CI #775** terminó en `success`: build y tipos, lint, guardia de Stripe de pruebas y todas las pruebas configuradas, incluida la suite LibriVox.
+- La guía de Supabase Auth ahora limita el SMTP predeterminado a pruebas controladas con direcciones de miembros del equipo. El registro público queda bloqueado hasta configurar y probar un método de correo apto para producción.
+- El importador LibriVox conserva el cursor cuando una respuesta JSON válida trae registros, pero ninguno produce una ficha importable. La excepción se lanza antes de actualizar `catalog_import_state`; un reintento autorizado vuelve al mismo offset. Una lista vacía real sigue cerrando el lote final.
+- Vercel staging: deployment `dpl_6vWbucpVEiJov2dED4mYj3UHGZKw`, estado `READY`, URL https://noir-vault-icxzcxpde-cruzgalindocamiloandres574-8998.vercel.app. Compilación de Next.js correcta, lint/tipos, 29/29 páginas y funciones serverless.
+- Smoke tests HTTP en staging: home, login, registro y confirmación 200; catálogo general y películas 200; página 999 vacía 200; GET LibriVox sin secreto 401; Checkout 503 fail-closed porque no hay backend aislado de pagos configurado.
+- `robots.txt` y `sitemap.xml` responden 200, pero siguen usando el host Vercel heredado. Corregirlos únicamente después de que el propietario conecte Netlify y confirme el hostname definitivo.
+- La URL de staging conserva SSO. Se restauró `commandForIgnoringBuildStep=exit 0` tras crear el deployment puntual.
+- No se ejecutó importación LibriVox, no se escribió en Supabase, no se probaron correos con destinatarios reales y no se hizo prueba de reproducción Android. No se cambiaron Producción, DNS, claves, pagos o datos.
+- La PR #56 continúa abierta y sin fusionar; las observaciones nuevas de CodeRabbit ya fueron tratadas, pero aún no se ha publicado una nueva revisión del bot sobre el último SHA.
+
+## Recuperación administrada del importador y callbacks de hosting — 3 de diciembre de 2026
+
+- Se añadió una recuperación explícita para las páginas LibriVox no vacías que no producen ninguna ficha importable. La respuesta HTTP 409 informa el offset bloqueado y el siguiente offset sugerido, sin escribir fichas ni avanzar el cursor.
+- El panel de administración muestra un botón independiente para saltar ese lote. Requiere confirmación explícita y envía el offset siguiente; el resto de lotes continúa desde allí.
+- El parámetro `offset` solo se acepta en una solicitud POST con sesión administradora verificada. Las llamadas de Cron/GET no pueden sobrescribir ni saltar el cursor. El offset debe ser un entero no negativo y seguro.
+- Se añadieron pruebas para offsets válidos, negativos, decimales, notación científica, valores inseguros y rechazo de llamadas no administrativas.
+- La primera CI (#780) detectó que el botón de importación normal pasaba el evento del clic a una función opcionalmente parametrizada. Se corrigió a `onClick={() => void syncAudiobooks()}`; el último commit de código es `7d1b6eaafc6a0c808455d5f6c1c59354d806b4cf`. CI #783 está en curso; no declarar el cambio aprobado hasta su resultado final.
+- Se corrigieron las guías de Netlify/Supabase para permitir ambos callbacks exactos en Redirect URLs: `/auth/confirm` (usado actualmente por registro y reenvío) y `/auth/callback` (ruta conservada para OAuth/compatibilidad). El hostname final se configurará cuando Netlify esté conectado.
+- Estas acciones solo modifican código y documentación en la rama de PR #56. No ejecutan importaciones, no escriben en Supabase, no cambian DNS, producción, secretos o pagos.
+
+## CI #784 y staging actualizado — 3 de diciembre de 2026
+
+- Commit validado: `13fc12d533f6c59e2dc874e431fbe2626451a680`.
+- GitHub Actions **NOIR VAULT CI #784** finalizó en `success`: instalación, build/TypeScript, ESLint y todas las suites configuradas, incluida la suite de recuperación LibriVox.
+- Vercel staging deployment: `dpl_DqaXz3N4kPWv27LQY6J7HVagJ1Qy`, estado `READY`, URL https://noir-vault-r27bc7pax-cruzgalindocamiloandres574-8998.vercel.app. Corresponde al SHA anterior y conserva SSO de Preview.
+- Build de staging: Next.js 15.5.29, compilación correcta, comprobación de tipos/lint y 29/29 páginas estáticas; funciones serverless creadas.
+- Smoke tests HTTP en esa vista: home, login, registro y confirmación 200; catálogo general 200 (352 fichas, 20 en la primera página); página 999 200 con 0 resultados; filtro de películas 200 (144 fichas, 20 en primera página).
+- Las rutas de importación LibriVox por GET sin secreto, con y sin parámetro `offset`, devuelven 401. Checkout sigue en 503 fail-closed porque no existe un entorno Supabase aislado de pagos configurado.
+- Logs de runtime Vercel filtrados por `error` y `fatal` durante los últimos 30 minutos: no se encontraron registros.
+- `robots.txt` y `sitemap.xml` responden 200, pero todavía contienen el hostname Vercel anterior `noir-vault-psi.vercel.app`. Se actualizarán únicamente después de que el propietario conecte Netlify y confirme el hostname final.
+- La recuperación de offset sigue limitada a POST con sesión administradora; Cron/GET no puede sobrescribir el cursor. No se ejecutó ninguna importación real ni se escribieron datos en Supabase.
+- No se realizaron pruebas reales de correo, OAuth, reproducción de medios, administrador en navegador Android ni dos cuentas distintas. Los smoke tests son HTTP y no demuestran hidratación JavaScript ni playback.
+- No se modificaron Producción, DNS, claves, configuración privada de Supabase, SMTP ni pagos. El proyecto Vercel mantiene la regla de builds automáticos ignorados restaurada a `exit 0` tras el despliegue puntual.
+
+## Deduplicación por título, CI #792 y staging actualizado — 3 de diciembre de 2026
+
+- Auditoría de solo lectura del esquema Supabase: `public.movies` tiene un índice único global `movies_title_unique_idx`; `catalog_source` no tiene índice único. Un registro con el mismo título de otra fuente podía hacer fallar un lote LibriVox y dejar su cursor sin avanzar.
+- Se incorporó `lib/catalog-import-dedupe.ts` con filtros específicos para ambas fuentes:
+  - LibriVox comprueba URL de origen y título ya existentes y elimina títulos/URLs repetidos en el lote antes de insertar.
+  - La inserción LibriVox usa `ON CONFLICT (title) DO NOTHING` y cuenta las filas realmente insertadas; las colisiones concurrentes no bloquean el cursor.
+  - Wikidata permite refrescar una ficha cuando el título pertenece al mismo QID, pero omite títulos que ya pertenecen a otra fuente/QID.
+- Se agregaron siete pruebas de deduplicación y un paso dedicado en GitHub Actions. La documentación de desarrollo incluye el comando `npm run test:catalog-import-dedupe`.
+- GitHub Actions **NOIR VAULT CI #792** terminó en `success` para el head `f2de675b3dd07ddf3c1931c7f810d05c6222212f`: build/TypeScript, ESLint y todas las suites, incluidas LibriVox y deduplicación por título.
+- Vercel staging actualizado: deployment `dpl_4rJaPixYcinFEuxZcVLzZ2qqh56L`, estado `READY`, URL https://noir-vault-lac3xzho1-cruzgalindocamiloandres574-8998.vercel.app; Next.js 15.5.29, 29/29 páginas y funciones serverless.
+- Smoke HTTP: home/login/registro/confirmación 200; catálogo general 352 fichas; películas 144 (3 con medios internos reconocidos, 16 externas); audiolibros 3, todos externos; filtro interno 175 y externo 51; página 999 vacía 200; GET LibriVox sin secreto 401; Checkout 503 fail-closed.
+- Runtime logs de Vercel filtrados por errores/fatales en los últimos 30 minutos: sin registros.
+- `robots.txt` y sitemap continúan usando el valor de `NEXT_PUBLIC_SITE_URL` configurado en este staging, el hostname Vercel heredado. Las rutas ya leen esa variable; definir el hostname correcto en Netlify resolverá la canonical sin editar código ni utilizar URLs temporales.
+- La protección SSO sigue activa en Preview. La regla de compilación automática ignorada por Git se restauró a `exit 0` después del despliegue puntual.
+- No se ejecutaron importaciones reales ni escrituras de base de datos. La consulta a índices, políticas y estructura fue solo lectura; no se alteraron políticas, índices, usuarios, datos, producción, DNS, secretos, SMTP o pagos.
+- La validación HTTP no incluye sesión real de administrador, confirmación de correo real, reproducción multimedia en Android ni pruebas con dos cuentas. El catálogo API y la CI no sustituyen esas pruebas.
+
+
+## Endurecimiento de Wikimedia Commons — CI #821
+
+- Se creó `lib/commons-image-response.ts` para validar la estructura de la respuesta, el título de archivo, el dominio y los campos de licencia/crédito.
+- Solo se acepta una miniatura HTTPS del hostname exacto `upload.wikimedia.org`, sin credenciales, puerto ni fragmento, y con ruta bajo `/wikipedia/`.
+- Se consideran únicamente etiquetas reconocidas de CC0, dominio público y CC BY / CC BY-SA. Etiquetas desconocidas o restrictivas se omiten; la aceptación automática de la etiqueta sigue sin ser una certificación de derechos territoriales o comerciales en Colombia.
+- `fetchCommonsImages` tiene timeout de 8 segundos y maneja fallos HTTP, timeout, JSON inválido y payload inesperado como ausencia opcional de póster. La importación Wikidata puede continuar con sus fichas de metadatos.
+- Se añadieron cinco pruebas automatizadas y el paso `test:commons-image-response` a GitHub Actions.
+- CI #821 finalizó en `success` para `dee72d56f3415a8ad741e72574c8423485358cca`: build, TypeScript, ESLint y las 13 suites pasaron.
+- No se ejecutó ninguna importación, no se escribió en Supabase, no se desplegó esta rama y no se fusionó la PR.

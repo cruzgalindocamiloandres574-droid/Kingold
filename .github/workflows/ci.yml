@@ -6,13 +6,11 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "supabase/**"
   pull_request:
     branches: [main]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "supabase/**"
 
 # Keep only the newest validation run for the same branch.
 concurrency:
@@ -54,3 +52,33 @@ jobs:
 
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
+
+      - name: Test LibriVox import response validation
+        run: npm run test:librivox-import
+
+      - name: Test cross-source catalog title deduplication
+        run: npm run test:catalog-import-dedupe
+
+      - name: Test malformed Wikidata import responses
+        run: npm run test:wikidata-import
+
+      - name: Test Wikimedia Commons image response validation
+        run: npm run test:commons-image-response
+
+      - name: Test Wikidata image metadata preservation
+        run: npm run test:wikidata-image-metadata
+
+      - name: Test bounded Wikidata recovery offsets
+        run: npm run test:wikidata-import-offset
+
+      - name: Test catalog import lease
+        run: npm run test:catalog-import-lock
+
+      - name: Test catalog sync request method authorization
+        run: npm run test:catalog-sync-method
+
+      - name: Test same-origin browser write protection
+        run: npm run test:same-origin-write
+
+      - name: Test exact Creative Commons license links
+        run: npm run test:license-url

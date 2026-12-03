@@ -2,10 +2,14 @@ import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { getStripeTestConfig } from "@/lib/stripe-test-config";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
 
 export const runtime = "nodejs";
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (!isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json({ error: "La solicitud de facturación debe proceder de NOIR VAULT." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const stripeConfig = getStripeTestConfig();
     if (!stripeConfig) {

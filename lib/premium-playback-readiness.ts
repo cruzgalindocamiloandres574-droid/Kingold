@@ -1,5 +1,5 @@
-import { getSafeExternalEmbedUrl } from "./safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url";
+import { getSafeExternalEmbedUrl } from "./safe-external-embed.ts";
+import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url.ts";
 
 type PremiumMediaCandidate = {
   video_url?: unknown;

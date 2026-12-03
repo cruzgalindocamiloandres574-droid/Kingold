@@ -26,6 +26,8 @@ export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
  const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[syncBusy,setSyncBusy]=useState(false);
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
+ const [librivoxRecoveryOffset,setLibrivoxRecoveryOffset]=useState<{blockedOffset:number;nextOffset:number}|null>(null);
+ const [wikidataRecoveryOffset,setWikidataRecoveryOffset]=useState<{blockedOffset:number;nextOffset:number}|null>(null);
  const [catalogPage,setCatalogPage]=useState(1),[catalogTotal,setCatalogTotal]=useState(0),[premiumUpdatingId,setPremiumUpdatingId]=useState<string|null>(null);
  const load=useCallback(async()=>{if(!supabase){setMessage("Falta conexión con Supabase.");return}const {data:{user}}=await supabase.auth.getUser();if(!user){setAllowed(false);setMessage("Inicia sesión con una cuenta administradora.");return}const {data:p,error:pe}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();if(pe||p?.role!=="admin"){setAllowed(false);setMessage("Esta cuenta no tiene permisos de administración.");return}setAllowed(true);const [listResult,countResults]=await Promise.all([supabase.from("movies").select("id,title,synopsis,genre,release_year,status,published,content_type,requires_premium,content_metadata,video_url,fallback_video_url,audio_url,audio_tracks",{count:"exact"}).order("created_at",{ascending:false}).range((catalogPage-1)*PAGE_SIZE,catalogPage*PAGE_SIZE-1),Promise.all(sectionTargets.map((section)=>supabase.from("movies").select("id",{count:"exact",head:true}).eq("published",true).eq("content_type",section.value)))]);if(listResult.error){setMessage(listResult.error.message);return}const countError=countResults.find((result)=>result.error);if(countError?.error){setMessage("No se pudieron actualizar las metas por sección: "+countError.error.message);return}setMovies(listResult.data||[]);setCatalogTotal(listResult.count||0);setSectionCounts(sectionTargets.map((section,index)=>({...section,count:countResults[index].count||0})));setMessage("Panel conectado. Los cambios y los contadores se consultan directamente en Supabase.")},[supabase,catalogPage]);
  useEffect(()=>{void load()},[load]);
@@ -188,23 +190,37 @@ export default function AdminPage(){
   if(error){setMessage("No se pudo cambiar el acceso Premium: "+error.message);return}
   await load();
  }
- async function syncCatalog(){
+ async function syncCatalog(startOffset?:number,expectedOffset?:number){
   if(!supabase||syncBusy)return;
   setSyncBusy(true);
   setMessage("Importando el siguiente lote de fichas de películas…");
   try{
-   const response=await fetch("/api/catalog/sync",{method:"POST"});
+   const recoveryQuery=startOffset!==undefined&&expectedOffset!==undefined
+    ? "?offset="+encodeURIComponent(String(startOffset))+"&expected_offset="+encodeURIComponent(String(expectedOffset))
+    : "";
+   const response=await fetch("/api/catalog/sync"+recoveryQuery,{method:"POST"});
    const data=await response.json().catch(()=>({}));
-   if(!response.ok){setMessage(data.error||"No se pudo iniciar la importación.");return}
+   if(!response.ok){
+    const nextOffset=data?.recovery?.nextOffset;
+    const blockedOffset=data?.recovery?.offset;
+    if(response.status===409&&data?.code==="stale-checkpoint"){
+     setWikidataRecoveryOffset(null);
+    }else if(response.status===409&&data?.code==="invalid-provider-page"&&Number.isSafeInteger(blockedOffset)&&blockedOffset>=0&&Number.isSafeInteger(nextOffset)&&nextOffset>blockedOffset){
+     setWikidataRecoveryOffset({blockedOffset,nextOffset});
+    }
+    setMessage(data.error||"No se pudo iniciar la importación.");
+    return;
+   }
+   setWikidataRecoveryOffset(null);
    setMessage(data.complete
-    ? `Importación completada: ${data.importedSoFar||0} fichas procesadas.`
-    : `Lote importado: ${data.importedThisBatch||0} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`);
+    ? `Importación completada: ${data.importedSoFar||0} fichas en catálogo.`
+    : `Lote procesado: ${data.importedThisBatch||0} nuevas${data.updatedThisBatch?` · ${data.updatedThisBatch} actualizadas`:""} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`);
    await load();
   }catch{
    setMessage("No pudimos conectar con el importador. Comprueba la conexión e inténtalo de nuevo.");
   }finally{setSyncBusy(false)}
  }
- async function syncAudiobooks(){
+ async function syncAudiobooks(startOffset?:number,expectedOffset?:number){
   if(!supabase||syncBusy)return;
   setSyncBusy(true);
   const maxBatches=5;
@@ -213,9 +229,22 @@ export default function AdminPage(){
   try{
    for(let batch=0;batch<maxBatches;batch++){
     setMessage("Consultando LibriVox · lote "+(batch+1)+" de "+maxBatches+"…");
-    const response=await fetch("/api/catalog/sync?source=librivox",{method:"POST"});
+    const recoveryQuery=batch===0&&startOffset!==undefined&&expectedOffset!==undefined
+     ? "&offset="+encodeURIComponent(String(startOffset))+"&expected_offset="+encodeURIComponent(String(expectedOffset))
+     : "";
+    const response=await fetch("/api/catalog/sync?source=librivox"+recoveryQuery,{method:"POST"});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.detail||data.error||"No se pudo importar LibriVox.");
+    if(!response.ok){
+     const nextOffset=data?.recovery?.nextOffset;
+     const blockedOffset=data?.recovery?.offset;
+     if(response.status===409&&data?.code==="stale-checkpoint"){
+      setLibrivoxRecoveryOffset(null);
+     }else if(response.status===409&&Number.isSafeInteger(blockedOffset)&&blockedOffset>=0&&Number.isSafeInteger(nextOffset)&&nextOffset>blockedOffset){
+      setLibrivoxRecoveryOffset({blockedOffset,nextOffset});
+     }
+     throw new Error(data.detail||data.error||"No se pudo importar LibriVox.");
+    }
+    if(batch===0)setLibrivoxRecoveryOffset(null);
     batches++;
     fetched+=Number(data.fetchedThisBatch)||0;
     imported+=Number(data.importedThisBatch)||0;
@@ -247,9 +276,17 @@ export default function AdminPage(){
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2>
   <p style={{opacity:.8}}>El importador automático actual añade fichas de cine desde Wikidata y Wikimedia Commons. Series, anime, manga, podcasts, audiolibros y conciertos se registran con tipo, fuente, créditos y permisos. El contenido solo se activa al disponer de una fuente multimedia o lectora autorizada.</p>
-  <button className="btn" type="button" onClick={syncCatalog} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
+  {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
+   <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
+   <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
+  </div>}
   <p style={{opacity:.75,fontSize:12,marginTop:14}}>LibriVox aporta audiolibros grabados por voluntarios. El importador registra fichas y enlaces oficiales; la reproducción dentro de NOIR permanece desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación. LibriVox declara sus grabaciones de dominio público en Estados Unidos, pero advierte que pueden no serlo en otros países.</p>
-  <button className="btn" type="button" onClick={syncAudiobooks} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
+  {librivoxRecoveryOffset!==null&&<div style={{marginTop:12}}>
+   <p style={{opacity:.8,fontSize:12}}>LibriVox devolvió una página sin fichas importables. El cursor se conservó. El salto solo estará disponible mientras el checkpoint original siga vigente; si otra sincronización avanza, deberás actualizar el panel.</p>
+   <button className="btn" type="button" onClick={()=>{const recovery=librivoxRecoveryOffset;if(recovery&&window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+recovery.nextOffset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
+  </div>}
  </section>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Meta por sección</h2>

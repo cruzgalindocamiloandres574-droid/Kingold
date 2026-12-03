@@ -2,6 +2,7 @@ import Image from "next/image";
 import {createClient} from "@/lib/supabase/server";
 import {redirect} from "next/navigation";
 import Link from "next/link";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 
 const labels:Record<string,string> = {
   active:"Activa",
@@ -34,7 +35,17 @@ export default async function Account() {
   const movieById = new Map((progressMovies || []).map((movie) => [movie.id,movie]));
   const continueWatching = (progressRows || []).flatMap((item) => {
     const movie = movieById.get(item.movie_id);
-    if (!movie || movie.status !== "available" || (!movie.video_url && !movie.fallback_video_url && !movie.audio_url && !(Array.isArray(movie.audio_tracks) && movie.audio_tracks.length))) return [];
+    if (!movie || movie.status !== "available") return [];
+    const hasSafeMedia = Boolean(
+      getSafeVideoUrl(movie.video_url)
+      || getSafeVideoUrl(movie.fallback_video_url)
+      || getSafeAudioUrl(movie.audio_url)
+      || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((track) => {
+        if (!track || typeof track !== "object" || Array.isArray(track)) return false;
+        return Boolean(getSafeAudioUrl((track as Record<string, unknown>).url));
+      }))
+    );
+    if (!hasSafeMedia) return [];
     return [{ ...item, movie }];
   });
 
