@@ -97,7 +97,7 @@ SELECT
 
 ## Cómo se decidirá la reconciliación
 
-- Si `catalog_import_state` no existe y el historial remoto ya contiene `20261125021940` o una versión posterior, **no** se debe intentar aplicar silenciosamente la nueva migración antigua `20261125021939`. Hay que preparar una migración correctiva nueva con una versión posterior, después de confirmar qué objetos existen.
+- La versión `20261125021939` se conserva como archivo local de compatibilidad, pero ahora es un marcador sin cambios (`SELECT 1`). La creación inicial vive en `20261125021940`; la corrección de avance es `20261203160000_reconcile_catalog_import_state.sql`, ordenada después de las demás migraciones. Si el historial remoto ya contiene `20261125021940` o una versión posterior, esa corrección futura es la que repara una tabla ausente/incompleta, una vez revisadas las columnas y los datos.
 - Si la tabla existe, se comparan sus cinco columnas, RLS, políticas y permisos. La mera existencia de la tabla no prueba que coincida con el contrato de la aplicación.
 - Para `20261128161224`, se verifican por separado las cuatro columnas de audio y la función calculada `public.has_playable_audio_track(public.movies)`; que las columnas existan no prueba que la función esté creada ni que PostgREST la haya recargado.
 - No se debe usar `supabase migration repair`, `supabase db push`, `ALTER TABLE`, `CREATE POLICY` ni otras operaciones de escritura hasta revisar los resultados y aprobar un plan específico.
