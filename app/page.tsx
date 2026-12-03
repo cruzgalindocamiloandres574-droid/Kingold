@@ -7,6 +7,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getLicenseUrl } from "@/lib/license-url";
+import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -266,7 +267,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     credit: String(movie.credit || ""),
     sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
     audioTracks,
-    subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
+    subtitleTracks: normalizeSafeSubtitleTracks(movie.subtitle_tracks),
     audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
     audioChapters: parseAudioChapters(metadata),
     hasLatinSpanish: Boolean(movie.has_latin_spanish),
