@@ -48,7 +48,7 @@ $migration$;
 -- PostgREST computed field: usable in filters and OR expressions without
 -- returning the underlying track URLs as a separate catalogue field.
 -- SECURITY INVOKER keeps row/column permissions and RLS in the caller context.
-CREATE OR REPLACE FUNCTION public.has_playable_audio_track(movie_row public.movies)
+CREATE OR REPLACE FUNCTION public.has_playable_audio_track(public.movies)
 RETURNS boolean
 LANGUAGE sql
 IMMUTABLE
@@ -59,7 +59,7 @@ AS $function$
     SELECT 1
     FROM jsonb_array_elements(
       CASE
-        WHEN jsonb_typeof((movie_row).audio_tracks) = 'array'
+        WHEN jsonb_typeof(($1).audio_tracks) = 'array'
           THEN (movie_row).audio_tracks
         ELSE '[]'::jsonb
       END
