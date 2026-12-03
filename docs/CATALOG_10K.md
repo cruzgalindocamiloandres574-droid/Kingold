@@ -103,13 +103,19 @@ El catálogo de metadatos no concede derechos. Para que un título pase de
 La importación masiva no asigna `video_url`: ese paso queda siempre bajo
 revisión humana.
 
-## Estado del importador web (`/api/catalog/sync`)
+## Importador web (`/api/catalog/sync`)
 
 Durante la verificación se detectó que la consulta SPARQL del importador web
-(actualmente sobre `query.wikidata.org`) devuelve hoy 0 resultados: el filtro
+(actualmente sobre `query.wikidata.org`) devolvía 0 resultados: el filtro
 `FILTER(LANG(?filmLabel) IN ("es","en"))` sobre la variable que alimenta el
 `SERVICE wikibase:label` ya no produce enlaces tras la evolución del servicio.
-El resultado práctico es que cada lote importa 0 fichas y marca la importación
-como completada. Este script resuelve la necesidad de escala; restaurar el
-importador web (migrándolo a la misma consulta keyset sobre QLever) queda como
-trabajo pendiente recomendado.
+
+El importador web fue reparado y ahora usa la misma estrategia verificada del
+script: endpoint público QLever, paginación keyset numérica y enriquecimiento
+por lote con `VALUES` (fecha, descripción, géneros y pósters de Commons con
+licencia reutilizable). Su estado vive en `catalog_import_state` con la clave
+`wikidata_qlever` (nueva clave para no chocar con el estado antiguo). Cada
+invocación (POST de administrador o cron diario) importa un lote de 200 fichas;
+basta repetirla hasta llegar al objetivo. El script masivo y el importador web
+comparten la deduplicación por `wikidata_id`, por lo que pueden alternarse sin
+crear duplicados.

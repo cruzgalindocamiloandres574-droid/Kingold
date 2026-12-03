@@ -5,20 +5,77 @@ import { createClient as createSessionClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"; // Stable endpoint for this aggregate query while the QLever v2 migration is validated.
+const QLEVER_ENDPOINT = "https://qlever.cs.uni-freiburg.de/api/wikidata";
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
-const BATCH_SIZE = 20;
-const SOURCE = "wikidata";
+const BATCH_SIZE = 200;
+const ENRICH_CHUNK_SIZE = 100;
+// New state key: next_offset now tracks the last numeric Q-id (keyset pagination),
+// not the old row offset, so the previous 'wikidata' state must not be reused.
+const SOURCE = "wikidata_qlever";
+
+const SPARQL_PREFIXES = `PREFIX wdt: <http://www.wikidata.org/prop/direct/>
+PREFIX wd: <http://www.wikidata.org/entity/>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <http://schema.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+`;
 
 type Binding = { value: string; "xml:lang"?: string };
-type WikidataFilm = {
-  film: Binding;
-  filmLabel: Binding;
-  filmDescription?: Binding;
-  releaseDate?: Binding;
-  genres?: Binding;
-  imageSample?: Binding;
-};
+type WikidataBinding = Record<string, Binding>;
+
+function sparqlPageQuery(afterNum: number) {
+  return SPARQL_PREFIXES + `
+SELECT ?film ?filmLabel ?num WHERE {
+  ?film wdt:P31 wd:Q11424 ;
+        rdfs:label ?filmLabel .
+  FILTER(LANG(?filmLabel) = "es")
+  BIND(xsd:integer(STRAFTER(STR(?film), "entity/Q")) AS ?num)
+  FILTER(?num > ${afterNum})
+}
+ORDER BY ?num
+LIMIT ${BATCH_SIZE}`;
+}
+
+function sparqlEnrichQuery(ids: string[]) {
+  return SPARQL_PREFIXES + `
+SELECT ?film ?date ?desc ?genreLabel WHERE {
+  VALUES ?film { ${ids.map((id) => "wd:" + id).join(" ")} }
+  OPTIONAL { ?film wdt:P577 ?date. }
+  OPTIONAL { ?film schema:description ?desc. FILTER(LANG(?desc) = "es") }
+  OPTIONAL {
+    ?film wdt:P136 ?genre.
+    ?genre rdfs:label ?genreLabel.
+    FILTER(LANG(?genreLabel) = "es" || LANG(?genreLabel) = "en")
+  }
+}`;
+}
+
+function sparqlImageQuery(ids: string[]) {
+  return SPARQL_PREFIXES + `
+SELECT ?film ?image WHERE {
+  VALUES ?film { ${ids.map((id) => "wd:" + id).join(" ")} }
+  OPTIONAL { ?film wdt:P18 ?image. }
+}`;
+}
+
+async function qleverQuery(query: string) {
+  const response = await fetch(QLEVER_ENDPOINT, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/sparql-query",
+      "Accept": "application/sparql-results+json",
+      "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)",
+    },
+    body: query,
+    cache: "no-store",
+    signal: AbortSignal.timeout(28000),
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
+    throw new Error(`QLever query failed: ${response.status}${detail ? " · " + detail : ""}`);
+  }
+  return response.json();
+}
 
 function safeText(value?: string) {
   return (value || "")
@@ -56,7 +113,7 @@ async function fetchCommonsImages(titles: string[]) {
     prop: "imageinfo",
     iiprop: "url|extmetadata",
     iiurlwidth: "500",
-    titles: titles.join("|"),
+    titles: titles.slice(0, 50).join("|"),
   });
   const response = await fetch(COMMONS_API + "?" + params.toString(), {
     headers: { "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)" },
@@ -278,6 +335,11 @@ async function runCatalogSync(request: NextRequest) {
     if (requestedSource !== SOURCE) {
       return NextResponse.json({ error: "Fuente de importación no reconocida." }, { status: 400 });
     }
+    const seed = await db.from("catalog_import_state").upsert(
+      { source: SOURCE, next_offset: 0, completed: false, total_imported: 0 },
+      { onConflict: "source", ignoreDuplicates: true },
+    );
+    if (seed.error) throw seed.error;
     const { data: state, error: stateError } = await db
       .from("catalog_import_state")
       .select("next_offset,completed,total_imported")
@@ -295,75 +357,76 @@ async function runCatalogSync(request: NextRequest) {
       });
     }
 
-    const urlPage = new URL(request.url).searchParams.get("page");
-    const requestedPage = urlPage ? Number(urlPage) : null;
-    const offset = requestedPage && Number.isFinite(requestedPage)
-      ? Math.max(0, Math.min(399960, (Math.max(1, Math.floor(requestedPage)) - 1) * BATCH_SIZE))
-      : state.next_offset;
-
-    const sparql = `
-      SELECT ?film ?filmLabel ?filmDescription
-        (SAMPLE(?date) AS ?releaseDate)
-        (GROUP_CONCAT(DISTINCT STR(?genreLabel); SEPARATOR = ", ") AS ?genres)
-        (SAMPLE(?image) AS ?imageSample)
-      WHERE {
-        ?film wdt:P31 wd:Q11424.
-        OPTIONAL { ?film wdt:P577 ?date. }
-        OPTIONAL { ?film wdt:P18 ?image. }
-        OPTIONAL {
-          ?film wdt:P136 ?genre.
-          ?genre rdfs:label ?genreLabel.
-          FILTER(LANG(?genreLabel) = "es" || LANG(?genreLabel) = "en")
-        }
-        SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
-        # Do not import entities that have no real Spanish or English title.
-        FILTER(LANG(?filmLabel) IN ("es", "en"))
-      }
-      GROUP BY ?film ?filmLabel ?filmDescription
-      ORDER BY ?film
-      LIMIT ${BATCH_SIZE} OFFSET ${offset}
-    `;
-
-    const response = await fetch(WIKIDATA_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Accept": "application/sparql-results+json",
-        "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)",
-      },
-      body: new URLSearchParams({ query: sparql }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(28000),
-    });
-    if (!response.ok) {
-      const responseDetail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
-      throw new Error(`Wikidata query failed: ${response.status}${responseDetail ? " · " + responseDetail : ""}`);
+    // Keyset pagination over the numeric Q-id: exact coverage without OFFSET rescans.
+    // Verified against the public QLever endpoint (~0.1-2 s per 200-row page).
+    const afterNum = Math.max(0, Number(state.next_offset) || 0);
+    const json = await qleverQuery(sparqlPageQuery(afterNum));
+    const pageBindings = (json.results?.bindings || []) as WikidataBinding[];
+    const entries = new Map<string, { num: number; title: string }>();
+    for (const binding of pageBindings) {
+      const qid = binding.film?.value?.split("/").pop() || "";
+      const num = Number(binding.num?.value);
+      const title = safeText(binding.filmLabel?.value);
+      // Do not import unlabelled Wikidata entities.
+      if (!qid || !Number.isFinite(num) || !title || /^Q[0-9]+$/i.test(title)) continue;
+      if (!entries.has(qid)) entries.set(qid, { num, title });
     }
 
-    const json = await response.json();
-    const bindings = (json.results?.bindings || []) as WikidataFilm[];
-    const fileTitles = bindings
-      .map((item) => item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null)
+    const ids = [...entries.keys()];
+    const meta = new Map<string, { dates: string[]; descriptions: Set<string>; genres: Set<string> }>();
+    for (let i = 0; i < ids.length; i += ENRICH_CHUNK_SIZE) {
+      const chunk = ids.slice(i, i + ENRICH_CHUNK_SIZE);
+      const enriched = await qleverQuery(sparqlEnrichQuery(chunk));
+      for (const binding of (enriched.results?.bindings || []) as WikidataBinding[]) {
+        const qid = binding.film?.value?.split("/").pop();
+        if (!qid) continue;
+        const entry = meta.get(qid) || { dates: [], descriptions: new Set<string>(), genres: new Set<string>() };
+        if (binding.date?.value) entry.dates.push(binding.date.value);
+        if (binding.desc?.value) {
+          const description = safeText(binding.desc.value);
+          if (description) entry.descriptions.add(description);
+        }
+        if (binding.genreLabel?.value) {
+          const genre = safeText(binding.genreLabel.value);
+          if (genre && !/^Q[0-9]+$/i.test(genre)) entry.genres.add(genre);
+        }
+        meta.set(qid, entry);
+      }
+    }
+
+    const imageJson = await qleverQuery(sparqlImageQuery(ids));
+    const imagesByQid = new Map<string, string>();
+    for (const binding of (imageJson.results?.bindings || []) as WikidataBinding[]) {
+      const qid = binding.film?.value?.split("/").pop();
+      const image = binding.image?.value;
+      if (qid && image && !imagesByQid.has(qid)) imagesByQid.set(qid, image);
+    }
+    const fileTitles = [...imagesByQid.values()]
+      .map((url) => commonsFileTitle(url))
       .filter((value): value is string => Boolean(value));
-    const images = await fetchCommonsImages(fileTitles);
+    const commons = await fetchCommonsImages(fileTitles);
+    const images = new Map<string, { url: string; license: string; credit: string }>();
+    for (const [qid, url] of imagesByQid) {
+      const fileTitle = commonsFileTitle(url);
+      const image = fileTitle ? commons.get(fileTitle) : undefined;
+      if (image) images.set(qid, image);
+    }
 
     const today = new Date().toISOString().slice(0, 10);
-    const rows = bindings.flatMap((item) => {
-      const qid = item.film.value.split("/").pop() || "";
-      const title = safeText(item.filmLabel.value);
-      const genre = safeText(item.genres?.value) || "Cine";
-      // Do not publish unlabelled Wikidata entities or adult-film records.
-      if (!title || /^Q[0-9]+$/i.test(title)) return [];
+    const rows = [...entries.entries()].flatMap(([qid, entry]) => {
+      const info = meta.get(qid);
+      const dates = (info?.dates || []).map((value) => value.slice(0, 10)).sort();
+      const releaseDate = dates[0] || null;
+      const genre = info?.genres && info.genres.size ? [...info.genres].join(", ") : "Cine";
+      // Do not publish adult-film records.
       if (/pornographic film|cine pornográfico/i.test(genre)) return [];
 
-      const fileTitle = item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null;
-      const image = fileTitle ? images.get(fileTitle) : undefined;
-      const releaseDate = item.releaseDate?.value?.slice(0, 10) || null;
+      const image = images.get(qid);
       const releaseYear = releaseDate ? Number(releaseDate.slice(0, 4)) || null : null;
       return [{
         wikidata_id: qid,
-        title,
-        synopsis: safeText(item.filmDescription?.value) || null,
+        title: entry.title,
+        synopsis: info?.descriptions && info.descriptions.size ? [...info.descriptions][0] : null,
         genre,
         release_year: releaseYear,
         release_date: releaseDate,
@@ -390,8 +453,11 @@ async function runCatalogSync(request: NextRequest) {
       if (error) throw error;
     }
 
-    const nextOffset = offset + bindings.length;
-    const complete = bindings.length < BATCH_SIZE;
+    const lastNum = entries.size
+      ? [...entries.values()][entries.size - 1].num
+      : afterNum;
+    const nextOffset = lastNum;
+    const complete = pageBindings.length < BATCH_SIZE;
     const { error: updateError } = await db
       .from("catalog_import_state")
       .update({
@@ -404,11 +470,11 @@ async function runCatalogSync(request: NextRequest) {
     if (updateError) throw updateError;
 
     return NextResponse.json({
-      source: "Wikidata + imágenes de Wikimedia Commons con licencias reutilizables",
+      source: "Wikidata (QLever) + imágenes de Wikimedia Commons con licencias reutilizables",
       importedThisBatch: rows.length,
       importedSoFar: state.total_imported + rows.length,
       postersWithVerifiedLicense: rows.filter((row) => row.poster_url).length,
-      offset,
+      offset: afterNum,
       nextOffset,
       complete,
       playback: "No se asignan vídeos: los derechos de exhibición se verifican por separado.",
