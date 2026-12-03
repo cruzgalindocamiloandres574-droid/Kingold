@@ -267,3 +267,17 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - La primera CI (#780) detectó que el botón de importación normal pasaba el evento del clic a una función opcionalmente parametrizada. Se corrigió a `onClick={() => void syncAudiobooks()}`; el último commit de código es `7d1b6eaafc6a0c808455d5f6c1c59354d806b4cf`. CI #783 está en curso; no declarar el cambio aprobado hasta su resultado final.
 - Se corrigieron las guías de Netlify/Supabase para permitir ambos callbacks exactos en Redirect URLs: `/auth/confirm` (usado actualmente por registro y reenvío) y `/auth/callback` (ruta conservada para OAuth/compatibilidad). El hostname final se configurará cuando Netlify esté conectado.
 - Estas acciones solo modifican código y documentación en la rama de PR #56. No ejecutan importaciones, no escriben en Supabase, no cambian DNS, producción, secretos o pagos.
+
+## CI #784 y staging actualizado — 3 de diciembre de 2026
+
+- Commit validado: `13fc12d533f6c59e2dc874e431fbe2626451a680`.
+- GitHub Actions **NOIR VAULT CI #784** finalizó en `success`: instalación, build/TypeScript, ESLint y todas las suites configuradas, incluida la suite de recuperación LibriVox.
+- Vercel staging deployment: `dpl_DqaXz3N4kPWv27LQY6J7HVagJ1Qy`, estado `READY`, URL https://noir-vault-r27bc7pax-cruzgalindocamiloandres574-8998.vercel.app. Corresponde al SHA anterior y conserva SSO de Preview.
+- Build de staging: Next.js 15.5.29, compilación correcta, comprobación de tipos/lint y 29/29 páginas estáticas; funciones serverless creadas.
+- Smoke tests HTTP en esa vista: home, login, registro y confirmación 200; catálogo general 200 (352 fichas, 20 en la primera página); página 999 200 con 0 resultados; filtro de películas 200 (144 fichas, 20 en primera página).
+- Las rutas de importación LibriVox por GET sin secreto, con y sin parámetro `offset`, devuelven 401. Checkout sigue en 503 fail-closed porque no existe un entorno Supabase aislado de pagos configurado.
+- Logs de runtime Vercel filtrados por `error` y `fatal` durante los últimos 30 minutos: no se encontraron registros.
+- `robots.txt` y `sitemap.xml` responden 200, pero todavía contienen el hostname Vercel anterior `noir-vault-psi.vercel.app`. Se actualizarán únicamente después de que el propietario conecte Netlify y confirme el hostname final.
+- La recuperación de offset sigue limitada a POST con sesión administradora; Cron/GET no puede sobrescribir el cursor. No se ejecutó ninguna importación real ni se escribieron datos en Supabase.
+- No se realizaron pruebas reales de correo, OAuth, reproducción de medios, administrador en navegador Android ni dos cuentas distintas. Los smoke tests son HTTP y no demuestran hidratación JavaScript ni playback.
+- No se modificaron Producción, DNS, claves, configuración privada de Supabase, SMTP ni pagos. El proyecto Vercel mantiene la regla de builds automáticos ignorados restaurada a `exit 0` tras el despliegue puntual.
