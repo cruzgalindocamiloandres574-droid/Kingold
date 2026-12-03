@@ -49,7 +49,6 @@ export async function GET() {
   return NextResponse.json({
     ready: readiness.count > 0,
     stripeConfigured: Boolean(getStripeTestConfig()),
-    premiumContentCount: readiness.count,
     message: readiness.count > 0 ? "El catálogo Premium tiene contenido listo." : "No hay contenido Premium con fuente y derechos comerciales verificados.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
