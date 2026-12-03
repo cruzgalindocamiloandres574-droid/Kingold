@@ -66,17 +66,19 @@ export function filterWikidataRowsWithoutTitleConflicts<T extends WikidataCatalo
   }
 
   const seenTitles = new Set<string>();
+  const seenQids = new Set<string>();
   const accepted: T[] = [];
   for (const row of candidates) {
     const title = row.title.trim();
     const qid = row.wikidata_id.trim();
-    if (!title || !qid || seenTitles.has(title)) continue;
+    if (!title || !qid || seenTitles.has(title) || seenQids.has(qid)) continue;
 
     if (titleOwners.has(title) && titleOwners.get(title) !== qid) {
       continue;
     }
 
     seenTitles.add(title);
+    seenQids.add(qid);
     accepted.push(row);
   }
 
