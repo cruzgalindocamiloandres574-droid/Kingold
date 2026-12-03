@@ -5,6 +5,7 @@ import {
   formatLibriVoxHttpError,
   LIBRIVOX_IMPORT_BATCH_SIZE,
   parseLibriVoxBooks,
+  parseLibriVoxOffsetOverride,
 } from "./librivox-import-response.ts";
 
 test("uses a conservative batch size below the provider maximum", () => {
@@ -88,6 +89,28 @@ test("does not mark a short malformed-only page complete", () => {
 test("allows an empty final page and a page with at least one importable row", () => {
   assert.doesNotThrow(() => assertLibriVoxPageHasImportableEntries(0, 0));
   assert.doesNotThrow(() => assertLibriVoxPageHasImportableEntries(6, 1));
+});
+
+test("allows an admin POST to request a safe non-negative LibriVox offset", () => {
+  assert.deepEqual(parseLibriVoxOffsetOverride("0", true), { ok: true, offset: 0 });
+  assert.deepEqual(parseLibriVoxOffsetOverride("100", true), { ok: true, offset: 100 });
+});
+
+test("does not allow Cron or non-admin requests to override the LibriVox offset", () => {
+  assert.deepEqual(parseLibriVoxOffsetOverride("100", false), {
+    ok: false,
+    reason: "admin-post-required",
+  });
+  assert.deepEqual(parseLibriVoxOffsetOverride(null, false), { ok: true, offset: null });
+});
+
+test("rejects malformed, negative, decimal, scientific and unsafe LibriVox offsets", () => {
+  for (const raw of ["", "-1", "1.5", "1e3", "01", "9007199254740992"]) {
+    assert.deepEqual(parseLibriVoxOffsetOverride(raw, true), {
+      ok: false,
+      reason: "invalid-offset",
+    });
+  }
 });
 
 test("formats provider errors without control characters and caps diagnostic detail", () => {
