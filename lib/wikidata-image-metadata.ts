@@ -12,6 +12,11 @@ export type WikidataImageMetadata = {
   credit: string;
 };
 
+/**
+ * Optional Commons lookups must never erase verified metadata already stored
+ * for the same Wikidata entity. A newly validated image replaces old metadata;
+ * otherwise the prior values are retained, including after provider failures.
+ */
 export function buildWikidataImageMetadata(
   qid: string,
   image: CommonsImage | undefined,
