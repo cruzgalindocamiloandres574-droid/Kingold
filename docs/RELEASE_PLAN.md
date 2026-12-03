@@ -417,3 +417,19 @@ La prueba `scripts/test-initial-migration-order.sh` ejecuta en una base PostgreS
 **GitHub Actions NOIR VAULT CI #869 — SUCCESS** para el head `c1f658469fd199b0ae24462bcbf4990441738fd2`: build/TypeScript, prueba ampliada de migraciones, prueba SQL del filtro de audio, integración HTTP PostgREST, ESLint y todas las suites automatizadas pasaron. La base fue temporal de CI; no se conectó al proyecto Supabase.
 
 **Pendiente remoto:** el acceso de lectura al historial de migraciones de Supabase continúa denegado por permisos. Por tanto, aún no se sabe si el proyecto remoto ya aplicó alguna de estas versiones o si requiere reconciliación del ledger. No aplicar migraciones remotas ni ejecutar un push de esquema hasta confirmar ese historial. No hubo despliegue, fusión, escrituras de producción, cambios de DNS/secrets/SMTP/pagos ni gastos.
+
+## Cadena SQL completa y tabla de checkpoints faltante — CI #872 — 3 de diciembre de 2026
+
+La auditoría encontró que el repositorio concedía permisos y definía políticas para `public.catalog_import_state` en `20261125021940_secure_catalog_import_admin_policies.sql`, pero no contenía la migración de creación de la tabla. Se añadió `20261125021939_create_catalog_import_state.sql` justo antes de esa política.
+
+La tabla crea un checkpoint por proveedor (`source` PK, `next_offset`, `completed`, `total_imported`, `updated_at` nullable para representar ausencia de lease), activa RLS, retira permisos de `anon` y roles de navegador, y concede privilegios completos solo a `service_role`. La migración inmediatamente posterior conserva la lectura/actualización administrativa mediante sus grants y políticas RLS existentes.
+
+Se amplió `scripts/test-initial-migration-order.sh` para ejecutar **todos** los archivos `*.sql` de `supabase/migrations` en orden lexicográfico, en una base temporal PostgreSQL 17. Las comprobaciones finales abarcan:
+- Las 15 columnas de suscripciones, incluidos los campos Mercado Pago y cancelación; `updated_at` con NOT NULL/default; RLS y política propia.
+- La tabla de checkpoints, sus cinco columnas, RLS y las dos políticas admin; acceso denegado a `anon`, permisos de SELECT/UPDATE para `authenticated` y privilegios server-only para `service_role`.
+- Checkout attempts/attempt_id y RLS; biblioteca de usuario y RLS.
+- Campos de audio y función calculada; política final de derechos comerciales; índices y privilegios limitados del webhook sobre `profiles.id`.
+
+**GitHub Actions NOIR VAULT CI #872 — SUCCESS** para `5b3d98668768afa9ff603440308103b91853d23d`: la cadena SQL completa se ejecutó sin errores, y pasaron build/TypeScript, pruebas de PostgreSQL y PostgREST, ESLint y las demás suites automatizadas. Se usó solo PostgreSQL desechable de CI; no se conectó a Supabase.
+
+**Bloqueo remoto intacto:** el historial real de migraciones de Supabase no se puede leer con los permisos actuales. La nueva migración `20261125021939` debe reconciliarse contra ese ledger antes de cualquier aplicación remota, especialmente porque la secuencia remota podría haber avanzado ya más allá de `20261125021940`. No ejecutar migraciones a ciegas. No se fusionó ni desplegó el PR y no hubo cambios de producción ni gastos.
