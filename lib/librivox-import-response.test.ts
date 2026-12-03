@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   assertLibriVoxPageHasImportableEntries,
   formatLibriVoxHttpError,
+  isCurrentLibriVoxCheckpoint,
+  isValidLibriVoxRecoveryTarget,
   LIBRIVOX_IMPORT_BATCH_SIZE,
   parseLibriVoxBooks,
   parseLibriVoxOffsetOverride,
@@ -122,4 +124,20 @@ test("formats provider errors without control characters and caps diagnostic det
   const longBody = "x".repeat(500);
   const result = formatLibriVoxHttpError(400, longBody);
   assert.equal(result.length, "LibriVox API status 400 · ".length + 240);
+});
+
+
+test("a LibriVox recovery is valid only while the original checkpoint is still pending", () => {
+  assert.equal(isCurrentLibriVoxCheckpoint(100, false, 100), true);
+  assert.equal(isCurrentLibriVoxCheckpoint(200, false, 100), false);
+  assert.equal(isCurrentLibriVoxCheckpoint(100, true, 100), false);
+  assert.equal(isCurrentLibriVoxCheckpoint(-1, false, -1), false);
+});
+
+test("a LibriVox recovery target can skip only one non-empty provider page", () => {
+  assert.equal(isValidLibriVoxRecoveryTarget(100, 0), true);
+  assert.equal(isValidLibriVoxRecoveryTarget(175, 100), true);
+  assert.equal(isValidLibriVoxRecoveryTarget(100, 100), false);
+  assert.equal(isValidLibriVoxRecoveryTarget(250, 100), false);
+  assert.equal(isValidLibriVoxRecoveryTarget(-1, 0), false);
 });
