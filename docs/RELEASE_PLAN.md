@@ -600,3 +600,16 @@ Conclusión: la cifra `status='available'` representa una ficha que puede abrir 
 Los nuevos validadores están limitados deliberadamente a las rutas internas existentes. Para añadir otro proveedor de subtítulos, primero debe crearse un adaptador de servidor revisado; no se permiten URLs de subtítulos arbitrarias desde la base de datos.
 
 La CI usa exclusivamente PostgreSQL efímero y no realiza consultas ni escrituras en la base alojada. El commit no despliega ni fusiona la rama. No se cambió Supabase, Auth, pagos, DNS, SMTP o secretos. Gasto: $0.
+
+
+## Bloqueo explícito del despliegue web hasta aplicar migraciones remotas — lectura 3 de diciembre de 2026
+
+Una consulta SQL de solo lectura confirma de nuevo en el proyecto remoto:
+- `public.has_playable_audio_track(public.movies)` todavía no existe.
+- `public.catalog_import_state` sí existe.
+- El ledger remoto contiene 32 migraciones y termina en `20261201213157`.
+- Los checkpoints permanecen en LibriVox `next_offset=0,total_imported=0` y Wikidata `next_offset=200`.
+
+El endpoint `app/api/catalog/route.ts` filtra los medios internos y calcula contadores mediante el campo calculado `has_playable_audio_track`. Hasta que la migración que crea esa función y las otras tres migraciones pendientes se apliquen correctamente, publicar este código contra el Supabase remoto actual puede hacer que las consultas del catálogo fallen y devuelvan HTTP 500. Por tanto, la secuencia segura es: revisar el dry-run de las cuatro migraciones; obtener autorización; aplicar primero las migraciones; verificar función, permisos y checkpoints; solo después publicar el código web.
+
+**No se intentó el despliegue ni se ejecutó ningún cambio remoto.** El PR continúa abierto y sin fusionar.
