@@ -566,3 +566,23 @@ Se volvió a consultar el informe de Supabase: continúa el aviso `auth_leaked_p
 No se eliminan los cuatro índices no usados: aún no hay suficiente carga real de producción para concluir que sean prescindibles. Tampoco se cambian ajustes de Auth. Se recomienda mantener contraseñas robustas y llevar esta limitación al checklist de seguridad previo al lanzamiento.
 
 La documentación del proyecto se actualizó después de CI #897; el commit nuevo es únicamente documental, por lo que el código validado no cambió. No hubo escrituras en Supabase, cambios de plan, despliegue, fusión, DNS, SMTP, secretos ni pagos. Gasto: $0.
+
+
+## Auditoría de disponibilidad real del catálogo — lectura Supabase — 3 de diciembre de 2026
+
+Se volvió a consultar la tabla `public.movies` en modo solo lectura. Resultado actual:
+
+- **385 fichas** en total; 381 publicadas.
+- **151 películas**, de las cuales 23 tienen `status='available'`, pero solo **4** tienen un `video_url` o `fallback_video_url`.
+- 136 cortometrajes; 124 tienen URL de vídeo.
+- 49 documentales; 45 tienen URL de vídeo.
+- 13 series; 11 tienen URL de vídeo.
+- 23 fichas de anime, 6 podcasts, 3 audiolibros, 2 conciertos y 2 mangas.
+- **0** filas tienen `audio_url` y **0** tienen `audio_tracks` no vacías.
+- Solo **1** fila tiene una pista estructurada en `subtitle_tracks`.
+- 215 fichas tienen póster.
+- 47 fichas tienen el indicador `has_latin_spanish`: 23 anime, 14 películas, 8 documentales y 2 cortos. Las 23 de anime y las 14 películas solo tienen fuente/lector externo y no tienen archivo de vídeo/audio interno; las otras 10 sí tienen vídeo. El indicador puede describir una pista disponible en el proveedor externo, pero no prueba reproducción dentro de NOIR VAULT.
+- 164 fichas cumplen la consulta de metadatos estructurados que exige simultáneamente permiso comercial marcado, base de reutilización, URL de licencia, página de origen y fecha de revisión. Ese resultado es únicamente una comprobación de campos; **no certifica derechos territoriales, titularidad, traducción, música, doblaje, subtítulos ni permiso de streaming para Colombia**.
+- Se observaron dos podcasts con el indicador de metadata `direct_playback_enabled=true` a pesar de tener `playback_mode='external_link_only'`; la aplicación no los considera medios internos porque no tienen `audio_url` ni `audio_tracks`. Deben reconciliarse los marcadores cuando se autorice una limpieza de datos.
+
+Conclusión: la cifra `status='available'` representa una ficha que puede abrir su fuente oficial, no necesariamente un archivo reproducible dentro del player. El catálogo está muy cargado hacia cortos; no alcanza aún el objetivo de largometrajes ni ofrece reproducción de audio interna o subtítulos suficientes. No se modificaron filas. Antes de activar un título para streaming deben validarse individualmente licencia, evidencia, archivo, códec, disponibilidad, audio, subtítulos y derechos en Colombia.
