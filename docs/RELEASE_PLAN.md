@@ -445,3 +445,17 @@ Se corrigió la estrategia anterior para no depender de una migración nueva fec
 Esta estrategia aborda ambos escenarios sin reescribir el ledger remoto: instalación nueva (la tabla se crea antes de la política) y proyecto existente donde la versión antigua pudo estar registrada (se usa la nueva versión posterior). Aún debe leerse el ledger remoto para confirmar qué archivos ya figuran aplicados. No ejecutar ningún cambio remoto ni despliegue hasta esa comprobación.
 
 **Sin cambios remotos:** no se aplicaron migraciones, no se escribieron datos, no se tocó Producción, DNS, secretos, SMTP ni pagos. Gasto: $0.
+
+### Resultado de la reconciliación forward-only — CI #878 SUCCESS — 3 de diciembre de 2026
+
+La corrección de orden y su migración futura pasaron GitHub Actions **NOIR VAULT CI #878** para el árbol `c4019a8775fab6d9f12ad4fa58363f9d442c97cc`.
+
+- Se aplicaron todas las migraciones versionadas en orden lexicográfico sobre PostgreSQL 17 temporal.
+- Se comprobó la ruta de instalación inicial donde `20261125021940` crea la tabla antes de sus políticas.
+- Se eliminó y reconstruyó la tabla con `20261203160000` para simular una base donde la migración antigua ya figura aplicada pero falta el objeto.
+- Se probó una tabla parcial preexistente con `source` y checkpoints: la migración futura la completó, preservó el offset `42`, el total `7` y el timestamp original, y se ejecutó dos veces sin fallar.
+- Pasaron build/TypeScript, SQL de audio, HTTP PostgREST, ESLint y todas las suites automatizadas.
+
+La migración `20261125021939` quedó como marcador inocuo para compatibilidad de historial. La reparación activa es `20261203160000`, ordenada después de las migraciones existentes.
+
+**Pendiente externo:** el ledger real de Supabase sigue bloqueado por permisos de lectura. La cadena y los escenarios de reconciliación están probados en PostgreSQL temporal, pero no confirman qué versiones figuran en el proyecto remoto. No se aplicó la reparación a Supabase, no se ejecutó `db push` ni `migration repair`, no se desplegó ni fusionó y no hubo gasto.
