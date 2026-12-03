@@ -58,3 +58,6 @@ jobs:
 
       - name: Test cross-source catalog title deduplication
         run: npm run test:catalog-import-dedupe
+
+      - name: Test malformed Wikidata import responses
+        run: npm run test:wikidata-import
