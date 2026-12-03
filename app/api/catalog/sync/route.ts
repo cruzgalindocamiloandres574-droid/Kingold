@@ -5,6 +5,7 @@ import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurr
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { parseCommonsImageResponse } from "@/lib/commons-image-response";
+import { buildWikidataImageMetadata } from "@/lib/wikidata-image-metadata";
 import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
 import { isSameOriginWrite } from "@/lib/same-origin-write";
 
@@ -524,7 +525,26 @@ async function runCatalogSync(request: NextRequest) {
     const fileTitles = bindings
       .map((item) => item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null)
       .filter((value): value is string => Boolean(value));
-    const images = await fetchCommonsImages(fileTitles);
+    const requestedQids = [...new Set(bindings
+      .map((item) => item.film.value.split("/").pop() || "")
+      .filter((qid) => /^Q[1-9][0-9]*$/i.test(qid)))];
+    const [images, existingQidResult] = await Promise.all([
+      fetchCommonsImages(fileTitles),
+      requestedQids.length
+        ? db.from("movies")
+          .select("wikidata_id,poster_url,license,credit")
+          .in("wikidata_id", requestedQids)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (existingQidResult.error) throw existingQidResult.error;
+    const existingByQid = new Map(
+      (existingQidResult.data || []).map((row: {
+        wikidata_id: string;
+        poster_url: string | null;
+        license: string | null;
+        credit: string | null;
+      }) => [row.wikidata_id, row]),
+    );
 
     const today = new Date().toISOString().slice(0, 10);
     const rows = bindings.flatMap((item) => {
@@ -538,6 +558,7 @@ async function runCatalogSync(request: NextRequest) {
 
       const fileTitle = item.imageSample?.value ? commonsFileTitle(item.imageSample.value) : null;
       const image = fileTitle ? images.get(fileTitle) : undefined;
+      const imageMetadata = buildWikidataImageMetadata(qid, image, existingByQid.get(qid));
       const releaseDate = item.releaseDate?.value?.slice(0, 10) || null;
       const releaseYear = releaseDate ? Number(releaseDate.slice(0, 4)) || null : null;
       return [{
@@ -547,12 +568,8 @@ async function runCatalogSync(request: NextRequest) {
         genre,
         release_year: releaseYear,
         release_date: releaseDate,
-        poster_url: image?.url || null,
+        ...imageMetadata,
         creator: "Información de Wikidata",
-        license: image ? `Datos estructurados: CC0; imagen: ${image.license}` : "Datos estructurados: CC0",
-        credit: image
-          ? `Datos: Wikidata (${qid}); imagen: ${image.credit} — Wikimedia Commons`
-          : `Datos: Wikidata (${qid})`,
         catalog_source: `https://www.wikidata.org/wiki/${qid}`,
         content_metadata: {
           catalog_availability: releaseDate && releaseDate > today ? "upcoming" : "source_pending",
@@ -574,11 +591,7 @@ async function runCatalogSync(request: NextRequest) {
         skipped: rows.length - safeRows.length,
       });
     }
-    const qidRows = safeRows.length
-      ? await db.from("movies").select("wikidata_id").in("wikidata_id", safeRows.map((row) => row.wikidata_id))
-      : { data: [], error: null };
-    if (qidRows.error) throw qidRows.error;
-    const existingQids = new Set((qidRows.data || []).map((row: { wikidata_id: string }) => row.wikidata_id));
+    const existingQids = new Set(existingByQid.keys());
     const importedThisBatch = safeRows.filter((row) => !existingQids.has(row.wikidata_id)).length;
     const updatedThisBatch = safeRows.length - importedThisBatch;
 
