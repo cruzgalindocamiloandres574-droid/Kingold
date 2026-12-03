@@ -12,6 +12,7 @@
     "test:auth-redirect": "node --experimental-strip-types --test lib/supabase/safe-redirect.test.ts",
     "test:safe-external-embed": "node --experimental-strip-types --test lib/safe-external-embed.test.ts",
     "test:safe-media-url": "node --experimental-strip-types --test lib/safe-media-url.test.ts",
+    "test:safe-audio-chapters": "node --experimental-strip-types --test lib/safe-audio-chapters.test.ts",
     "test:safe-subtitle-track": "node --experimental-strip-types --test lib/safe-subtitle-track.test.ts",
     "test:safe-external-page-url": "node --experimental-strip-types --test lib/safe-external-page-url.test.ts",
     "test:premium-playback-readiness": "node --experimental-strip-types --test lib/premium-playback-readiness.test.ts",
