@@ -50,6 +50,7 @@ create policy "Progress select own" on public.watch_progress for select to authe
 create policy "Progress insert own" on public.watch_progress for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "Progress update own" on public.watch_progress for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "Progress delete own" on public.watch_progress for delete to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "Users can view own subscription" on public.subscriptions;
 create policy "Subscriptions select own" on public.subscriptions for select to authenticated using ((select auth.uid()) = user_id);
 grant usage on schema public to anon, authenticated;
 grant select on public.movies to anon, authenticated;
