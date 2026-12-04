@@ -58,6 +58,31 @@ while IFS= read -r migration; do
   psql "$test_database_url" -v ON_ERROR_STOP=1 -f "$migration"
 done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | LC_ALL=C sort)
 
+# Recreate the legacy duplicate index and verify the forward cleanup preserves
+# the primary-key constraint while removing only the redundant index.
+psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
+  'CREATE UNIQUE INDEX catalog_import_state_source_uidx ON public.catalog_import_state(source);'
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261204025301_remove_duplicate_catalog_import_state_source_index.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $index_cleanup$
+BEGIN
+  IF to_regclass('public.catalog_import_state_source_uidx') IS NOT NULL THEN
+    RAISE EXCEPTION 'Redundant importer unique index was not removed';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.catalog_import_state'::regclass
+      AND conname = 'catalog_import_state_pkey'
+      AND contype = 'p'
+  ) THEN
+    RAISE EXCEPTION 'Importer checkpoint primary key must remain intact';
+  END IF;
+END;
+$index_cleanup$;
+SQL
+
 # Simulate a deployment whose historical policy migration is already recorded
 # but whose checkpoint table is absent. The forward-only repair must recreate it.
 psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
