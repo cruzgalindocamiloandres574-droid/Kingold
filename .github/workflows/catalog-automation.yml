@@ -13,10 +13,17 @@ name: NOIR VAULT catalog automation
 # y admite ejecución manual desde la pestaña Actions.
 
 on:
-  schedule:
-    - cron: "0 7 * * *"
+  # Escrituras al catálogo solo bajo lanzamiento manual y confirmación explícita.
   workflow_dispatch:
     inputs:
+      confirm_write:
+        description: "Confirmar que se autoriza escribir en el proyecto Supabase configurado"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
       target:
         description: "Total de fichas objetivo"
         required: false
@@ -24,7 +31,7 @@ on:
       skip_migration:
         description: "Omitir la migración (true/false)"
         required: false
-        default: "false"
+        default: "true"
 
 concurrency:
   group: noir-vault-catalog-automation
@@ -35,7 +42,7 @@ permissions:
 
 jobs:
   migrate:
-    if: ${{ github.event_name == 'schedule' || inputs.skip_migration != 'true' }}
+    if: ${{ inputs.confirm_write == 'yes' && inputs.skip_migration != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -49,12 +56,12 @@ jobs:
             echo "::error::Falta el secret SUPABASE_DB_URL (cadena de conexión Postgres de Supabase)."
             exit 1
           fi
-          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+          psql "$SUPABASE_DB_URL" --single-transaction -v ON_ERROR_STOP=1 \
             -f supabase/migrations/20261125021700_add_wikidata_id_and_catalog_import_state.sql
 
   import:
     needs: migrate
-    if: ${{ always() && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
+    if: ${{ always() && inputs.confirm_write == 'yes' && (needs.migrate.result == 'success' || needs.migrate.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
