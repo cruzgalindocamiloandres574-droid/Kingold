@@ -15,7 +15,8 @@ function hasUnresolvedRightsReview(candidate: PremiumMediaCandidate): boolean {
   const record = metadata as Record<string, unknown>;
   return ["rights_review_note", "commercial_reuse_review_note"].some((key) => {
     const note = record[key];
-    return typeof note === "string" && note.trim().length > 0;
+    if (note == null) return false;
+    return typeof note !== "string" || note.trim().length > 0;
   });
 }
 
