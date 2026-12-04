@@ -899,3 +899,49 @@ Se versionó una migración de endurecimiento `supabase/migrations/2026120419400
 - El commit siguiente actualizó documentación de auditoría; no cambió el código ni las migraciones ya validadas por el run #979.
 - **Supabase:** la ejecución de `apply_migration` para esta política fue denegada por permisos del conector. La migración está versionada y la prueba de CI pasa, pero no está aplicada a la base de producción compartida. La API staging aún puede mostrar los 68 títulos con notas de revisión. La aplicación en Supabase y la comprobación de que dichos títulos dejan de aparecer a usuarios no administradores siguen siendo gates abiertos.
 - No se desplegó código, no se modificaron datos, permisos de usuario, Auth, DNS, pagos o horarios de Cron.
+
+
+## Filtro de catálogo por notas de derechos y staging verificado — 4 de diciembre de 2026
+
+### Corrección de alcance del filtro
+
+La primera versión de la barrera de API ocultaba cualquier fila con `rights_review_note` o `commercial_reuse_review_note`, también cuando no tenía medios. La prueba en staging detectó que eso ocultaba indebidamente las 122 fichas de Wikidata `source_pending`, que solo contienen metadatos y no URL de reproducción. Se corrigió la condición: el API ahora permite una ficha si no contiene notas pendientes, **o** si no posee ninguna fuente multimedia reproducible (vídeo principal/alternativo, audio, pista de audio computada ni embed). Por tanto, solo se oculta a visitantes y miembros no administradores la ficha que reúne una nota pendiente y un medio interno/embebido. Los administradores pasan por la excepción de la aplicación después de leer su perfil propio con rol admin.
+
+La condición se aplica por igual a:
+- listado principal y totales;
+- filtros `playback=internal`, `external`, `pending` y `soon`;
+- contadores de resumen;
+- ficha individual por `id`.
+
+### CI y deployment de staging
+
+- Commit de la corrección: `a9619364bd329fa6fe4530f2e9d103e1bf2f4d82`.
+- GitHub Actions **NOIR VAULT CI #983**, run `47415159759`: **SUCCESS**. Build/TypeScript, cadena de migraciones con el nuevo caso RLS, Postgres/PostgREST, lint y todas las suites de medios, importadores, licencias y protección pasaron.
+- Vercel staging deployment: `dpl_7HRSnApknvcXyFXn1WHN9ty8Tonw`, estado **READY**, URL https://noir-vault-8o2ukokcq-cruzgalindocamiloandres574-8998.vercel.app. Next.js compiló, completó 29/29 páginas y preparó las funciones.
+- Alias `noir-vault-cruzgalindocamiloandres574-8998.vercel.app` y `noir-vault-git-main-cruzgalindocamiloandres574-8998.vercel.app` entregan el nuevo staging. El alias productivo `noir-vault-psi.vercel.app` sigue sirviendo el deployment viejo. No se promovió el build ni se asignó el alias de Production.
+
+### Smoke tests HTTP en el nuevo staging
+
+| Consulta | HTTP | Total |
+| --- | ---: | ---: |
+| Catálogo público completo | 200 | 284 |
+| Medios internos reproducibles | 200 | 107 |
+| Fichas externas con lector | 200 | 51 |
+| Fichas pendientes de fuente (solo metadatos) | 200 | 122 |
+| Fichas próximas | 200 | 4 |
+| Cortos con medios internos | 200 | 48 |
+
+La suma 107 + 51 + 122 + 4 = **284**. Disponible total: 158 (107 internos + 51 externos).
+
+Se recorrieron todas las páginas de los filtros: 6 páginas internas, 3 externas y 7 pendientes. Resultados comprobados:
+- **107/107** medios internos sin notas pendientes de derechos.
+- **51/51** enlaces externos siguen presentes; ninguno incluye vídeo, audio o embed interno.
+- **122/122** fichas pendientes conservan sus notas de que CC0 de Wikidata cubre solo los metadatos; **0/122** contiene URL de vídeo, respaldo, audio o embed.
+- Ficha individual de una película con nota de revisión pendiente devolvió cero resultados; ficha de una película con evidencia sin nota pendiente devolvió una ficha con medio interno.
+- Los filtros devolvieron los totales esperados y HTTP 200.
+
+### Limitación que continúa abierta: Supabase RLS
+
+El filtro anterior es una salvaguarda de **la API de la aplicación NOIR VAULT**, no reemplaza la política de base de datos. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` permanece en `main`, y su cadena completa pasa en CI #983, pero el conector Supabase rechaza `apply_migration`, `execute_sql`, `get_project` y `list_migrations` con `You do not have permission to perform this action`. No se ha podido aplicarla ni consultar el estado live. Como las 68 fichas de medios con notas todavía conservan `commercial_reuse_permitted=true`, la política RLS vigente puede seguir entregando esas filas mediante acceso directo a Supabase Data API. **No declarar el problema completamente resuelto ni publicar Production** hasta restaurar acceso de administración a Supabase, aplicar la migración y verificar el comportamiento con roles `anon`, `authenticated` y administrador en el proyecto real.
+
+Production permanece en el commit anterior `731e51c96796c1b05ff767847d18f33543789b79`, alias principal `https://noir-vault-psi.vercel.app`. No se ha hecho deploy ni cambio de alias en Production. No se alteraron datos, secretos, Cron, DNS, Auth o facturación.
