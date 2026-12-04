@@ -350,7 +350,7 @@ async function main() {
       // have inserted rows but failed before persisting its checkpoint.
       const { count, error: countError } = await db.from("movies")
         .select("wikidata_id", { count: "exact", head: true })
-        .not("wikidata_id", "is", null);
+        .contains("content_metadata", { catalog_provider: "wikidata" });
       if (countError) throw countError;
       const actualTotal = Number(count) || 0;
       const storedTotal = Number(state.total_imported) || 0;
