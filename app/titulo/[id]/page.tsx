@@ -3,6 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -55,29 +57,30 @@ function safeHttpsUrl(value: unknown) {
 }
 
 async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase
-      .from("movies")
-      .select(CATALOG_SELECT)
-      .eq("id", id)
-      .eq("published", true)
-      .maybeSingle();
-    return data ?? null;
-  } catch {
-    return null;
-  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("movies")
+    .select(CATALOG_SELECT)
+    .eq("id", id)
+    .eq("published", true)
+    .maybeSingle();
+  if (error) throw new Error("No se pudo consultar la ficha del catálogo.", { cause: error });
+  return data ?? null;
 }
 
 function hasPlayableMedia(movie: CatalogMovie) {
   const metadata = movie.content_metadata ?? {};
+  const validAudioTrack = Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((track) => {
+    if (!track || typeof track !== "object" || Array.isArray(track)) return false;
+    return Boolean(getSafeAudioUrl((track as Record<string, unknown>).url));
+  });
   return Boolean(
-    movie.video_url
-      || movie.fallback_video_url
-      || movie.audio_url
-      || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.length > 0)
-      || movie.reader_url
-      || safeHttpsUrl(metadata.external_embed_url),
+    getSafeVideoUrl(movie.video_url)
+      || getSafeVideoUrl(movie.fallback_video_url)
+      || getSafeAudioUrl(movie.audio_url)
+      || validAudioTrack
+      || safeHttpsUrl(movie.reader_url)
+      || getSafeExternalEmbedUrl(metadata.external_embed_url),
   );
 }
 
@@ -130,7 +133,7 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
   const subtitleCredit = typeof metadata.subtitle_credit === "string" ? metadata.subtitle_credit : null;
   const contentAdvisory = typeof metadata.content_advisory === "string" ? metadata.content_advisory : null;
   const ageGuidance = typeof metadata.age_guidance === "string" ? metadata.age_guidance : null;
-  const externalEmbedUrl = safeHttpsUrl(metadata.external_embed_url);
+  const externalEmbedUrl = getSafeExternalEmbedUrl(metadata.external_embed_url);
   const typeLabel = CONTENT_LABELS[movie.content_type || "movie"] || "Catálogo";
   const duration = movie.duration || (movie.runtime_minutes ? movie.runtime_minutes + " min" : null);
   const format = [
@@ -162,7 +165,7 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
         {movie.requires_premium && <span className="premium">MEMBRESÍA PREMIUM</span>}
         {movie.has_latin_spanish && <span>AUDIO LATINO VERIFICADO</span>}
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(180px, 280px) 1fr", gap: 32, marginTop: 28, alignItems: "start" }}>
+      <div className="titleDetailGrid">
         <div>
           {movie.poster_url ? (
             <Image src={movie.poster_url} alt={`Póster de ${movie.title}`} width={360} height={540} unoptimized style={{ width: "100%", height: "auto", borderRadius: 8 }} />
