@@ -61,7 +61,7 @@ done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | LC_
 # Recreate the legacy duplicate index and verify the forward cleanup preserves
 # the primary-key constraint while removing only the redundant index.
 psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
-  'CREATE UNIQUE INDEX catalog_import_state_source_uidx ON public.catalog_import_state(source);'
+  'CREATE UNIQUE INDEX IF NOT EXISTS catalog_import_state_source_uidx ON public.catalog_import_state(source);'
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261204025301_remove_duplicate_catalog_import_state_source_index.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
