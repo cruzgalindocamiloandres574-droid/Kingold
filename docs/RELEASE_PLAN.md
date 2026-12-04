@@ -126,7 +126,7 @@ No enviar claves, contraseñas, códigos de autenticación ni secretos por el ch
 
 ## 5. Cambios expresamente bloqueados hasta autorización
 
-- No fusionar PR #56 ni PR #57 automáticamente.
+- PR #56 ya está fusionada en `main`; no volver a fusionarla. No fusionar PR #57: está desactualizada y conserva observaciones sobre código anterior.
 - No promover Preview a Production ni cambiar el alias productivo.
 - No modificar DNS ni dominio personalizado.
 - No pausar ni cambiar los Cron activos sin una decisión explícita sobre sus efectos.
@@ -139,8 +139,8 @@ No enviar claves, contraseñas, códigos de autenticación ni secretos por el ch
 
 ## 6. Lista de cierre de publicación
 
-- [ ] PR #56 revisada, fusionada con aprobación expresa y sin observaciones críticas.
-- [ ] CI verde en el commit exacto de release.
+- [x] PR #56 revisada e integrada en `main` mediante squash; los hilos de revisión de la PR quedaron resueltos.
+- [x] CI verde en el commit integrado `c4ab97a` (run #977, todos los pasos aprobados).
 - [ ] Preview nueva compilada desde el mismo commit.
 - [ ] Callback y correo de Supabase probados desde Android.
 - [ ] Cuenta normal y cuenta administradora probadas; RLS y biblioteca aislada verificadas.
