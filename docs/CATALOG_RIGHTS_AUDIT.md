@@ -197,3 +197,50 @@ La base de datos también valida las altas y actualizaciones administrativas con
 ## Rendimiento de biblioteca
 
 Se añade un índice B-tree sobre `public.user_library(movie_id)` para cubrir la clave foránea hacia `movies(id)` y evitar búsquedas secuenciales al borrar o actualizar títulos referenciados. No se eliminan índices anteriores basándose únicamente en métricas de uso recientes.
+
+
+## Revisión transversal de medios, derechos y afirmaciones de idioma — 2026-12-04
+
+Esta medición amplía el alcance de la auditoría de 2026-11-28: en lugar de contar solo \`video_url IS NOT NULL\`, toma las filas publicadas con \`status = 'available'\` y busca URLs cuyo formato coincide con los validadores actuales del reproductor (vídeo MP4/WebM, audio admitido, pistas directas o embeds de proveedores aprobados). Es una comprobación estructural de URL, **no** una prueba de disponibilidad de red, decodificación real, autorización contractual ni alcance territorial.
+
+| Indicador | Resultado |
+| --- | ---: |
+| Fichas totales | 385 |
+| Fichas publicadas | 381 |
+| Fichas publicadas y marcadas \`available\` | 257 |
+| Fichas marcadas \`available\` con una fuente de formato compatible | 192 |
+| Filas con \`audio_url\` directo | 0 |
+| Filas con \`audio_tracks\` directas no vacías | 0 |
+| Marcas históricas \`has_latin_spanish = true\` | 47 |
+| Marcas históricas de Audio Latino con pista directa registrada | 0 |
+
+Los 192 registros con formato compatible se distribuyen así: conciertos 2, documentales 45, películas 4, series 12 y cortometrajes 129. Anime, manga, podcasts y audiolibros tienen páginas externas registradas, pero no una URL de reproductor interno compatible en esta medición.
+
+### Declaraciones de reutilización y revisión
+
+Entre las 192 filas con fuente de formato compatible:
+
+| Campo de metadatos | Filas |
+| --- | ---: |
+| \`commercial_reuse_permitted = true\` | 175 |
+| \`commercial_reuse_permitted = false\` | 0 |
+| Indicador de reutilización comercial ausente | 17 |
+| \`commercial_reuse_basis\` no vacío | 179 |
+| \`rights_checked_on\` presente | 188 |
+| \`audiovisual_rights_status\` presente | 0 |
+
+Estos campos recogen lo que el catálogo declara; no certifican que la copia, el doblaje, la banda sonora, los subtítulos, los intérpretes y las restauraciones estén despejados para streaming comercial en Colombia. No se cambió ningún permiso ni dato de derechos durante esta revisión.
+
+### Rectificación de Audio Latino en la interfaz
+
+Las 47 marcas históricas de \`has_latin_spanish\` no bastan para demostrar una pista de audio reproducible. La UI ahora separa:
+
+- **AUDIO LATINO VERIFICADO:** exige una pista directa de audio aceptada por el validador, un código regional latinoamericano explícito (por ejemplo, \`es-419\`, \`es-MX\` o \`es-CO\`) y \`verified = true\` en la pista.
+- **ESPAÑOL LATINO INDICADO POR FUENTE:** el código regional aparece en metadatos del proveedor, pero NOIR VAULT no tiene una pista directa verificada.
+- **AUDIO EN ESPAÑOL · VARIANTE POR CONFIRMAR:** la fuente declara únicamente \`es\` genérico, sin confirmar variante regional.
+
+El idioma \`es-ES\` no se cuenta como español latinoamericano y la etiqueta genérica \`es\` tampoco. La interfaz no transforma una página externa en una pista de audio interna. La base de datos permanece sin cambios: 0 URLs de audio y 0 pistas directas no vacías.
+
+### Regla operativa
+
+No habilitar el reproductor interno ni activar una suscripción de pago basándose únicamente en \`status = 'available'\`, \`reader_url\`, \`audio_languages\`, \`has_latin_spanish\` o una declaración de reutilización. Revisar la fuente exacta, que la URL responda y se decodifique en los dispositivos soportados, la cadena de derechos aplicable en Colombia y la pista regional de audio, antes de cambiar cualquier permiso. Mantener las fichas externas como enlaces de consulta mientras no exista una pista interna compatible y autorización demostrable.
