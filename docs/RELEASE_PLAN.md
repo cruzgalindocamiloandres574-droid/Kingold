@@ -889,3 +889,13 @@ La revisión de medios internos identificó **68 cortometrajes históricos** con
 Se versionó una migración de endurecimiento `supabase/migrations/20261204194000_require_resolved_media_rights_notes_for_playback.sql` que mantiene registros y privilegios de administración, pero retira fuentes multimedia a usuarios anon/autenticados no administradores mientras exista una nota pendiente en `rights_review_note` o `commercial_reuse_review_note`. La regla también exige fundamento de licencia, fundamento comercial y URL HTTPS de evidencia. El test de migraciones ahora verifica estos predicados en las políticas RLS.
 
 **Importante: la migración aún no está aplicada en Supabase.** La llamada a `apply_migration` fue rechazada con “You do not have permission to perform this action”. No afirmar que los 68 títulos están bloqueados en la base real hasta aplicar y verificar el cambio. La API staging aún usa las políticas anteriores y puede mostrar los 175 medios internos. La aprobación del CI del cambio GitHub no aplica por sí misma migraciones a Supabase. La siguiente acción requerida es aplicar la migración con permisos de base de datos y comprobar que los 68 títulos dejan de aparecer en `playback=internal`, mientras los administradores conservan acceso de revisión.
+
+
+### CI del endurecimiento de revisión de derechos — 4 de diciembre de 2026
+
+- Migración añadida: `supabase/migrations/20261204194000_require_resolved_media_rights_notes_for_playback.sql`.
+- Test de cadena de migraciones ampliado: ahora comprueba que las políticas para `anon` y `authenticated` exijan ausencia de `rights_review_note` y `commercial_reuse_review_note`, además del fundamento y la evidencia de licencia.
+- GitHub Actions **NOIR VAULT CI #979** (run `47413606291`) terminó **SUCCESS** en el commit `c3f4fac591ac5744ed6c52222b0dd15a49415f60`. Pasaron build/TypeScript, orden y cadena completa de migraciones, filtros PostgreSQL/PostgREST, lint y todas las suites de seguridad, catálogo, medios, importación y licencias.
+- El commit siguiente actualizó documentación de auditoría; no cambió el código ni las migraciones ya validadas por el run #979.
+- **Supabase:** la ejecución de `apply_migration` para esta política fue denegada por permisos del conector. La migración está versionada y la prueba de CI pasa, pero no está aplicada a la base de producción compartida. La API staging aún puede mostrar los 68 títulos con notas de revisión. La aplicación en Supabase y la comprobación de que dichos títulos dejan de aparecer a usuarios no administradores siguen siendo gates abiertos.
+- No se desplegó código, no se modificaron datos, permisos de usuario, Auth, DNS, pagos o horarios de Cron.
