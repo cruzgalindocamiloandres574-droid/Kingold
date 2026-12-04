@@ -91,13 +91,13 @@ async function qleverQuery(query, attempt = 1) {
   });
   if ((response.status === 429 || response.status >= 500) && attempt <= 4) {
     const backoff = Math.min(60000, 2000 * 2 ** (attempt - 1));
-    console.warn(\`QLever respondió \${response.status}; reintentando en \${backoff / 1000}s (intento \${attempt}).\`);
+    console.warn(`QLever respondió ${response.status}; reintentando en ${backoff / 1000}s (intento ${attempt}).`);
     await sleep(backoff);
     return qleverQuery(query, attempt + 1);
   }
   if (!response.ok) {
     const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
-    throw new Error(\`QLever query failed: \${response.status}\${detail ? " · " + detail : ""}\`);
+    throw new Error(`QLever query failed: ${response.status}${detail ? " · " + detail : ""}`);
   }
   const payload = await response.json();
   if (!isRecord(payload) || !isRecord(payload.results) || !Array.isArray(payload.results.bindings)) {
