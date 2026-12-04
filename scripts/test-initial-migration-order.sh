@@ -98,6 +98,9 @@ psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
   'DROP FUNCTION public.has_playable_audio_track(public.movies);'
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261203161000_reconcile_audio_playable_computed_field.sql
+# Apply the follow-up hardening migration after recreating the historical function.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261204025111_pin_audio_function_search_path.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.movies (title, published, status, audio_tracks)
 VALUES
@@ -130,6 +133,7 @@ DECLARE
   has_user_library_rls boolean;
   has_audio_tracks boolean;
   has_computed_audio_field boolean;
+  has_fixed_audio_search_path boolean;
   has_premium_rights_policy boolean;
   has_import_state boolean;
   has_import_state_rls boolean;
@@ -432,6 +436,17 @@ BEGIN
 
   IF has_audio_tracks IS DISTINCT FROM true OR has_computed_audio_field IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Audio-track columns or PostgREST computed field are missing';
+  END IF;
+
+  SELECT COALESCE('search_path=""' = ANY(p.proconfig), false)
+    INTO has_fixed_audio_search_path
+  FROM pg_proc AS p
+  JOIN pg_namespace AS n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.proname = 'has_playable_audio_track';
+
+  IF has_fixed_audio_search_path IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Computed audio function must pin an empty search_path';
   END IF;
 
   SELECT EXISTS (
