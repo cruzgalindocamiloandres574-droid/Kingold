@@ -1,19 +1,20 @@
 # Plan de lanzamiento — NOIR VAULT
 
-**Actualizado:** 2 de diciembre de 2026  
-**Objetivo:** preparar una primera publicación estable, segura y sin gastos nuevos. Este documento ordena el trabajo; no afirma que el sitio ya esté publicado ni que todos los contenidos tengan autorización.
+**Actualizado:** 4 de diciembre de 2026  
+**Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
 
-## Estado más reciente comprobado — 2 de diciembre de 2026
+## Estado vigente comprobado — 4 de diciembre de 2026
 
-- Rama de trabajo: `test/harden-librivox-response`; PR #56 continúa **abierta, sin fusionar** y GitHub la marca limpia para integrar.
-- Head de integración validado: `1077e11abd19bf6368384263015a0d6029e7f577`. La rama está al día con `main`; no hay commits detrás.
-- GitHub Actions **NOIR VAULT CI #845 — SUCCESS**: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47020001694. Pasaron build/TypeScript, ESLint y las **16 suites automatizadas**.
-- Las correcciones nuevas conservan póster, licencia y crédito de imágenes ya guardados cuando Commons falla; mantienen atribución del autor y del crédito; rechazan etiquetas de licencia desconocidas como si fueran BY; y permiten recuperarse de páginas dañadas de Wikidata/LibriVox.
-- Ambos importadores usan una reserva temporal en el campo existente `updated_at`, con compare-and-set sobre el checkpoint, para impedir que dos lotes normales o una recuperación se pisen entre sí. No se añadió migración. La CI prueba los helpers y el build; **no demuestra el comportamiento del lease frente a triggers de la base de datos ni reemplaza una prueba de concurrencia en Supabase aislado**. La conexión de Supabase no permitió inspección de esquema de solo lectura en esta sesión.
-- El botón normal de importación del panel se ajustó para no pasar el evento del clic como parámetro numérico; ese era el error de tipos detectado en CI #838/#839. La versión corregida pasó en CI #845.
-- No se ejecutó ninguna importación real ni se hizo escritura en Supabase. No se desplegó esta rama ni se modificaron Producción Vercel, DNS, secretos, SMTP, pagos o gastos.
-- La publicación sigue pendiente de que el propietario conecte `Kingold` a Netlify Free y comparta el hostname HTTPS asignado. Después habrá que alinear URL canónica/callbacks de Supabase y probar correo, cuentas, permisos y reproducción real.
-- Estado correcto: **preparada para publicación, pendiente de validación externa**. No declarar el sitio terminado ni publicado hasta cerrar la sección 6.
+- **Integración:** PR #56 está abierta, no fusionada y marcada mergeable. La rama prioritaria es `test/harden-librivox-response`. El último commit de código validado es `234544c66cb6b8b6c3019823a179dd64e4ff6709`; GitHub Actions CI #975 (`47372178279`) terminó **SUCCESS**. Sus siete hilos de revisión están resueltos. PR #57 continúa Draft y no debe fusionarse por separado.
+- **Preview:** Vercel deployment `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está **READY** en https://noir-vault-g0231xl84-cruzgalindocamiloandres574-8998.vercel.app. El alias de rama es https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app. SSO sigue activo. La consulta reciente de logs Preview filtrada por error/fatal/warning no devolvió registros.
+- **Producción:** el deployment vigente sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, rama `main`, commit `731e51c96796c1b05ff767847d18f33543789b79`, dominio `https://noir-vault-psi.vercel.app`. La rama Preview no se ha promovido y no se ha cambiado el alias de Producción.
+- **Incidencia de Producción:** Vercel agrupa el error `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync` en el deployment antiguo; la última aparición registrada fue el 4 de diciembre de 2026 a las 05:56 UTC. La corrección del filtro de LibriVox está en PR #56, no en el código de Producción. `main/vercel.json` conserva Cron diarios a las 05:00 UTC (LibriVox) y 09:00 UTC (Wikidata). No se pausaron ni modificaron.
+- **Base de datos:** Supabase Free, proyecto `ptnmewclkvgbzfrlvdow`, activo. La lectura actual confirma 385 fichas, 381 publicadas y `content_metadata` de tipo `jsonb`. El índice único `movies_title_unique_idx` existe y respalda el upsert LibriVox por título. Los checkpoints permanecen sin cambios: LibriVox `next_offset=0, completed=false, total_imported=0`; Wikidata `next_offset=200, completed=true, total_imported=124`.
+- **Reproducción:** 192 fichas publicadas/disponibles tienen una URL con formato compatible con los validadores; esto no confirma que la red, el códec o el reproductor Android funcionen en una sesión real. Hay 0 `audio_url` directas y 0 arrays `audio_tracks` no vacíos. Audio Latino no está disponible como pista interna verificada.
+- **Derechos:** los campos de licencia y reutilización son evidencia documental declarada, no un dictamen. Ningún indicador sustituye la revisión de titularidad, música, doblaje, subtítulos, restauraciones y autorización comercial/territorial en Colombia.
+- **Presupuesto:** Vercel Hobby y Supabase Free permanecen sin upgrades. Stripe Live está apagado. No se contrataron servicios ni se realizaron cargos.
+
+**Decisión vigente: NOIR VAULT no está lista para lanzamiento público.** La Preview valida el build y determinadas rutas, pero no sustituye pruebas autenticadas desde Android, reproducción real, autorización del callback de Supabase, derechos individuales ni aprobación de publicación.
 
 ## 1. Decisión de producto para la primera publicación
 
@@ -22,12 +23,12 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 ### Incluido en la primera versión
 
 - Portada premium, navegación y catálogo por formatos.
-- Películas, series, anime, documentales, cortometrajes, podcasts, manga, audiolibros y conciertos, mostrando solo las secciones que tengan fichas reales.
+- Películas, series, anime, documentales, cortometrajes, podcasts, manga, audiolibros y conciertos, mostrando solo secciones con fichas reales.
 - Búsqueda, filtros y fichas con descripción, créditos, procedencia y estado de disponibilidad.
-- Cuenta de usuario, biblioteca personal y progreso de reproducción.
+- Cuenta de usuario, biblioteca personal y progreso de reproducción, después de validar la autenticación real.
 - Reproductor para fuentes compatibles y autorizadas; enlaces oficiales externos cuando la reproducción dentro de NOIR VAULT no esté habilitada.
-- Panel de administración para mantener fichas y metadatos.
-- Audio latino únicamente cuando exista una pista real verificada. Un campo de idioma no demuestra que haya una pista disponible.
+- Panel de administración con permisos verificados.
+- Audio latino únicamente cuando exista una pista directa, segura, reproducible y verificada. Un campo de idioma no demuestra que haya una pista disponible.
 
 ### No prometer en la primera versión
 
@@ -39,74 +40,72 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 
 ## 2. Estado comprobado del proyecto
 
-| Área | Estado | Decisión |
+| Área | Estado actual | Decisión |
 |---|---|---|
-| Código y repositorio | Cambios recientes integrados en `main`; las mejoras de importación LibriVox y ritmo del panel están fusionadas en PR #54 y #55 | Continuar sobre `main`; no reconstruir el proyecto desde cero |
-| Build y CI | GitHub Actions #766 validó instalación, build, lint y pruebas del commit de lockfile. Las mejoras posteriores de LibriVox se validaron en staging antes de fusionarse, pero no se confirmó una ejecución CI posterior para cada commit fusionado | Ejecutar CI de nuevo sobre el HEAD actual antes de publicar |
-| Staging | Hay vistas previas Vercel `READY` con SSO activado; la vista previa de PR #55 pasó build, tipos, lint y generación de páginas | Usar solo como previsualización protegida; no equivale a producción |
-| Producción Vercel | El alias `noir-vault-psi.vercel.app` continúa en un deployment anterior, commit `731e51c96796c1b05ff767847d18f33543789b79` | No promoverlo ni cambiar DNS durante esta fase |
-| Netlify | La configuración y las guías existen, pero no se ha confirmado un sitio Netlify conectado ni publicado | Es el alojamiento candidato; falta autorización de GitHub desde la cuenta del propietario |
-| Supabase | Proyecto de producción existente, con RLS habilitado en las tablas públicas revisadas | No reutilizar la base productiva para pruebas destructivas o de pagos |
-| Autenticación | La protección de enlaces de confirmación contra escáneres de correo ya está integrada en PR #47 y CI #729 pasó; siguen pendientes el template de correo y Redirect URLs en el panel de Supabase, además de una prueba real | No declarar registro completo hasta probar el correo en el hostname final |
-| Catálogo | Existen fichas y varios formatos; las cantidades de API, base de datos y contenido reproducible no son equivalentes | Mostrar contadores reales y estados por ficha; no inflar cifras |
-| Reproductor | Hay allowlists de fuentes y validaciones; falta prueba manual de reproducción completa en Android y escritorio para cada tipo de proveedor relevante | Activar solo fuentes probadas y con derechos verificados |
-| Derechos | Los metadatos ayudan a documentar origen/licencia, pero no sustituyen contratos ni revisión territorial | Revisar cada obra y sus componentes antes de habilitar exhibición comercial |
-| Premium | Última comprobación disponible: cero títulos Premium elegibles | Mantener Checkout cerrado |
-| Stripe | Las pruebas requieren una base Supabase aislada; Stripe Live permanece desactivado | No configurar ni ejecutar cobros |
-| Legal y contacto | Hay páginas provisionales; faltan datos reales del operador y revisión final de privacidad, términos, cancelaciones, pagos y reclamaciones | No publicar condiciones legales inventadas |
-| Importaciones programadas | Los Cron existentes son específicos de Vercel; no se migran automáticamente a Netlify | Mantener importación manual desde el panel al inicio |
+| Código | PR #56 contiene las correcciones prioritarias; CI #975 validó el último commit de código | Mantener abierta hasta completar gates y obtener aprobación de release |
+| PR complementaria | PR #57 Draft; conserva cuatro observaciones antiguas del endpoint de sincronización | No fusionar separadamente |
+| Preview Vercel | READY, SSO activo, build del commit validado | Usar para pruebas protegidas; no equivale a Producción |
+| Producción Vercel | Sigue en el commit anterior de `main`; tiene un grupo de error 400 en sincronización | No promover ni cambiar DNS sin autorización |
+| Supabase | Plan Free; 385 fichas, RLS activo en tablas públicas revisadas, migraciones recientes aplicadas | No usar datos de Producción para experimentos destructivos |
+| Autenticación | Callback de Preview no confirmado en Redirect URLs; correo real y flujo completo pendientes | No declarar registro completo hasta probarlo |
+| Catálogo | 385 fichas; contadores API y medios realmente reproducibles son métricas distintas | Mostrar cantidades reales y estados por ficha |
+| Reproductor | Validadores y ficha individual incorporados; reproducción Android real aún no probada | Activar solo fuentes completas, probadas y autorizadas |
+| Audio | 0 pistas directas; 0 arrays de pistas | No anunciar Audio Latino interno disponible |
+| Derechos | Revisión territorial y comercial individual pendiente | Mantener bloqueada la exhibición de cualquier copia no despejada |
+| Pagos | Stripe Live apagado; no se habilitaron cobros | Mantener checkout cerrado |
+| Costes | Vercel Hobby y Supabase Free; presupuesto adicional $0 | No actualizar planes ni comprar servicios |
+| Automatización | Cron de Producción existente sigue en `main`; importadores no se ejecutaron manualmente durante esta revisión | No lanzar importaciones adicionales sin revisión y autorización |
 
 ## 3. Ruta de trabajo en orden obligatorio
 
-### Fase A — Cerrar y validar el código
+### Fase A — Cerrar y validar la integración
 
-1. Mantener `main` como única rama candidata para la primera publicación.
-2. Ejecutar GitHub Actions en el HEAD actual y resolver cualquier fallo de build, TypeScript, ESLint o pruebas.
-3. Revisar que el lockfile y los scripts de prueba correspondan a los tests actuales.
-4. Confirmar que las rutas públicas, catálogo, fichas, login, biblioteca, cuenta y panel no expongan errores.
-5. Mantener SSO en las vistas previas y no promover una vista previa directamente a producción.
+1. Mantener PR #56 como rama prioritaria y conservar PR #57 en Draft.
+2. Revalidar build, TypeScript, ESLint y pruebas en el commit exacto que se considere para release.
+3. Resolver cualquier observación nueva sobre código, seguridad, integridad del catálogo o migraciones.
+4. Mantener SSO en Preview. Probar la experiencia autenticada solo con una cuenta autorizada.
+5. No fusionar ni promover a Producción de forma automática.
 
-**Criterio de salida:** CI verde en el commit exacto que se va a publicar y una vista previa nueva compilada desde ese mismo código.
+**Criterio de salida:** CI verde en el commit exacto; Preview READY desde el mismo código; revisión de cambios y autorización de release.
 
-### Fase B — Dejar el catálogo publicable
+### Fase B — Corregir sincronización y catálogo
 
-1. Separar visualmente títulos reproducibles, enlaces externos, próximos y pendientes.
-2. Verificar cada fuente audiovisual y su disponibilidad real; no basta con que el enlace responda o use HTTPS.
-3. Confirmar licencia, autorización comercial, territorio, atribución y condiciones de cada película, episodio, imagen, pista de audio y subtítulo.
-4. Mantener desactivada la reproducción interna cuando falte una prueba o autorización.
-5. Corregir fichas incompletas y eliminar duplicados o registros sin información útil.
-6. Importar metadatos por lotes moderados. La importación LibriVox ahora usa lotes de 100 y una pausa entre lotes; el primer lote aún debe probarse en un entorno aislado antes de continuar.
-7. No activar Cron en Netlify en la primera publicación; primero hay que adaptar y medir los tiempos de ejecución.
+1. Verificar que la corrección LibriVox resuelve el HTTP 400 observado en el deployment antiguo, sin ejecutar importaciones reales contra la base de Producción.
+2. Mantener checkpoints y leases protegidos; no usar offsets manuales salvo recuperación explícita, autorizada y justificada.
+3. Distinguir títulos reproducibles, enlaces externos, próximos y pendientes.
+4. Verificar cada URL, disponibilidad, códec y reproducción completa en Android/desktop.
+5. Confirmar licencia, autorización comercial, territorio, atribución y condiciones de cada obra y sus componentes.
+6. Mantener desactivada la reproducción interna cuando falte evidencia o autorización.
+7. Importar metadatos por lotes moderados solo después de probar el proceso en un entorno aislado y revisar su efecto en los contadores.
 
 **Criterio de salida:** lista de títulos autorizados y reproducidos completamente en dispositivos reales; los demás siguen identificados como externos, próximos o pendientes.
 
 ### Fase C — Completar cuentas y administración
 
-1. Configurar el Site URL y los Redirect URLs exactos de Supabase para el hostname definitivo.
-2. Corregir/verificar la plantilla de confirmación de correo para que use el destino recibido y el token hash correctamente.
+1. En Supabase, autorizar el callback de Preview `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm**` en Authentication → URL Configuration → Additional Redirect URLs.
+2. Confirmar Site URL y callback del hostname definitivo antes de publicar.
 3. Probar registro, confirmación, inicio y cierre de sesión, recuperación y cambio de contraseña con una cuenta de prueba.
 4. Probar que una cuenta normal no pueda abrir el panel ni escribir en el catálogo.
-5. Probar con la cuenta administradora la edición de fichas y la importación manual.
+5. Probar con una cuenta administradora la edición de fichas y las operaciones de catálogo.
 6. Verificar que biblioteca y progreso de un usuario no sean visibles para otro.
+7. Confirmar un método de correo adecuado para registros públicos antes de lanzar. El SMTP predeterminado del plan Free no es suficiente para usuarios externos; no contratar un proveedor sin autorización y presupuesto.
 
 **Criterio de salida:** recorrido real completo de autenticación y control de acceso; no basta con que las páginas devuelvan HTTP 200.
 
-### Fase D — Preparar hosting y dominio
+### Fase D — Preparar Vercel y el dominio
 
-1. El propietario conecta GitHub a Netlify y autoriza solo el repositorio `Kingold`.
-2. Seleccionar el plan Free y no añadir complementos, upgrades, créditos automáticos ni servicios pagos.
-3. Crear el sitio desde `main`; conservar `netlify.toml`, Node.js 22 y `npm run build`.
-4. Antes del primer despliegue utilizable, configurar en Netlify las variables públicas de Supabase y la clave privada server-side correspondiente. Nunca copiar secretos al repositorio ni al chat.
-5. Fijar `NEXT_PUBLIC_SITE_URL` al hostname HTTPS asignado y configurar Supabase Auth con ese hostname.
-6. Ejecutar las pruebas de humo sobre la URL Netlify.
-7. Identificar el dominio propio que ya posee el propietario y conectarlo solo después de confirmar el hostname exacto, HTTPS y callbacks.
-8. Mantener Vercel como referencia de rollback hasta que Netlify pase todos los controles.
+1. Mantener el proyecto actual `noir-vault` en Vercel Hobby mientras siga dentro de los límites gratuitos.
+2. Conservar `git.deploymentEnabled: false`; los despliegues de validación se realizan de forma manual y controlada.
+3. Revisar las variables por ambiente sin mostrar ni copiar secretos al repositorio o al chat.
+4. Confirmar el dominio propio exacto que posee el propietario antes de modificar DNS.
+5. Configurar el dominio y HTTPS solo después de aprobar el release; después alinear Site URL, callbacks y `NEXT_PUBLIC_SITE_URL`.
+6. Mantener la implementación Production actual como rollback hasta que la nueva versión supere todos los controles.
 
-**Criterio de salida:** despliegue Netlify correcto, variables presentes, rutas y autenticación comprobadas y dominio HTTPS funcionando. Conectar GitHub por sí solo no significa que el sitio esté listo.
+**Criterio de salida:** deployment Production aprobado, variables correctas, rutas y autenticación comprobadas y dominio HTTPS funcionando.
 
 ### Fase E — Habilitar pagos solo en una etapa posterior
 
-1. Crear/confirmar una base Supabase aislada para pruebas sin afectar Production y sin incurrir en costes no autorizados.
+1. Crear/confirmar una base Supabase aislada para pruebas sin afectar Producción y sin incurrir en costes no autorizados.
 2. Probar Checkout, webhook firmado, duplicados, suscripción, cancelación y portal con Stripe Test.
 3. Revisar derechos comerciales del catálogo Premium, identidad del operador, impuestos, políticas y condiciones de alojamiento.
 4. Verificar que el control Premium proteja todas las rutas y medios, no solo el botón de pago.
@@ -114,52 +113,57 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 
 **Criterio de salida:** E2E en entorno aislado, elegibilidad Premium real, revisión legal/comercial y autorización explícita. Hasta entonces, Stripe Live, Mercado Pago y la venta de membresías permanecen apagados.
 
-## 4. Acciones externas que no puede completar el repositorio por sí solo
+## 4. Acciones externas que requieren al propietario
 
-Estas acciones requieren entrar en las cuentas del propietario; no se deben simular ni sustituir con cambios de código:
-
-- Autorizar Netlify desde GitHub para el repositorio `Kingold` y compartir el hostname que Netlify asigne.
-- Introducir las variables de entorno en el panel de Netlify sin exponer sus valores.
-- Ajustar Site URL, Redirect URLs y plantilla de correo en Supabase.
-- Facilitar el hostname exacto del dominio propio cuando llegue el momento de conectarlo.
-- Confirmar los datos reales del operador para las páginas legales y de contacto.
-- Completar las pruebas que requieren abrir el correo real, navegar como usuario normal/administrador y reproducir medios en Android.
+- Añadir y guardar el callback de Preview en el panel de Supabase.
+- Abrir desde Android el correo real de confirmación y completar las pruebas de cuenta normal y administrador.
+- Confirmar el hostname exacto del dominio propio cuando se autorice conectarlo.
+- Facilitar datos reales del operador para completar las páginas legales y de contacto.
+- Aprobar por separado cualquier pausa o modificación de Cron en Producción, fusión del PR, publicación Production o cambio DNS.
+- Completar la verificación jurídica y técnica de cada medio antes de activar reproducción comercial.
 
 No enviar claves, contraseñas, códigos de autenticación ni secretos por el chat o en capturas.
 
-## 5. Cambios que quedan expresamente bloqueados
+## 5. Cambios expresamente bloqueados hasta autorización
 
-- No activar Stripe Live ni Mercado Pago.
-- No fusionar la PR #35 de Mercado Pago: la rama está divergente de `main` y requiere reconciliación y revisión independiente.
-- No usar la base de producción para ensayar webhooks, migraciones o importaciones de prueba.
-- No desplegar ni cambiar DNS sobre la producción heredada de Vercel.
-- No habilitar importaciones programadas en Netlify antes de adaptar y probar sus límites.
-- No alojar archivos de películas/episodios en Netlify ni asumir que funciona como CDN de streaming.
-- No anunciar una biblioteca Premium ni vender acceso a material sin derechos verificados.
+- No fusionar PR #56 ni PR #57 automáticamente.
+- No promover Preview a Production ni cambiar el alias productivo.
+- No modificar DNS ni dominio personalizado.
+- No pausar ni cambiar los Cron activos sin una decisión explícita sobre sus efectos.
+- No ejecutar importaciones manuales ni pruebas de escritura sobre el catálogo de Producción.
+- No desactivar SSO en Preview ni la confirmación de email de Supabase.
+- No activar Stripe Live, Mercado Pago ni cobros.
+- No contratar SMTP, almacenamiento, hosting, CDN, planes, créditos o servicios de pago.
+- No anunciar biblioteca Premium ni vender acceso a material sin derechos verificados.
+- No alojar archivos de películas/episodios en Vercel ni asumir que el hosting es un CDN de streaming.
 
 ## 6. Lista de cierre de publicación
 
+- [ ] PR #56 revisada, fusionada con aprobación expresa y sin observaciones críticas.
 - [ ] CI verde en el commit exacto de release.
-- [ ] Vista previa nueva desde ese mismo commit.
-- [ ] Netlify conectado desde la cuenta del propietario en plan Free.
-- [ ] Variables de entorno configuradas de forma segura.
-- [ ] Site URL, callbacks y correo de Supabase probados.
-- [ ] Home, navegación, búsqueda, filtros y fichas comprobados.
-- [ ] Panel y permisos probados con cuentas distintas.
-- [ ] Biblioteca y progreso aislados por usuario.
-- [ ] Reproducción completa validada en Android y escritorio para cada fuente habilitada.
-- [ ] Derechos y atribuciones revisados para cada contenido habilitado.
+- [ ] Preview nueva compilada desde el mismo commit.
+- [ ] Callback y correo de Supabase probados desde Android.
+- [ ] Cuenta normal y cuenta administradora probadas; RLS y biblioteca aislada verificadas.
+- [ ] Portada, navegación, búsqueda, filtros y ficha individual comprobados.
+- [ ] Reproductor probado de principio a fin en Android y escritorio para cada proveedor habilitado.
+- [ ] Audio Latino anunciado solo cuando exista una pista directa y verificada.
+- [ ] Derechos, licencias, atribuciones y territorio comprobados para cada contenido habilitado en Colombia.
 - [ ] Políticas, términos, aviso legal y contacto completados con información real.
 - [ ] Dominio HTTPS y metadatos canónicos verificados.
+- [ ] Despliegue Production aprobado y rollback identificado.
 - [ ] Stripe Live y cobros siguen apagados hasta una decisión posterior.
 
 ## 7. Definición de “lista para subir”
 
-NOIR VAULT estará **lista para subir** cuando todos los puntos de la sección 6 estén comprobados para el mismo commit y el mismo hostname. Mientras falte la conexión de Netlify, la configuración privada de Supabase o las pruebas reales de correo y reproducción, el estado correcto es **preparada para publicación, pendiente de validación externa**, no “publicada” ni “terminada”.
+NOIR VAULT estará lista para subir cuando todos los puntos de la sección 6 estén comprobados para el mismo commit y el mismo hostname. Mientras falten pruebas reales de correo y reproducción, derechos territoriales, datos legales o aprobación de Producción, el estado correcto es **en preparación**, no “publicada” ni “terminada”.
 
 **Restricción económica:** mantener el proyecto en cero gastos nuevos. No comprar planes, dominios, créditos, almacenamiento multimedia ni servicios adicionales. Si un paso requiere dinero, detenerlo y dejarlo documentado hasta que haya ingresos y autorización.
 
+---
 
+# Historial de validaciones y cambios previos
+
+Las siguientes entradas conservan el historial del trabajo. Sus cifras, versiones y estados son los que se observaron en las fechas indicadas; cuando contradigan el bloque de estado vigente del inicio, prevalece el estado vigente.
 ## Refuerzo del importador LibriVox — 2 de diciembre de 2026
 
 - PR #56: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/56
