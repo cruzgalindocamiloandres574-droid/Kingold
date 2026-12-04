@@ -764,6 +764,7 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - Vercel creó el deployment `dpl_DHSyhmVbYKV65r5EdhZ1NWk7oq7x`, destino `staging`, estado **READY**, desde `main` y el commit `c4ab97aae23548320e90bbac5a6c92750e61c145`.
 - El build instaló dependencias, ejecutó `npm run build`, completó compilación, chequeo de tipos, generación de **29/29** páginas estáticas y trazas. Se observaron avisos no bloqueantes por la versión de ESLint y serialización de cadenas grandes en webpack; no impidieron el build.
 - No se asignó ningún alias a este deployment (`list_deployment_aliases = []`). El deployment Production y sus alias permanecen sin cambios.
+- La protección SSO del proyecto está configurada para `preview`, no para el destino `staging`; la URL única de staging debe tratarse como accesible públicamente por quien conozca el enlace. No usar cuentas reales, registrar usuarios, introducir datos privados ni activar pagos en ella.
 - La URL exacta de staging es `https://noir-vault-kkp9l1bln-cruzgalindocamiloandres574-8998.vercel.app`.
 
 ### Comprobaciones HTTP
