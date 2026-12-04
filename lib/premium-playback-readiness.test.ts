@@ -44,6 +44,10 @@ test("rejects Premium media with unresolved rights review notes", () => {
     video_url: video,
     content_metadata: { rights_review_note: "   ", commercial_reuse_review_note: "" },
   }), true);
+  assert.equal(hasSafePremiumPlayback({
+    video_url: video,
+    content_metadata: { rights_review_note: { pending: true } },
+  }), false);
 });
 test("rejects malformed media metadata", () => {
   assert.equal(hasSafePremiumPlayback({ audio_tracks: "https://media.example/audio.mp3" }), false);
