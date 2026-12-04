@@ -276,3 +276,17 @@ Verificación en staging `dpl_7HRSnApknvcXyFXn1WHN9ty8Tonw`, commit `a9619364bd3
 - CI #983 exitoso, incluida prueba de políticas RLS en una base desechable.
 
 **Límite importante:** la regla de API no protege llamadas directas a Supabase Data API. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` aún no está aplicada a la base compartida porque las acciones de lectura y escritura del conector Supabase devuelven un error de permiso. La migración está probada en CI, no en producción. Hasta aplicarla y validar RLS live, las 68 filas podrían continuar siendo visibles con sus URLs desde el Data API directo y la auditoría no puede considerarse cerrada.
+
+
+## Protección de la ficha individual — staging 2026-12-04
+
+La API del catálogo y la ficha individual se protegen ahora con la misma regla de visibilidad. Se comparte `shouldHidePlayableMediaForNonAdmin`: visitantes y miembros no administradores no reciben una ficha con medio reproducible y nota de revisión pendiente; las fichas sin medios permanecen visibles como metadatos y el administrador conserva acceso de revisión. La lectura de la ficha también gobierna `generateMetadata`, por lo que el detalle bloqueado devuelve 404 y no expone el título en el HTML/SEO público.
+
+Verificación en `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
+- `LE ROMAN DE MAX (1912)` con nota pendiente: HTTP 404; sin título ni CTA de reproducción.
+- `CAMINANDES 3: LLAMIGOS` sin nota pendiente: HTTP 200; título y CTA de reproducción presentes.
+- CI #988, run `47416581300`: SUCCESS con la nueva suite `catalog-rights-visibility`.
+- API: 107 internos sin notas pendientes, 51 externos, 122 pendientes de fuente sin URL multimedia y 4 próximos.
+- Staging no registró logs warning/error/fatal durante la última ventana consultada de 30 minutos.
+
+La protección de página/API sigue siendo una barrera de aplicación, no reemplaza RLS. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` aún no está aplicada en Supabase debido al error de permisos del conector. El Data API directo puede seguir siendo una vía de lectura de filas afectadas hasta aplicar y verificar dicha migración.
