@@ -1055,3 +1055,28 @@ La versión de staging contiene la nueva implementación:
 **Conclusión:** el dominio público continúa usando el flujo antiguo. Esto es una explicación técnica plausible del fallo informado, especialmente si el proveedor devuelve un enlace de tipo `token_hash`; la forma exacta del enlace recibido no se pudo inspeccionar en esta comprobación. La corrección ya está en el código de staging, pero no está desplegada en Production.
 
 No publicar aún: primero debe aplicarse y verificarse la migración RLS de derechos en Supabase. Después se podrá promover un deployment que incluya las correcciones de catálogo/derechos y confirmación, y ejecutar una prueba real de registro-confirmación-inicio de sesión con una cuenta de prueba. No se cambió el alias canónico ni configuración de DNS o de autenticación.
+
+
+
+### Control de membresía Premium extremo a extremo — 4 de diciembre de 2026
+
+La auditoría detectó que la etiqueta visual Premium no bastaba para asegurar que la aplicación comprobara una suscripción vigente al leer y abrir los títulos. Se añadió una regla común: solo los estados `active` y `trialing` con `current_period_end` posterior al momento actual habilitan el acceso; cualquier error o fecha ausente/inválida deniega el acceso. El administrador conserva acceso de revisión.
+
+Cambios versionados en `main`:
+- `lib/premium-entitlement.ts` y `lib/premium-entitlement.test.ts`: regla determinista y pruebas para activa, prueba, vencida, morosa, pausada, incompleta, cancelada, fecha ausente y fecha malformada.
+- `lib/supabase/premium-entitlement.ts`: consulta del entitlement del usuario mediante su sesión normal, no mediante `service_role`.
+- `app/api/catalog/route.ts`: filtra filas `requires_premium` en listado, detalle por ID y contadores si no hay entitlement.
+- `app/titulo/[id]/page.tsx`: ficha Premium no se renderiza sin entitlement vigente.
+- `app/page.tsx`: al abrir el reproductor Premium, vuelve a consultar el título por el endpoint protegido para no confiar en una lista cargada antes del vencimiento de la membresía.
+- `app/mi-lista/page.tsx` y `app/cuenta/page.tsx`: omiten medios Premium guardados o en historial cuando la consulta de suscripción falla o no hay entitlement.
+- `app/api/checkout/route.ts` y `lib/premium-playback-readiness.ts`: la consulta de readiness que usa clave de servidor filtra también `rights_review_note` y `commercial_reuse_review_note`; una fila con notas pendientes no puede habilitar la venta de la membresía.
+- `supabase/migrations/20261204220000_require_active_subscription_for_premium_media.sql`: nueva política RLS restrictiva para exigir una suscripción vigente a nivel de base de datos, tanto contra la Data API anónima como autenticada (con excepción de administrador). Se añade además de las políticas Premium previas.
+- `scripts/test-initial-migration-order.sh`: se amplió la prueba integral de RLS con un título Premium ficticio y cuentas de CI activa, en prueba, expirada y morosa.
+
+**Validación automatizada:** CI #999 (run `47442615714`, commit `f752ad3eea4d5b93539ed214a6dd889d3f82abc0`) terminó **SUCCESS** e incluyó la nueva suite de entitlement y la cadena de migraciones con la migración Premium nueva. Después se añadió la comprobación de entitlement justo al abrir el reproductor y se endureció el readiness de Checkout ante notas de derechos. CI #1005 (run `47443008037`, commit `5533445042af929c110b2df3008472c438762926`) estaba **pending / sin jobs iniciados** en el momento de esta anotación; no considerar todavía esa última revisión como validada.
+
+**Límites que siguen abiertos:**
+- El catálogo público de staging revisado anteriormente no tiene títulos `requires_premium=true`; el entorno no permite probar todavía una compra y reproducción Premium con contenido real.
+- El conector Supabase sigue rechazando incluso `get_project` con `You do not have permission to perform this action`. La nueva migración `20261204220000_require_active_subscription_for_premium_media.sql` y la migración previa de derechos `20261204194000_require_resolved_media_rights_notes_for_playback.sql` siguen versionadas en Git, pero **no hay confirmación de que estén aplicadas en la base compartida**.
+- La protección de aplicación no reemplaza RLS. No publicar Production ni activar pagos mientras no se restablezca el acceso de migración, se aplique y verifique la política live con roles reales, y haya contenido Premium autorizado de prueba.
+- No se creó un deployment nuevo de Vercel para estos commits; Production y su alias siguen sin cambios. No se activaron cobros, llaves Live, DNS, SMTP, importaciones ni tareas programadas.
