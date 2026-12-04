@@ -130,7 +130,7 @@ test("separates a verified playable Latin-Spanish track from provider metadata",
   assert.equal(isLatinSpanishLanguage("es-MX"), true);
   assert.equal(isLatinSpanishLanguage("es-CO"), true);
   assert.equal(isLatinSpanishLanguage("es"), false);
-  assert.equal(isLatinSpanishLanguage("es-ES"), true); // Explicit regional Spanish tag; the source may still be from Spain.
+  assert.equal(isLatinSpanishLanguage("es-ES"), false);
   assert.equal(isLatinSpanishLanguage("en-US"), false);
 
   const verified = [{ url: "https://media.example/audio.m4a", language: "es-419", verified: true }];
