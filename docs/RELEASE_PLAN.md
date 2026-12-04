@@ -859,3 +859,24 @@ La consulta agrupada de errores de las últimas 24 horas devuelve un grupo para 
 Consulta individual de logs de nivel error/fatal para cada deployment durante los últimos 30 minutos: no devolvió registros en ninguno. Esta ventana limitada sin logs nuevos no borra el grupo histórico ni certifica ausencia absoluta de errores. La consulta de una hora se rechazó por la retención limitada del plan Hobby; se repitió correctamente con una ventana de 30 minutos.
 
 No se desplegó, promovió ni reasignó ningún alias. No se tocaron Cron, DNS, Auth, base de datos ni pagos.
+
+
+### Investigación de la causa probable del HTTP 400 del Cron LibriVox — 4 de diciembre de 2026 (14:36 COT)
+
+Comparación directa del código del deployment Production antiguo (`731e51c96796c1b05ff767847d18f33543789b79`) con el código integrado en `main` (`c4ab97aae23548320e90bbac5a6c92750e61c145`):
+
+- El importador LibriVox anterior procesaba lotes de hasta **500** y consultaba filas existentes mediante `IN(catalog_source, pages)`, pasando un conjunto grande de URLs a PostgREST. La rutina lanzaba el error al recibir un `existing.error`; el manejador registraba exactamente el prefijo `Open catalog sync failed` que aparece en el grupo histórico.
+- La versión integrada reduce el lote a **100**, valida el JSON y la lista `books`, evita el filtro `IN` con URLs y consulta por el metadato estructurado `catalog_provider=librivox`; después compara URLs exactas en memoria. También protege títulos duplicados con el índice único global y `ignoreDuplicates`, controla el checkpoint mediante compare-and-swap y libera el lease cuando el lote no se confirma.
+- La suite `test:catalog-import-dedupe` incluye una prueba específica de URLs con comas y paréntesis, y casos de colisión de título/URL. `test:librivox-import` incluye validación de JSON inválido, lote conservador de 100, filas malformadas y recuperación del checkpoint. Ambas suites forman parte de las verificaciones que CI #977 pasó en el commit integrado.
+
+**Diagnóstico:** el filtro PostgREST `IN` de hasta 500 URLs del importador LibriVox es la causa más probable del HTTP 400 histórico. La coincidencia es consistente con el cambio que corrige explícitamente ese patrón, pero no es una reproducción forense concluyente: el log histórico conservado solo expone `Bad Request`, no la operación PostgREST ni el cuerpo del error.
+
+### Guardas de Cron probadas sin activar importaciones
+
+- `CRON_SECRET` existe como variable sensible solo en el target Vercel Production; su valor no se solicitó ni se expuso.
+- La configuración del repositorio mantiene dos schedules diarios: Wikidata en `/api/catalog/sync` a las 09:00 UTC y LibriVox en `/api/catalog/sync/librivox` a las 05:00 UTC.
+- En staging, GET sin bearer a ambos endpoints respondió HTTP **401**.
+- En Production, GET sin bearer a ambos endpoints también respondió HTTP **401**.
+- Resultado: la protección contra llamadas anónimas está activa en ambos entornos. No se envió un bearer real, no se simuló un Cron autorizado y no se ejecutó ninguna importación; los checkpoints siguen sin alteración por esta revisión.
+
+El deployment Production sigue en código antiguo. La corrección de LibriVox y sus pruebas están integradas y validadas por CI, pero no pueden darse por aplicadas a Production hasta una futura publicación controlada. No se modificaron horarios, secretos, Cron, datos, DNS, pagos ni aliases.
