@@ -6,12 +6,14 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { hasPremiumEntitlement } from "@/lib/premium-entitlement";
 
 type Movie = {
   id: string; title: string; genre: string | null; release_year: number | null;
   poster_url: string | null; status: string; content_type: string;
   video_url: string | null; fallback_video_url: string | null; audio_url: string | null;
   audio_tracks: unknown; reader_url: string | null; content_metadata: Record<string, unknown> | null;
+  requires_premium: boolean | null;
 };
 type FavoriteRow = { movie_id: string; created_at: string };
 type ProgressRow = { movie_id: string; seconds_watched: number; track_index: number; updated_at: string };
@@ -56,20 +58,24 @@ export default function MyLibraryPage() {
       return;
     }
     setEmail(user.email || "");
-    const [favoriteResult, progressResult] = await Promise.all([
+    const [favoriteResult, progressResult, subscriptionResult] = await Promise.all([
       supabase.from("user_library").select("movie_id,created_at").eq("user_id", user.id).order("created_at", { ascending: false }),
       supabase.from("watch_progress").select("movie_id,seconds_watched,track_index,updated_at").eq("user_id", user.id).order("updated_at", { ascending: false }).limit(30),
+      supabase.from("subscriptions").select("status,current_period_end").eq("user_id", user.id).in("status", ["active", "trialing"]),
     ]);
     if (favoriteResult.error) throw favoriteResult.error;
     if (progressResult.error) throw progressResult.error;
+    // A failed subscription lookup must not reveal saved Premium media.
+    const hasPremiumAccess = !subscriptionResult.error && hasPremiumEntitlement(subscriptionResult.data);
     const favoriteRows = (favoriteResult.data || []) as FavoriteRow[];
     const progressRows = (progressResult.data || []) as ProgressRow[];
     const ids = Array.from(new Set([...favoriteRows.map((row) => row.movie_id), ...progressRows.map((row) => row.movie_id)]));
     const movieResult = ids.length
-      ? await supabase.from("movies").select("id,title,genre,release_year,poster_url,status,content_type,video_url,fallback_video_url,audio_url,audio_tracks,reader_url,content_metadata").in("id", ids).eq("published", true)
+      ? await supabase.from("movies").select("id,title,genre,release_year,poster_url,status,content_type,video_url,fallback_video_url,audio_url,audio_tracks,reader_url,content_metadata,requires_premium").in("id", ids).eq("published", true)
       : { data: [], error: null };
     if (movieResult.error) throw movieResult.error;
-    const movieRows = (movieResult.data || []) as Movie[];
+    const movieRows = ((movieResult.data || []) as Movie[])
+      .filter((movie) => !movie.requires_premium || hasPremiumAccess);
     const movieById = new Map(movieRows.map((movie) => [movie.id, movie]));
     setFavorites(favoriteRows.flatMap((row) => {
       const movie = movieById.get(row.movie_id);
