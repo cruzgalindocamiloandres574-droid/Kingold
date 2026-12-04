@@ -306,3 +306,28 @@ Pruebas en staging `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
 La prueba confirma el control de derechos dentro de la API usada por el reproductor. No confirma el control de membresía Premium porque no hay un título Premium público de prueba. No inferir que la etiqueta visual Premium equivale a autorización verificada ni que el acceso de pago esté listo.
 
 La política RLS de derechos sigue pendiente de aplicación a Supabase, debido a que el conector continúa rechazando tanto lectura de estado/migraciones como escritura con error de permisos. No publicar Production hasta que se aplique y verifique la política en la base compartida.
+
+
+
+## Protección de membresía Premium en aplicación y RLS — 2026-12-04
+
+Se cerraron rutas de acceso adicionales al contenido `requires_premium`:
+- API de catálogo: el listado, la consulta por ID y sus contadores excluyen títulos Premium salvo para el administrador o una cuenta cuya propia tabla `subscriptions` tenga estado `active` o `trialing` y fecha `current_period_end` futura.
+- Ficha individual: devuelve 404 cuando el título es Premium y no existe entitlement vigente.
+- Reproductor: vuelve a consultar el título mediante `/api/catalog?id=...` al iniciar la reproducción Premium; no confía en datos previamente cargados si la membresía expiró.
+- Mi lista y Mi cuenta: omiten los títulos Premium de favoritos e historial cuando el entitlement no se valida.
+- Readiness de Checkout: tanto el filtro de base como el helper `hasSafePremiumPlayback` descartan notas no vacías o malformadas en `rights_review_note` y `commercial_reuse_review_note`. Esto es importante porque el helper de Checkout usa una consulta de servidor que no debe depender de RLS para filtrar contenido con revisión pendiente.
+
+Se creó `supabase/migrations/20261204220000_require_active_subscription_for_premium_media.sql` con políticas restrictivas:
+- Visitantes anónimos no pueden leer filas Premium.
+- Usuarios autenticados solo pueden leerlas con suscripción propia `active` o `trialing` no vencida.
+- El administrador mantiene acceso para revisión.
+- Se mantiene además la migración separada de notas de derechos `20261204194000_require_resolved_media_rights_notes_for_playback.sql`.
+
+Las pruebas automatizadas incluyen la regla de fecha/estado y la ejecución de la cadena completa de migraciones en PostgreSQL desechable, con fixtures para visitante, miembro sin suscripción, miembro activo, en prueba, vencido, en mora y administrador.
+
+**CI #999:** SUCCESS para commit `f752ad3eea4d5b93539ed214a6dd889d3f82abc0`; esa ejecución incluyó la migración Premium, sus pruebas RLS y la suite de entitlement. El commit posterior `5533445042af929c110b2df3008472c438762926` añade revalidación inmediata de reproducción y filtros finales de readiness; su CI #1005 todavía figuraba pendiente sin jobs iniciados al momento de esta anotación.
+
+**No asumir que la migración ya está activa en Supabase:** el conector continúa denegando permisos incluso para leer el proyecto. Las dos migraciones de derechos y Premium están en Git y probadas en base temporal de CI, pero no se aplicaron ni verificaron contra el proyecto compartido. La aplicación puede ocultar contenido, pero solo la RLS live protege la Data API directa.
+
+El staging aún no contiene títulos Premium públicos para hacer una prueba real de suscripción y reproducción. No realizar cobros ni promover a Production hasta recuperar permisos Supabase, aplicar y comprobar las dos migraciones y probar el flujo con un título Premium autorizado.
