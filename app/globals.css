@@ -377,3 +377,9 @@ button{color:inherit}
 .libraryCardActions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
 .libraryCardActions .btn{flex:1;text-align:center}
 @media(max-width:560px){.libraryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.libraryCard{padding:9px}.filmFavoriteButton{width:33px;height:33px;top:9px;right:9px}}
+
+
+/* Responsive layout for individual catalog title pages. */
+.titleDetailGrid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:32px;margin-top:28px;align-items:start;min-width:0}
+.titleDetailGrid>div{min-width:0}
+@media(max-width:680px){.titleDetailGrid{grid-template-columns:minmax(0,1fr);gap:20px}.titleDetailGrid>div:first-child{width:100%;max-width:240px;margin-inline:auto}}
