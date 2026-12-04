@@ -89,6 +89,7 @@ test("la búsqueda omite enlaces simbólicos hacia fuera de la raíz", async () 
   await fs.symlink(path.join(outside, "private.txt"), path.join(root, "linked-file.txt"));
   await fs.symlink(outside, path.join(root, "linked-directory"), "dir");
   const gateway = new DesktopGateway({ root });
+  await assert.rejects(() => gateway.read("linked-file.txt"));
   const result = await gateway.search("NOIR_SECRET_OUTSIDE_ROOT");
   assert.equal(result.matches.length, 0);
   const listing = await gateway.list();
