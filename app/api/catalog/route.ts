@@ -70,16 +70,38 @@ export async function GET(request: NextRequest) {
     const featureOnly = request.nextUrl.searchParams.get("feature") === "1" && type === "movie";
     const allowedTypes = new Set(["movie","series","anime","manga","podcast","documentary","audiobook","concert","short"]);
     const db = await catalogClient();
+    // Treat unresolved rights-review notes as a non-admin visibility block.
+    // This is an application-layer safeguard in addition to the required
+    // database RLS migration; direct Data API access must remain RLS-protected.
+    let isCatalogAdmin = false;
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (user && !authError) {
+      const profile = await db.from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      isCatalogAdmin = !profile.error && profile.data?.role === "admin";
+    }
+
+    const excludeUnresolvedRights = (query: any) => {
+      if (isCatalogAdmin) return query;
+      return query
+        .is("content_metadata->>rights_review_note", null)
+        .is("content_metadata->>commercial_reuse_review_note", null);
+    };
+
     const requestedId = (request.nextUrl.searchParams.get("id") || "").trim();
     if (requestedId) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedId)) {
         return NextResponse.json({ error: "Identificador de título no válido" }, { status: 400, headers: PRIVATE_CATALOG_HEADERS });
       }
-      const { data: movie, error } = await db.from("movies")
-        .select(CATALOG_SELECT)
-        .eq("id", requestedId)
-        .eq("published", true)
-        .maybeSingle();
+      const detailQuery = excludeUnresolvedRights(
+        db.from("movies")
+          .select(CATALOG_SELECT)
+          .eq("id", requestedId)
+          .eq("published", true),
+      );
+      const { data: movie, error } = await detailQuery.maybeSingle();
       if (error) throw error;
       const row = movie || null;
       const metadata = row?.content_metadata && typeof row.content_metadata === "object" && !Array.isArray(row.content_metadata)
@@ -103,9 +125,11 @@ export async function GET(request: NextRequest) {
         totalPages: row ? 1 : 0,
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
-    let query = db.from("movies")
-      .select(CATALOG_SELECT, { count: "exact" })
-      .eq("published", true);
+    let query = excludeUnresolvedRights(
+      db.from("movies")
+        .select(CATALOG_SELECT, { count: "exact" })
+        .eq("published", true),
+    );
     // Series episodes must follow season and episode numbering, not popularity.
     if (type === "series" || type === "anime") {
       query = query
@@ -145,9 +169,11 @@ export async function GET(request: NextRequest) {
     if (playback === "pending") query = query.contains("content_metadata", { catalog_availability: "source_pending" });
     // Count the filtered result set independently so an out-of-range page can
     // return an empty list instead of requesting an impossible PostgREST range.
-    let totalQuery = db.from("movies")
-      .select("id", { count: "exact", head: true })
-      .eq("published", true);
+    let totalQuery = excludeUnresolvedRights(
+      db.from("movies")
+        .select("id", { count: "exact", head: true })
+        .eq("published", true),
+    );
     if (type && allowedTypes.has(type)) totalQuery = totalQuery.eq("content_type", type);
     if (featureOnly) totalQuery = totalQuery.gte("runtime_minutes", 60);
     if (searchTerms.length) {
@@ -167,10 +193,12 @@ export async function GET(request: NextRequest) {
     // Summary counts follow the selected format and are filtered by the same RLS
     // entitlement as results, so anonymous viewers cannot infer premium inventory.
     const countByStatus = (status: "available" | "soon") => {
-      let countQuery = db.from("movies")
-        .select("id", { count: "exact", head: true })
-        .eq("published", true)
-        .eq("status", status);
+      let countQuery = excludeUnresolvedRights(
+        db.from("movies")
+          .select("id", { count: "exact", head: true })
+          .eq("published", true)
+          .eq("status", status),
+      );
       if (type && allowedTypes.has(type)) countQuery = countQuery.eq("content_type", type);
       return countQuery;
     };
