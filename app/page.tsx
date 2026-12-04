@@ -934,7 +934,7 @@ export default function Home() {
         <span>© 2026 NOIR VAULT · THE CINEMA CLUB</span>
       </footer>
 
-      {selected && (activeVideoUrl || activeAudioUrl || selected.readerUrl) && (
+      {selected && (activeVideoUrl || activeAudioUrl || selected.readerUrl || selected.externalEmbedUrl) && (
         <div className="playerOverlay" onMouseDown={(event) => { if (event.target === event.currentTarget) closePlayer(); }}>
           <section className="playerDialog" role="dialog" aria-modal="true" aria-label={"Reproductor " + selected.name}>
             <div className="playerHeader"><div><span className="playerBrandDot">N</span><span>NOIR VAULT <i>/</i> OPEN CINEMA</span></div><button onClick={() => closePlayer()} aria-label="Cerrar reproductor">×</button></div>
