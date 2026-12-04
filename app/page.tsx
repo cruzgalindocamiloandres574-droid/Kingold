@@ -1041,6 +1041,7 @@ export default function Home() {
             <div className="playerInfo">
               <div className="playerMeta"><span>{selected.year || "—"}</span><i>·</i><span>{selected.genre}</span><i>·</i><span>{selected.duration}</span>{selected.seasonNumber && selected.episodeNumber ? <><i>·</i><span>T{selected.seasonNumber} · E{selected.episodeNumber}</span></> : null}<span className="licenseTag">{selected.license || "DERECHOS POR VERIFICAR"}</span></div>
               <h2>{selected.name}</h2><p>{selected.synopsis}</p>
+              <p className="playerLanguageNote"><Link href={`/titulo/${selected.id}`}>VER FICHA COMPLETA ↗</Link></p>
               {selected.contentType === "audiobook" && (selected.audioChapters || []).length > 0 && (
                 <section className="audioChapterNavigation" aria-label="Navegación por capítulos">
                   <div className="audioChapterNavigationHeader">
