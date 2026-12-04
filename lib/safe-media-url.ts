@@ -121,7 +121,7 @@ export function normalizeSafeAudioLanguages(value: unknown): string[] {
 }
 
 
-const LATIN_SPANISH_LANGUAGE = /^es-(?:419|[A-Z]{2})$/i;
+const LATIN_SPANISH_LANGUAGE = /^es-(?:419|MX|CO|AR|CL|PE|VE|EC|BO|PY|UY|CR|GT|HN|SV|NI|PA|CU|DO|PR)$/i;
 
 /** True only for an explicit Latin-American Spanish BCP-47 language tag. */
 export function isLatinSpanishLanguage(value: unknown): boolean {
