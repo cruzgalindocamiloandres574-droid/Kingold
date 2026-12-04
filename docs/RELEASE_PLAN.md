@@ -1009,3 +1009,24 @@ Pruebas contra staging `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
 **Límite de la comprobación Premium:** el catálogo público de staging no contiene ninguna fila marcada Premium; por tanto, no se pudo demostrar el bloqueo de una cuenta sin suscripción frente a una con suscripción. La etiqueta visual `NOIR PREMIUM` no es, por sí sola, una prueba de autorización. Mantener la verificación de entitlement/RLS Premium como pendiente y no activar cobros ni publicar Production por esta auditoría.
 
 El conector Supabase volvió a rechazar `get_project` y `list_migrations` con error de permisos. La migración de derechos sigue sin confirmación de aplicación live; la protección del flujo de la aplicación no reemplaza la política RLS de Supabase.
+
+
+
+### Revisión del flujo de confirmación de correo — 4 de diciembre de 2026
+
+Se revisaron `app/registro/page.tsx`, `app/login/page.tsx`, `app/auth/confirm/route.ts`, `app/confirmar-correo/page.tsx`, `lib/supabase/auth-callback.ts` y `lib/supabase/safe-redirect.ts`.
+
+El código de registro y reenvío construye el retorno como `/auth/confirm` sobre `NEXT_PUBLIC_SITE_URL` (con fallback al origen del navegador). El callback:
+- intercambia un código PKCE mediante `exchangeCodeForSession`;
+- admite el flujo `token_hash` para `signup`, `invite` y `email`;
+- no consume un `token_hash` en el GET inicial, evitando que los escáneres de enlaces del correo gasten el token;
+- verifica el token mediante un POST JSON del mismo origen, con `Origin` y tipo de contenido validados;
+- devuelve respuestas privadas sin caché y aplica `getSafeNext` para impedir redirecciones externas.
+
+Verificaciones de staging:
+- `/registro`, `/login` y `/confirmar-correo` respondieron con páginas HTTP 200.
+- Una solicitud de callback sin token terminó en la pantalla de acceso.
+- Una solicitud con destino externo `https://evil.example/...` terminó también en la pantalla de acceso; no se siguió el destino externo.
+- CI #988 incluye la suite `test:auth-redirect`, que verifica destinos same-origin y rechaza URLs absolutas, protocol-relative, con barras invertidas y variantes ambiguas.
+
+**Pendiente de validación real:** no se completó una confirmación con un correo nuevo y un token de un solo uso. La conexión de Supabase sigue devolviendo error de permisos, así que no se pudo comprobar la configuración activa de Site URL, Redirect URLs permitidas, plantilla de correo ni la verificación real del OTP. El código del callback está preparado, pero no se debe marcar el problema de confirmación como resuelto hasta probar un enlace real en la URL canónica de Production.
