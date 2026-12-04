@@ -160,6 +160,7 @@ DECLARE
   has_computed_audio_field boolean;
   has_fixed_audio_search_path boolean;
   has_premium_rights_policy boolean;
+  media_rights_policy_definition text;
   has_import_state boolean;
   has_import_state_rls boolean;
   has_import_state_user_trigger boolean;
@@ -485,6 +486,32 @@ BEGIN
 
   IF has_premium_rights_policy IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Final anonymous commercial-rights policy is missing';
+  END IF;
+
+  SELECT qual
+    INTO media_rights_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Playable media requires explicit commercial rights for anon';
+
+  IF position('rights_review_note' IN media_rights_policy_definition) = 0
+    OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0
+    OR position('license_basis' IN media_rights_policy_definition) = 0
+    OR position('source_page_url' IN media_rights_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Anonymous media policy must block unresolved review notes and require copy-specific license evidence';
+  END IF;
+
+  SELECT qual
+    INTO media_rights_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Playable media requires explicit commercial rights for members';
+
+  IF position('rights_review_note' IN media_rights_policy_definition) = 0
+    OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Authenticated media policy must block unresolved review notes';
   END IF;
 END;
 $assertions$;
