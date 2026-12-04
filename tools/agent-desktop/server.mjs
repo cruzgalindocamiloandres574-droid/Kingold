@@ -21,8 +21,8 @@
 //   { "mcpServers": { "desktop": { "command": "node",
 //       "args": ["/ruta/absoluta/a/tools/agent-desktop/server.mjs", "--root", "/ruta/escritorio"] } } }
 
-import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,9 +31,6 @@ const SERVER_INFO = { name: "noir-desktop-gateway", version: "1.0.0" };
 const PROTOCOL_VERSION = "2025-06-18";
 const MAX_READ_BYTES = 512 * 1024;
 const MAX_WRITE_BYTES = 2 * 1024 * 1024;
-const DEFAULT_COMMAND_TIMEOUT_MS = 30000;
-const MAX_COMMAND_TIMEOUT_MS = 120000;
-const DEFAULT_ALLOW_COMMANDS = [];
 const IGNORED_DIRS = new Set([".git", "node_modules", ".next", ".cache", "dist", "build", "out"]);
 const AUDIT_FILE = "audit-log.jsonl";
 
@@ -55,14 +52,13 @@ export async function loadConfig(configPath) {
       const parsed = JSON.parse(raw);
       return {
         root: typeof parsed.root === "string" && parsed.root.trim() ? parsed.root : null,
-        allowCommands: Array.isArray(parsed.allowCommands) ? parsed.allowCommands.map(String) : null,
         allowDelete: Boolean(parsed.allowDelete),
       };
     } catch {
       // Sin archivo de configuración se usan los valores por defecto.
     }
   }
-  return { root: null, allowCommands: null, allowDelete: false };
+  return { root: null, allowDelete: false };
 }
 
 export function resolveWithinRoot(rootReal, relativePath, { allowRoot = false } = {}) {
@@ -87,35 +83,28 @@ export function resolveWithinRoot(rootReal, relativePath, { allowRoot = false } 
 
 export async function ensureWithinRoot(rootReal, relativePath, options = {}) {
   const target = resolveWithinRoot(rootReal, relativePath, options);
-  // Confina el ancestro existente más cercano (el destino puede no existir aún).
-  let probe = target;
-  let parentReal = null;
-  while (true) {
-    const real = await fs.realpath(probe).catch(() => null);
-    if (real) {
-      parentReal = real;
-      break;
+  // Inspect every existing component with lstat: realpath alone treats a
+  // dangling symlink like a missing path and would let write follow it later.
+  const relative = path.relative(rootReal, target);
+  const components = relative ? relative.split(path.sep) : [];
+  let current = rootReal;
+  for (let index = 0; index < components.length; index += 1) {
+    current = path.join(current, components[index]);
+    let stat;
+    try {
+      stat = await fs.lstat(current);
+    } catch (error) {
+      if (error?.code === "ENOENT") break;
+      throw error;
     }
-    const parent = path.dirname(probe);
-    if (parent === probe) break;
-    probe = parent;
-  }
-  if (!parentReal || (parentReal !== rootReal && !parentReal.startsWith(rootReal + path.sep))) {
-    throw new Error(`Ruta fuera de la raíz permitida (enlace simbólico): ${relativePath}`);
+    if (stat.isSymbolicLink()) {
+      throw new Error(\`No se permiten enlaces simbólicos dentro de la raíz: \${relativePath}\`);
+    }
+    if (index < components.length - 1 && !stat.isDirectory()) {
+      throw new Error(\`Un componente de la ruta no es un directorio: \${relativePath}\`);
+    }
   }
   return target;
-}
-
-export function isCommandAllowed(allowCommands, command, args) {
-  const binary = path.basename(String(command || "").trim());
-  if (!binary || binary !== String(command || "").trim()) return false;
-  if (!Array.isArray(allowCommands) || !allowCommands.includes(binary)) return false;
-  if (!Array.isArray(args)) return false;
-  for (const arg of args) {
-    const value = String(arg);
-    if (/[\r\n\0]/.test(value)) return false;
-  }
-  return true;
 }
 
 export class DesktopGateway {
@@ -134,19 +123,38 @@ export class DesktopGateway {
       outcome,
     };
     this.onAudit(entry);
+    const auditPath = path.join(this.rootReal, AUDIT_FILE);
     try {
-      await fs.appendFile(path.join(this.rootReal, AUDIT_FILE), JSON.stringify(entry) + "\n", "utf8");
+      const existing = await fs.lstat(auditPath).catch((error) => {
+        if (error?.code === "ENOENT") return null;
+        throw error;
+      });
+      if (existing?.isSymbolicLink()) throw new Error("El archivo de auditoría no puede ser un enlace simbólico.");
+      const noFollow = fsConstants.O_NOFOLLOW || 0;
+      const handle = await fs.open(
+        auditPath,
+        fsConstants.O_WRONLY | fsConstants.O_APPEND | fsConstants.O_CREAT | noFollow,
+        0o600,
+      );
+      try {
+        await handle.writeFile(JSON.stringify(entry) + "\n", "utf8");
+      } finally {
+        await handle.close();
+      }
     } catch {
-      // La auditoría nunca debe romper la operación solicitada.
+      // La auditoría nunca debe escribir fuera de la raíz ni romper la operación solicitada.
     }
   }
-
   async list(relativePath = ".") {
     const target = await ensureWithinRoot(this.rootReal, relativePath, { allowRoot: true });
     const dirents = await fs.readdir(target, { withFileTypes: true });
     const entries = [];
     for (const dirent of dirents) {
       const full = path.join(target, dirent.name);
+      if (dirent.isSymbolicLink()) {
+        entries.push({ name: dirent.name, type: "link", size: null, modified: null });
+        continue;
+      }
       let size = null;
       let modified = null;
       try {
@@ -183,8 +191,18 @@ export class DesktopGateway {
       throw new Error(`Contenido supera el límite de ${MAX_WRITE_BYTES} bytes.`);
     }
     const target = await ensureWithinRoot(this.rootReal, relativePath);
+    if (target === path.join(this.rootReal, AUDIT_FILE)) {
+      throw new Error("El archivo de auditoría está protegido y no puede sobrescribirse.");
+    }
     if (createDirs) await fs.mkdir(path.dirname(target), { recursive: true });
-    await fs.writeFile(target, content, "utf8");
+    await ensureWithinRoot(this.rootReal, relativePath);
+    const noFollow = fsConstants.O_NOFOLLOW || 0;
+    const handle = await fs.open(target, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | noFollow, 0o600);
+    try {
+      await handle.writeFile(content, "utf8");
+    } finally {
+      await handle.close();
+    }
     return { path: relativePath, bytes: Buffer.byteLength(content, "utf8"), written: true };
   }
 
@@ -193,6 +211,9 @@ export class DesktopGateway {
       throw new Error("Borrado deshabilitado. Actívalo en ~/.agent-desktop.json ({ \"allowDelete\": true }) o con --allow-delete.");
     }
     const target = await ensureWithinRoot(this.rootReal, relativePath);
+    if (target === path.join(this.rootReal, AUDIT_FILE)) {
+      throw new Error("El archivo de auditoría está protegido y no puede eliminarse.");
+    }
     await fs.rm(target, { recursive: true, force: false });
     return { path: relativePath, deleted: true };
   }
@@ -244,84 +265,13 @@ export class DesktopGateway {
     return { query, matches, truncated: matches.length >= limit };
   }
 
-  async runCommand(command, args = [], cwd = ".", timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS) {
-    if (!isCommandAllowed(this.allowCommands, command, args)) {
-      throw new Error(`Comando no permitido: ${command}. Comandos configurados: ${this.allowCommands.join(", ") || "ninguno"}`);
-    }
-    const workingDir = await ensureWithinRoot(this.rootReal, cwd, { allowRoot: true });
-    const timeout = Math.max(1000, Math.min(Number(timeoutMs) || DEFAULT_COMMAND_TIMEOUT_MS, MAX_COMMAND_TIMEOUT_MS));
-    const detached = process.platform !== "win32";
-    return new Promise((resolve, reject) => {
-      const child = spawn(command, args.map(String), {
-        cwd: workingDir,
-        shell: false,
-        detached,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      let stdout = "";
-      let stderr = "";
-      let timedOut = false;
-      let settled = false;
-      let timer;
-      let settleTimer;
-      const cleanup = () => {
-        clearTimeout(timer);
-        clearTimeout(settleTimer);
-      };
-      const finish = (result) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        resolve(result);
-      };
-      timer = setTimeout(() => {
-        timedOut = true;
-        try {
-          if (detached && child.pid) process.kill(-child.pid, "SIGKILL");
-          else child.kill("SIGKILL");
-        } catch {
-          try { child.kill("SIGKILL"); } catch { /* el proceso pudo terminar */ }
-        }
-        // Un descendiente que herede stdout/stderr no debe dejar colgada la llamada.
-        settleTimer = setTimeout(() => {
-          if (settled) return;
-          child.stdout.destroy();
-          child.stderr.destroy();
-          finish({
-            command, args, cwd: path.relative(this.rootReal, workingDir) || ".",
-            exitCode: null, signal: "SIGKILL", timedOut,
-            stdout: stdout.slice(0, MAX_READ_BYTES), stderr: stderr.slice(0, 8192),
-          });
-        }, 3000);
-      }, timeout);
-      child.stdout.on("data", (chunk) => {
-        if (stdout.length < MAX_READ_BYTES) stdout += chunk.toString("utf8");
-      });
-      child.stderr.on("data", (chunk) => {
-        if (stderr.length < MAX_READ_BYTES) stderr += chunk.toString("utf8");
-      });
-      child.on("error", (error) => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(error);
-      });
-      child.on("close", (code, signal) => {
-        finish({
-          command, args, cwd: path.relative(this.rootReal, workingDir) || ".",
-          exitCode: code, signal, timedOut,
-          stdout: stdout.slice(0, MAX_READ_BYTES), stderr: stderr.slice(0, 8192),
-        });
-      });
-    });
-  }
 
   info() {
     return {
       server: SERVER_INFO,
       root: this.rootReal,
       platform: `${os.platform()} ${os.release()}`,
-      allowCommands: this.allowCommands,
+      commandExecution: "disabled",
       allowDelete: this.allowDelete,
       limits: {
         maxReadBytes: MAX_READ_BYTES,
@@ -399,21 +349,7 @@ export function buildToolDefinitions() {
         additionalProperties: false,
       },
     },
-    {
-      name: "desktop_command",
-      description: "Ejecuta un comando de la lista permitida (sin shell) dentro de la raíz.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          command: { type: "string", description: "Binario permitido, p. ej. git, npm, node." },
-          args: { type: "array", items: { type: "string" } },
-          cwd: { type: "string", description: "Directorio relativo de trabajo." },
-          timeoutMs: { type: "number" },
-        },
-        required: ["command"],
-        additionalProperties: false,
-      },
-    },
+
   ];
 }
 
@@ -432,8 +368,6 @@ export async function dispatchTool(gateway, name, args) {
       return gateway.remove(a.path);
     case "desktop_search":
       return gateway.search(a.query, a.max);
-    case "desktop_command":
-      return gateway.runCommand(a.command, a.args, a.cwd, a.timeoutMs);
     default:
       throw new Error(`Herramienta desconocida: ${name}`);
   }
@@ -525,7 +459,6 @@ export async function main(argv = process.argv.slice(2)) {
   });
   const gateway = new DesktopGateway({
     root: rootReal,
-    allowCommands: config.allowCommands || DEFAULT_ALLOW_COMMANDS,
     allowDelete: options.allowDelete || config.allowDelete,
   });
   console.error(`[noir-desktop-gateway] raíz: ${rootReal} · comandos: ${gateway.allowCommands.join(", ")}`);
