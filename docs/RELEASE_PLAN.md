@@ -826,3 +826,14 @@ La API clasifica estas tres fichas como medio interno: `Ada y Zangemann` (Wikime
 No se ejecutó una importación ni se alteraron los 122 registros. Para desbloquearlos hace falta una fuente audiovisual oficial por título y evidencia de permiso aplicable a Colombia: licencia abierta del archivo exacto, autorización directa del titular o enlace oficial de proveedor. En ausencia de eso, deben permanecer en `SIN REPRODUCCIÓN`; no presentarlos como estrenos próximos ni permitir playback. La mejora automática de metadatos (año/póster) puede hacerse por separado y nunca debe cambiar el estado de derechos o disponibilidad.
 
 Pruebas de esta auditoría: solicitudes GET de lectura contra staging. No se escribió en Supabase, no se ejecutaron sincronizaciones, no se modificó Production, DNS, Auth, secretos o facturación. Gasto adicional: $0.
+
+
+### Validación de filtros y fichas de películas en staging — 4 de diciembre de 2026 (14:26 COT)
+
+- `?type=movie&playback=pending`: HTTP 200, total filtrado **122**.
+- `?type=movie&playback=soon`: HTTP 200, total filtrado **3**.
+- `?type=movie&playback=internal`: HTTP 200, total filtrado **3**.
+- `?type=movie&playback=external`: HTTP 200, total filtrado **16**.
+- Se consultaron seis rutas `/titulo/{id}` en staging: las tres películas con medio directo (`Ada y Zangemann`, `Pendatang`, `Enchantment`) y tres con enlace oficial externo (Slime, Chainsaw Man: Reze Arc y Haikyu!!). Las seis páginas respondieron HTTP 200 y el HTML incluyó el título esperado.
+
+Alcance y límite: estas son pruebas HTTP/SSR y del filtrado de la API. No ejecutan los botones ni el JavaScript hidratado, no confirman que un iframe permita reproducir en la región del usuario y no prueban una película completa en un dispositivo físico. El filtro `SIN REPRODUCCIÓN` sí devuelve las 122 fichas sin fuente; `PRÓXIMAMENTE` devuelve por separado las tres fichas IFN; los filtros de medios internos y fuentes externas devuelven sus conjuntos esperados. No se ejecutó ninguna escritura.
