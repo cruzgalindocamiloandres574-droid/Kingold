@@ -290,3 +290,19 @@ Verificación en `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
 - Staging no registró logs warning/error/fatal durante la última ventana consultada de 30 minutos.
 
 La protección de página/API sigue siendo una barrera de aplicación, no reemplaza RLS. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` aún no está aplicada en Supabase debido al error de permisos del conector. El Data API directo puede seguir siendo una vía de lectura de filas afectadas hasta aplicar y verificar dicha migración.
+
+
+
+## Flujo del reproductor y verificación Premium — 2026-12-04
+
+La navegación `/?watch=<id>` fue revisada en el cliente. Los títulos visibles usan el listado servido por `/api/catalog`; las fichas fuera de la página visible se recuperan por `/api/catalog?id=<id>`, no por consulta directa del navegador a `movies`. La ruta por ID valida UUID, consulta solo filas publicadas y aplica el mismo filtro de derechos a perfiles no administradores. Las respuestas son privadas y sin caché compartida (`Cache-Control: private, no-store`, `Vary: Cookie`).
+
+Pruebas en staging `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
+- Recorrido de las 15 páginas: 284 fichas, HTTP 200 en todas.
+- `LE ROMAN DE MAX (1912)` por ID: HTTP 200, cero resultados.
+- `CAMINANDES 3: LLAMIGOS` por ID: HTTP 200, una ficha.
+- Fichas públicas con `requires_premium=true`: **0 de 284**.
+
+La prueba confirma el control de derechos dentro de la API usada por el reproductor. No confirma el control de membresía Premium porque no hay un título Premium público de prueba. No inferir que la etiqueta visual Premium equivale a autorización verificada ni que el acceso de pago esté listo.
+
+La política RLS de derechos sigue pendiente de aplicación a Supabase, debido a que el conector continúa rechazando tanto lectura de estado/migraciones como escritura con error de permisos. No publicar Production hasta que se aplique y verifique la política en la base compartida.
