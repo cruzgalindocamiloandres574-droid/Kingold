@@ -337,10 +337,32 @@ export default function Home() {
   const [catalogLoading, setCatalogLoading] = useState(true);
 
   const openFilm = useCallback(async (film: Film, requestedTrackIndex = 0) => {
+    // Re-check Premium entitlement at the moment of playback. A catalogue row
+    // may have been loaded before a subscription expired or was canceled.
+    const requestId = ++openFilmRequestRef.current;
+    if (film.requiresPremium) {
+      try {
+        const response = await fetch("/api/catalog?id=" + encodeURIComponent(film.id), { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        const currentMovie = Array.isArray(result.results)
+          ? result.results[0] as Record<string, unknown> | undefined
+          : undefined;
+        if (requestId !== openFilmRequestRef.current) return;
+        if (!response.ok || !currentMovie) {
+          setFavoriteNotice("Tu acceso Premium no está activo o no se pudo verificar. Revisa tu membresía antes de reproducir.");
+          return;
+        }
+        film = mapCatalogMovie(currentMovie);
+      } catch {
+        if (requestId === openFilmRequestRef.current) {
+          setFavoriteNotice("No pudimos comprobar tu membresía. Por seguridad, no se inició la reproducción Premium.");
+        }
+        return;
+      }
+    }
     if ((film.status !== "available" && !film.readerUrl) || (!film.videoUrl && !film.fallbackVideoUrl && !film.audioUrl && !film.audioTracks?.length && !film.readerUrl && !film.externalEmbedUrl)) return;
     // A late progress response must never seek a different title after the
     // viewer has opened another item or closed the player.
-    const requestId = ++openFilmRequestRef.current;
     const hasMultipleAudioTracks = !film.videoUrl && !film.fallbackVideoUrl && (film.audioTracks?.length ?? 0) > 1;
     const initialTrackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(film.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
