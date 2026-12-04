@@ -848,3 +848,14 @@ Se revisó en particular la excepción servida por CDN/GitHub: `BISCUIT: FROM ST
 **Límite técnico:** la coincidencia con el validador confirma formato y seguridad sintáctica de la URL, no que cada servidor responda, que cada archivo completo se decodifique, ni que la reproducción continúe durante toda la obra. Tampoco equivale a una prueba del teléfono Android físico. Las comprobaciones de navegador simuladas existentes son evidencia separada y deben identificarse como tales.
 
 No se descargaron archivos multimedia ni se inició reproducción de los 175 títulos. No se modificaron fichas, checkpoints, Auth, Producción, dominio o pagos.
+
+
+### Comprobación actual de despliegues y errores de Vercel — 4 de diciembre de 2026 (14:33 COT)
+
+La consulta directa de despliegues confirma que el entorno **staging** sigue en estado READY sobre el commit de aplicación `c4ab97aae23548320e90bbac5a6c92750e61c145`, mientras que **Production** sigue READY sobre el commit anterior `731e51c96796c1b05ff767847d18f33543789b79`. Ningún alias de Production se cambió.
+
+La consulta agrupada de errores de las últimas 24 horas devuelve un grupo para `/api/catalog/sync`: `Open catalog sync failed { message: 'Bad Request' }`, con última aparición el **4 de diciembre de 2026 a las 05:56:15 UTC**, asociado al deployment Production antiguo. No se atribuye ese fallo al staging ni se da por resuelto en Production, porque el código corregido aún no se ha desplegado allí.
+
+Consulta individual de logs de nivel error/fatal para cada deployment durante los últimos 30 minutos: no devolvió registros en ninguno. Esta ventana limitada sin logs nuevos no borra el grupo histórico ni certifica ausencia absoluta de errores. La consulta de una hora se rechazó por la retención limitada del plan Hobby; se repitió correctamente con una ventana de 30 minutos.
+
+No se desplegó, promovió ni reasignó ningún alias. No se tocaron Cron, DNS, Auth, base de datos ni pagos.
