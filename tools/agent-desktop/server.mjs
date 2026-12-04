@@ -33,9 +33,7 @@ const MAX_READ_BYTES = 512 * 1024;
 const MAX_WRITE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_COMMAND_TIMEOUT_MS = 30000;
 const MAX_COMMAND_TIMEOUT_MS = 120000;
-const DEFAULT_ALLOW_COMMANDS = [
-  "ls", "cat", "node", "npm", "npx", "git", "python3", "pip", "rg", "grep", "find", "wc",
-];
+const DEFAULT_ALLOW_COMMANDS = [];
 const IGNORED_DIRS = new Set([".git", "node_modules", ".next", ".cache", "dist", "build", "out"]);
 const AUDIT_FILE = "audit-log.jsonl";
 
@@ -67,17 +65,28 @@ export async function loadConfig(configPath) {
   return { root: null, allowCommands: null, allowDelete: false };
 }
 
-export function resolveWithinRoot(rootReal, relativePath) {
-  const target = path.resolve(rootReal, relativePath || ".");
+export function resolveWithinRoot(rootReal, relativePath, { allowRoot = false } = {}) {
+  if (relativePath !== undefined && relativePath !== null && typeof relativePath !== "string") {
+    throw new Error("La ruta debe ser texto.");
+  }
+  const input = typeof relativePath === "string" && relativePath.length ? relativePath : ".";
+  if (path.isAbsolute(input)) {
+    throw new Error(`La ruta debe ser relativa a la raíz permitida: ${input}`);
+  }
+  const target = path.resolve(rootReal, input);
   const rel = path.relative(rootReal, target);
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
-    throw new Error(`Ruta fuera de la raíz permitida: ${relativePath || "."}`);
+  if (!rel) {
+    if (allowRoot) return target;
+    throw new Error("La operación no permite usar la raíz completa.");
+  }
+  if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel)) {
+    throw new Error(`Ruta fuera de la raíz permitida: ${input}`);
   }
   return target;
 }
 
-export async function ensureWithinRoot(rootReal, relativePath) {
-  const target = resolveWithinRoot(rootReal, relativePath);
+export async function ensureWithinRoot(rootReal, relativePath, options = {}) {
+  const target = resolveWithinRoot(rootReal, relativePath, options);
   // Confina el ancestro existente más cercano (el destino puede no existir aún).
   let probe = target;
   let parentReal = null;
@@ -100,8 +109,9 @@ export async function ensureWithinRoot(rootReal, relativePath) {
 export function isCommandAllowed(allowCommands, command, args) {
   const binary = path.basename(String(command || "").trim());
   if (!binary || binary !== String(command || "").trim()) return false;
-  if (!allowCommands.includes(binary)) return false;
-  for (const arg of args || []) {
+  if (!Array.isArray(allowCommands) || !allowCommands.includes(binary)) return false;
+  if (!Array.isArray(args)) return false;
+  for (const arg of args) {
     const value = String(arg);
     if (/[\r\n\0]/.test(value)) return false;
   }
@@ -132,7 +142,7 @@ export class DesktopGateway {
   }
 
   async list(relativePath = ".") {
-    const target = await ensureWithinRoot(this.rootReal, relativePath);
+    const target = await ensureWithinRoot(this.rootReal, relativePath, { allowRoot: true });
     const dirents = await fs.readdir(target, { withFileTypes: true });
     const entries = [];
     for (const dirent of dirents) {
@@ -203,6 +213,8 @@ export class DesktopGateway {
       for (const dirent of dirents) {
         if (matches.length >= limit) return;
         const full = path.join(dir, dirent.name);
+        // Nunca seguir enlaces simbólicos durante la búsqueda: podrían apuntar fuera de la raíz.
+        if (dirent.isSymbolicLink()) continue;
         if (dirent.isDirectory()) {
           if (IGNORED_DIRS.has(dirent.name) || dirent.name.startsWith(".")) continue;
           await walk(full, depth + 1);
@@ -234,20 +246,53 @@ export class DesktopGateway {
 
   async runCommand(command, args = [], cwd = ".", timeoutMs = DEFAULT_COMMAND_TIMEOUT_MS) {
     if (!isCommandAllowed(this.allowCommands, command, args)) {
-      throw new Error(`Comando no permitido: ${command}. Permitidos: ${this.allowCommands.join(", ")}`);
+      throw new Error(`Comando no permitido: ${command}. Comandos configurados: ${this.allowCommands.join(", ") || "ninguno"}`);
     }
-    const workingDir = await ensureWithinRoot(this.rootReal, cwd);
+    const workingDir = await ensureWithinRoot(this.rootReal, cwd, { allowRoot: true });
     const timeout = Math.max(1000, Math.min(Number(timeoutMs) || DEFAULT_COMMAND_TIMEOUT_MS, MAX_COMMAND_TIMEOUT_MS));
+    const detached = process.platform !== "win32";
     return new Promise((resolve, reject) => {
       const child = spawn(command, args.map(String), {
         cwd: workingDir,
         shell: false,
+        detached,
         stdio: ["ignore", "pipe", "pipe"],
       });
       let stdout = "";
       let stderr = "";
-      const timer = setTimeout(() => {
-        child.kill("SIGKILL");
+      let timedOut = false;
+      let settled = false;
+      let timer;
+      let settleTimer;
+      const cleanup = () => {
+        clearTimeout(timer);
+        clearTimeout(settleTimer);
+      };
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(result);
+      };
+      timer = setTimeout(() => {
+        timedOut = true;
+        try {
+          if (detached && child.pid) process.kill(-child.pid, "SIGKILL");
+          else child.kill("SIGKILL");
+        } catch {
+          try { child.kill("SIGKILL"); } catch { /* el proceso pudo terminar */ }
+        }
+        // Un descendiente que herede stdout/stderr no debe dejar colgada la llamada.
+        settleTimer = setTimeout(() => {
+          if (settled) return;
+          child.stdout.destroy();
+          child.stderr.destroy();
+          finish({
+            command, args, cwd: path.relative(this.rootReal, workingDir) || ".",
+            exitCode: null, signal: "SIGKILL", timedOut,
+            stdout: stdout.slice(0, MAX_READ_BYTES), stderr: stderr.slice(0, 8192),
+          });
+        }, 3000);
       }, timeout);
       child.stdout.on("data", (chunk) => {
         if (stdout.length < MAX_READ_BYTES) stdout += chunk.toString("utf8");
@@ -256,20 +301,16 @@ export class DesktopGateway {
         if (stderr.length < MAX_READ_BYTES) stderr += chunk.toString("utf8");
       });
       child.on("error", (error) => {
-        clearTimeout(timer);
+        if (settled) return;
+        settled = true;
+        cleanup();
         reject(error);
       });
       child.on("close", (code, signal) => {
-        clearTimeout(timer);
-        resolve({
-          command,
-          args,
-          cwd: path.relative(this.rootReal, workingDir) || ".",
-          exitCode: code,
-          signal,
-          timedOut: signal === "SIGKILL",
-          stdout: stdout.slice(0, MAX_READ_BYTES),
-          stderr: stderr.slice(0, 8192),
+        finish({
+          command, args, cwd: path.relative(this.rootReal, workingDir) || ".",
+          exitCode: code, signal, timedOut,
+          stdout: stdout.slice(0, MAX_READ_BYTES), stderr: stderr.slice(0, 8192),
         });
       });
     });
@@ -405,8 +446,19 @@ export async function startServer(gateway, { stdin = process.stdin, stdout = pro
     stdout.write(JSON.stringify(message) + "\n");
   };
   const respond = async (message) => {
-    const { id, method, params } = message;
+    let id = null;
     try {
+      if (!message || typeof message !== "object" || Array.isArray(message) ||
+          message.jsonrpc !== "2.0" || typeof message.method !== "string") {
+        writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Solicitud JSON-RPC no válida" } });
+        return;
+      }
+      id = Object.prototype.hasOwnProperty.call(message, "id") ? message.id : null;
+      if (id !== null && typeof id !== "string" && typeof id !== "number") {
+        writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Identificador JSON-RPC no válido" } });
+        return;
+      }
+      const { method, params } = message;
       let result;
       if (method === "initialize") {
         result = {
@@ -429,7 +481,7 @@ export async function startServer(gateway, { stdin = process.stdin, stdout = pro
         }
       } else if (method === "ping") {
         result = {};
-      } else if (typeof method === "string" && method.startsWith("notifications/")) {
+      } else if (method.startsWith("notifications/")) {
         return;
       } else {
         writeMessage({ jsonrpc: "2.0", id, error: { code: -32601, message: `Método no encontrado: ${method}` } });
@@ -437,7 +489,7 @@ export async function startServer(gateway, { stdin = process.stdin, stdout = pro
       }
       writeMessage({ jsonrpc: "2.0", id, result });
     } catch (error) {
-      writeMessage({ jsonrpc: "2.0", id, error: { code: -32603, message: error.message } });
+      writeMessage({ jsonrpc: "2.0", id, error: { code: -32603, message: error?.message || "Error interno" } });
     }
   };
 
@@ -449,7 +501,9 @@ export async function startServer(gateway, { stdin = process.stdin, stdout = pro
       buffer = buffer.slice(index + 1);
       if (!line) continue;
       try {
-        void respond(JSON.parse(line));
+        void respond(JSON.parse(line)).catch((error) => {
+          writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32603, message: error?.message || "Error interno" } });
+        });
       } catch {
         writeMessage({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "JSON no válido" } });
       }
