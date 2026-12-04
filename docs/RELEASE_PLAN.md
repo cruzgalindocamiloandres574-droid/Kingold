@@ -988,3 +988,24 @@ Comprobación adicional actual del API en ese deployment:
 Production permanece en el deployment antiguo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, estado READY. El alias canónico `https://noir-vault-psi.vercel.app` no se movió. No se publicó la versión nueva en Production ni se hicieron cambios en DNS, usuarios, pagos o tareas programadas.
 
 La migración RLS `20261204194000_require_resolved_media_rights_notes_for_playback.sql` **sigue sin aplicarse a Supabase** por la denegación de permisos del conector. El guard de API y ficha protege la interfaz NOIR VAULT, pero no impide por sí solo una lectura directa de Supabase Data API. Aplicar y comprobar la política RLS real sigue siendo requisito obligatorio antes de publicar Production.
+
+
+
+### Auditoría adicional del flujo `?watch` y del acceso Premium — 4 de diciembre de 2026
+
+Se siguió el flujo completo de reproducción en `app/page.tsx`:
+- Los títulos de la cuadrícula llegan desde `GET /api/catalog`; el cliente no consulta directamente la tabla `movies`.
+- Al abrir `/?watch=<id>`, si el título no está en la página visible, el cliente recupera el registro mediante `GET /api/catalog?id=<id>`.
+- La ruta de detalle por ID valida el UUID, exige `published=true` y aplica a los usuarios no administradores el mismo `NON_ADMIN_RIGHTS_VISIBILITY_FILTER` que usa el listado.
+- La respuesta usa `Cache-Control: private, no-store` y `Vary: Cookie`; una respuesta de catálogo no debe compartirse entre sesiones.
+- El reproductor solo abre un registro que llega desde ese API y que conserva estado disponible/fuente válida; el cliente no obtiene URLs de reproducción desde una consulta propia a `movies`.
+
+Pruebas contra staging `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
+- Se consultaron las 15 páginas públicas, recorriendo las **284 fichas**; cada página respondió HTTP 200.
+- El detalle API por ID de `LE ROMAN DE MAX (1912)`, con nota de derechos pendiente y fuente multimedia, respondió HTTP 200 con **cero resultados**.
+- El detalle API por ID de `CAMINANDES 3: LLAMIGOS`, sin nota pendiente, respondió HTTP 200 con **una ficha**.
+- Entre las 284 fichas retornadas públicamente, **0** tienen `requires_premium=true`.
+
+**Límite de la comprobación Premium:** el catálogo público de staging no contiene ninguna fila marcada Premium; por tanto, no se pudo demostrar el bloqueo de una cuenta sin suscripción frente a una con suscripción. La etiqueta visual `NOIR PREMIUM` no es, por sí sola, una prueba de autorización. Mantener la verificación de entitlement/RLS Premium como pendiente y no activar cobros ni publicar Production por esta auditoría.
+
+El conector Supabase volvió a rechazar `get_project` y `list_migrations` con error de permisos. La migración de derechos sigue sin confirmación de aplicación live; la protección del flujo de la aplicación no reemplaza la política RLS de Supabase.
