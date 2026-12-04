@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibility";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -82,6 +83,18 @@ function hasProviderDeclaredLatinSpanish(movie: CatalogMovie) {
 
 async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
   const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  let isAdmin = false;
+
+  if (user && !authError) {
+    const profile = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    isAdmin = !profile.error && profile.data?.role === "admin";
+  }
+
   const { data, error } = await supabase
     .from("movies")
     .select(CATALOG_SELECT)
@@ -89,7 +102,19 @@ async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
     .eq("published", true)
     .maybeSingle();
   if (error) throw new Error("No se pudo consultar la ficha del catálogo.", { cause: error });
-  return data ?? null;
+
+  const movie = data ?? null;
+  if (
+    movie
+    && shouldHidePlayableMediaForNonAdmin({
+      metadata: movie.content_metadata,
+      hasPlayableMedia: hasPlayableMedia(movie),
+      isAdmin,
+    })
+  ) {
+    return null;
+  }
+  return movie;
 }
 
 function hasPlayableMedia(movie: CatalogMovie) {
