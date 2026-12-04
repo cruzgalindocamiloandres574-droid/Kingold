@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url.ts";
+import { getSafeAudioUrl, getSafeVideoUrl, isLatinSpanishLanguage, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "./safe-media-url.ts";
 
 test("allows the video formats present in the current catalogue", () => {
   assert.equal(getSafeVideoUrl("https://upload.wikimedia.org/video.webm"), "https://upload.wikimedia.org/video.webm");
