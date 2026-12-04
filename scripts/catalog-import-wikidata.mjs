@@ -294,11 +294,16 @@ function toRows(entries, meta, images, today) {
 // sobrescribir evidencia de derechos ni decisiones de publicación hechas a mano.
 async function insertNewRows(db, rows) {
   if (!rows.length) return 0;
-  const { data: existing, error } = await db.from("movies")
-    .select("wikidata_id")
-    .in("wikidata_id", rows.map((row) => row.wikidata_id));
-  if (error) throw error;
-  const existingIds = new Set((existing || []).map((row) => row.wikidata_id));
+  // Keep the URL/header size bounded even when --batch is set to 2,000.
+  const existingIds = new Set();
+  for (let i = 0; i < rows.length; i += 100) {
+    const ids = rows.slice(i, i + 100).map((row) => row.wikidata_id);
+    const { data: existing, error } = await db.from("movies")
+      .select("wikidata_id")
+      .in("wikidata_id", ids);
+    if (error) throw error;
+    for (const row of existing || []) existingIds.add(row.wikidata_id);
+  }
   const fresh = rows.filter((row) => !existingIds.has(row.wikidata_id));
   if (!fresh.length) return 0;
   const inserted = await db.from("movies").insert(fresh);
