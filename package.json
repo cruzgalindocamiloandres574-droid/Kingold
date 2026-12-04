@@ -18,6 +18,7 @@
     "test:premium-playback-readiness": "node --experimental-strip-types --test lib/premium-playback-readiness.test.ts",
     "test:librivox-import": "node --experimental-strip-types --test lib/librivox-import-response.test.ts",
     "test:catalog-import-dedupe": "node --experimental-strip-types --test lib/catalog-import-dedupe.test.ts",
+    "test:catalog-rights-visibility": "node --experimental-strip-types --test lib/catalog-rights-visibility.test.ts",
     "test:wikidata-import": "node --experimental-strip-types --test lib/wikidata-import-response.test.ts",
     "test:commons-image-response": "node --experimental-strip-types --test lib/commons-image-response.test.ts",
     "test:wikidata-image-metadata": "node --experimental-strip-types --test lib/wikidata-image-metadata.test.ts",
