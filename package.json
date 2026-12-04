@@ -15,6 +15,7 @@
     "test:safe-audio-chapters": "node --experimental-strip-types --test lib/safe-audio-chapters.test.ts",
     "test:safe-subtitle-track": "node --experimental-strip-types --test lib/safe-subtitle-track.test.ts",
     "test:safe-external-page-url": "node --experimental-strip-types --test lib/safe-external-page-url.test.ts",
+    "test:premium-entitlement": "node --experimental-strip-types --test lib/premium-entitlement.test.ts",
     "test:premium-playback-readiness": "node --experimental-strip-types --test lib/premium-playback-readiness.test.ts",
     "test:librivox-import": "node --experimental-strip-types --test lib/librivox-import-response.test.ts",
     "test:catalog-import-dedupe": "node --experimental-strip-types --test lib/catalog-import-dedupe.test.ts",
