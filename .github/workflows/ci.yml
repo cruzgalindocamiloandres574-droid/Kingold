@@ -88,6 +88,9 @@ jobs:
       - name: Test outbound catalogue page URL validation
         run: npm run test:safe-external-page-url
 
+      - name: Test active Premium subscription entitlement
+        run: npm run test:premium-entitlement
+
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
 
