@@ -24,7 +24,7 @@ Es el camino compatible con el plan actual y el presupuesto de cero, pero **solo
 
 **NOIR VAULT no debe abrir el registro a usuarios públicos mientras use este SMTP.** Antes de habilitar registros públicos será obligatorio configurar y verificar un SMTP propio o un Auth Send Email Hook, sin asumir que el proveedor externo sea gratuito.
 
-1. En **Authentication → URL Configuration**, fijar el **Site URL** al hostname HTTPS definitivo de NOIR VAULT cuando Netlify esté conectado.
+1. En **Authentication → URL Configuration**, fijar el **Site URL** al hostname HTTPS definitivo de NOIR VAULT cuando Vercel esté conectado.
 2. Añadir a **Redirect URLs** los callbacks del hostname definitivo: `https://HOSTNAME-FINAL/auth/confirm` (usado por registro y reenvío) y `https://HOSTNAME-FINAL/auth/callback` (OAuth/compatibilidad). Para un dominio propio verificado, añade los patrones `https://CUSTOM-DOMAIN/auth/confirm**` y `https://CUSTOM-DOMAIN/auth/callback**`: la confirmación incluye parámetros de consulta como `?next=/cuenta`, por lo que la ruta exacta sin comodín puede no coincidir. No escribas el carácter `?` en el patrón de Supabase. Si el dominio propio será el host canónico, actualiza también el Site URL de Supabase y `NEXT_PUBLIC_SITE_URL` al mismo dominio.
 3. Mantener activa la confirmación de correo.
 4. No intentar cambiar **Authentication → Email Templates → Confirm signup**; en este proyecto Free con SMTP predeterminado las plantillas no son editables.
@@ -77,7 +77,7 @@ No desactivar la confirmación de correo para ocultar el problema. No usar cuent
 
 - Los códigos PKCE siguen intercambiándose en el callback; la recuperación de contraseña mantiene su destino `/restablecer`.
 - La configuración efectiva de Site URL, Redirect URLs, SMTP y plantillas privadas solo puede comprobarse desde el panel de Supabase. La conexión disponible no expone esos ajustes.
-- La configuración del hostname y los callbacks debe hacerse después de decidir el dominio/hostname final; no fijar el dominio heredado de Vercel como URL final si se va a migrar a Netlify.
+- La configuración del hostname y los callbacks debe hacerse después de decidir el dominio/hostname final; no fijar el dominio heredado de Vercel como URL final si se va a migrar a otro proveedor de hosting.
 - No requiere un plan Supabase de pago, pero el SMTP predeterminado solo permite pruebas con direcciones del equipo y no es apto para el registro público. Antes del lanzamiento público, configurar y verificar SMTP propio o un Auth Send Email Hook.
 - Un proveedor SMTP externo puede tener límites o condiciones propios; no contratarlo ni configurarlo hasta verificar sus costes y contar con autorización.
 - No enviar claves, contraseñas ni tokens por chat.
