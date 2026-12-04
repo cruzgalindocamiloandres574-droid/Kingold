@@ -1030,3 +1030,28 @@ Verificaciones de staging:
 - CI #988 incluye la suite `test:auth-redirect`, que verifica destinos same-origin y rechaza URLs absolutas, protocol-relative, con barras invertidas y variantes ambiguas.
 
 **Pendiente de validación real:** no se completó una confirmación con un correo nuevo y un token de un solo uso. La conexión de Supabase sigue devolviendo error de permisos, así que no se pudo comprobar la configuración activa de Site URL, Redirect URLs permitidas, plantilla de correo ni la verificación real del OTP. El código del callback está preparado, pero no se debe marcar el problema de confirmación como resuelto hasta probar un enlace real en la URL canónica de Production.
+
+
+
+### Diferencia comprobada entre confirmación de correo en Production y staging — 4 de diciembre de 2026
+
+La comprobación de entornos confirmó que la corrección de confirmación aún no está publicada en el dominio canónico:
+
+| Ruta | Production `noir-vault-psi.vercel.app` | Staging `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2` |
+|---|---|---|
+| `/auth/confirm?next=/cuenta` | **404** | Callback presente; sin credenciales termina en login |
+| `/confirmar-correo` | **404** | **200** |
+| `/auth/callback?next=/cuenta` | Existe; termina en login si no hay código | Existe; termina en login si no hay código |
+| `/login` y `/registro` | **200** | **200** |
+
+La versión actualmente servida por Production (commit `731e51c96796c1b05ff767847d18f33543789b79`) construye el enlace de registro hacia `/auth/callback`. Esa ruta solo procesa el parámetro PKCE `code`; no contiene el manejador de `token_hash`. Tampoco existen en ese deployment `/auth/confirm` ni `/confirmar-correo`.
+
+La versión de staging contiene la nueva implementación:
+- Registro y reenvío usan `/auth/confirm`.
+- La ruta admite código PKCE y token hash para confirmaciones.
+- El token hash se consume mediante POST del mismo origen, no al abrir el enlace en un escáner de correo.
+- La página `/confirmar-correo` presenta el botón de confirmación y luego deriva al login.
+
+**Conclusión:** el dominio público continúa usando el flujo antiguo. Esto es una explicación técnica plausible del fallo informado, especialmente si el proveedor devuelve un enlace de tipo `token_hash`; la forma exacta del enlace recibido no se pudo inspeccionar en esta comprobación. La corrección ya está en el código de staging, pero no está desplegada en Production.
+
+No publicar aún: primero debe aplicarse y verificarse la migración RLS de derechos en Supabase. Después se podrá promover un deployment que incluya las correcciones de catálogo/derechos y confirmación, y ejecutar una prueba real de registro-confirmación-inicio de sesión con una cuenta de prueba. No se cambió el alias canónico ni configuración de DNS o de autenticación.
