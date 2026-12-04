@@ -28,6 +28,8 @@ async function getPremiumCatalogReadiness() {
       .neq("content_metadata->>commercial_reuse_basis", "")
       .not("content_metadata->>license_basis", "is", null)
       .neq("content_metadata->>license_basis", "")
+      .is("content_metadata->>rights_review_note", null)
+      .is("content_metadata->>commercial_reuse_review_note", null)
       .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
       .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks.not.is.null,content_metadata->>external_embed_url.not.is.null")
       .range(offset, offset + pageSize - 1);
