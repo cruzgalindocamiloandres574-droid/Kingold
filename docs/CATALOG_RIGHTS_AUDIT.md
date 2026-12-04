@@ -244,3 +244,20 @@ El idioma `es-ES` no se cuenta como español latinoamericano y la etiqueta gené
 ### Regla operativa
 
 No habilitar el reproductor interno ni activar una suscripción de pago basándose únicamente en `status = 'available'`, `reader_url`, `audio_languages`, `has_latin_spanish` o una declaración de reutilización. Revisar la fuente exacta, que la URL responda y se decodifique en los dispositivos soportados, la cadena de derechos aplicable en Colombia y la pista regional de audio, antes de cambiar cualquier permiso. Mantener las fichas externas como enlaces de consulta mientras no exista una pista interna compatible y autorización demostrable.
+
+
+## Hallazgo adicional de notas de revisión pendientes — 2026-12-04
+
+La lectura completa de las nueve páginas del filtro público `/api/catalog?playback=internal` del staging integrado devolvió 175 medios internos. En los 175 se observan los campos `commercial_reuse_permitted = true`, `commercial_reuse_basis`, `license_basis` y al menos una URL HTTPS de evidencia.
+
+Sin embargo, **70** de esas fichas declaran Public Domain Mark 1.0 en el campo `license`. En **68** de las 70 también existe `content_metadata.rights_review_note` con una advertencia sustantiva: revisión documental preliminar, no dictamen jurídico; confirmar titular, primera comunicación pública y ausencia de derechos independientes de restauración o música añadida **antes de explotación comercial**. Son 68 cortometrajes históricos. Los 68 tienen simultáneamente `commercial_reuse_permitted = true` y una base comercial escrita. Esto deja una contradicción entre el permiso booleano y una nota que aún condiciona expresamente la explotación comercial.
+
+El PDM por sí solo no concede una licencia ni garantiza que no existan otros derechos; Creative Commons indica que puede haber otros derechos o restricciones por jurisdicción, privacidad, imagen y derechos morales. La Ley 23 de 1982 debe analizarse en su versión vigente: el artículo 26 remite al 27 cuando el titular cinematográfico sea una persona jurídica; el artículo 27 vigente establece, en general, 70 años desde el final del año calendario de la primera publicación autorizada y prevé un cómputo desde la creación si no hubo publicación autorizada durante los 50 años siguientes. No basta con una fecha de rodaje o con el PDM de Commons para despejar todos los elementos de la copia concreta. Fuentes: [Creative Commons PDM 1.0](https://creativecommons.org/publicdomain/mark/1.0/), [Ley 23 de 1982 — Cancillería, arts. 26–27](https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_0023_1982.htm).
+
+### Medida preparada
+
+Se añadió a `main` la migración `supabase/migrations/20261204194000_require_resolved_media_rights_notes_for_playback.sql`. Su política restrictiva conserva los registros y el acceso de administración, pero exige para visitantes y miembros no administradores: permiso comercial explícito, fundamento comercial y de licencia, evidencia HTTPS, y ausencia de notas pendientes tanto en `rights_review_note` como en `commercial_reuse_review_note`. De esa forma, la nota de revisión no puede coexistir con acceso de reproducción no administrativa.
+
+También se extendió `scripts/test-initial-migration-order.sh` para comprobar que las políticas anon y authenticated incluyan los filtros de notas pendientes y evidencia.
+
+**Estado de aplicación:** el intento de aplicar esta migración al proyecto Supabase `ptnmewlckvgbzfrlvdow` fue rechazado por el conector con un error de permisos. Por lo tanto, la migración está versionada en GitHub, pero **todavía no está aplicada en la base de datos**. Mientras no se aplique, los 68 registros pueden seguir apareciendo en la API pública. No se modificaron filas, banderas comerciales, licencias, URLs ni créditos. La medida debe considerarse pendiente hasta que la aplicación y el comportamiento RLS se verifiquen.
