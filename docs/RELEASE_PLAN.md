@@ -880,3 +880,12 @@ Comparación directa del código del deployment Production antiguo (`731e51c9679
 - Resultado: la protección contra llamadas anónimas está activa en ambos entornos. No se envió un bearer real, no se simuló un Cron autorizado y no se ejecutó ninguna importación; los checkpoints siguen sin alteración por esta revisión.
 
 El deployment Production sigue en código antiguo. La corrección de LibriVox y sus pruebas están integradas y validadas por CI, pero no pueden darse por aplicadas a Production hasta una futura publicación controlada. No se modificaron horarios, secretos, Cron, datos, DNS, pagos ni aliases.
+
+
+## Bloqueo adicional de derechos antes de publicación — 4 de diciembre de 2026
+
+La revisión de medios internos identificó **68 cortometrajes históricos** con `rights_review_note` que dice expresamente que el análisis es preliminar y que deben confirmarse titularidad, fecha de primera comunicación pública y derechos independientes de restauración o música antes de explotación comercial. A la vez, esas filas conservan `commercial_reuse_permitted = true`, `commercial_reuse_basis` y evidencia HTTPS. Esta advertencia no debe quedar ignorada por la política de lectura: una marca PDM no es licencia por sí sola ni garantiza la inexistencia de derechos complementarios.
+
+Se versionó una migración de endurecimiento `supabase/migrations/20261204194000_require_resolved_media_rights_notes_for_playback.sql` que mantiene registros y privilegios de administración, pero retira fuentes multimedia a usuarios anon/autenticados no administradores mientras exista una nota pendiente en `rights_review_note` o `commercial_reuse_review_note`. La regla también exige fundamento de licencia, fundamento comercial y URL HTTPS de evidencia. El test de migraciones ahora verifica estos predicados en las políticas RLS.
+
+**Importante: la migración aún no está aplicada en Supabase.** La llamada a `apply_migration` fue rechazada con “You do not have permission to perform this action”. No afirmar que los 68 títulos están bloqueados en la base real hasta aplicar y verificar el cambio. La API staging aún usa las políticas anteriores y puede mostrar los 175 medios internos. La aprobación del CI del cambio GitHub no aplica por sí misma migraciones a Supabase. La siguiente acción requerida es aplicar la migración con permisos de base de datos y comprobar que los 68 títulos dejan de aparecer en `playback=internal`, mientras los administradores conservan acceso de revisión.
