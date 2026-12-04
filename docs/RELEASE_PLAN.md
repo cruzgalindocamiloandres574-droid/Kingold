@@ -629,3 +629,19 @@ Se endureció `lib/safe-media-url.ts` para que las pistas y los idiomas del cat�
 A fecha de esta actualización, GitHub no muestra una ejecución CI ni checks asociados al head nuevo `b89d9aa951ef3425336c6b7a1ab927fdf5995118`. CI #908 sigue siendo la validación previa del código anterior `e431f911bb23cf9ef1fe839d59a0ef3a0b48b86d`, y no se atribuye a estos cambios posteriores.
 
 No se modificó Supabase, no se importaron fichas, no se cambió Auth, Stripe, DNS o SMTP, y no se fusionó ni publicó la rama. Gasto: $0.
+
+## Reconciliación de checkpoints aplicada al proyecto Supabase — 4 de diciembre de 2026 UTC
+
+Se identificó el proyecto activo correcto, referencia `ptnmewclkvgbzfrlvdow` (el ID que se había usado en una consulta anterior tenía dos letras intercambiadas). Mediante el mecanismo de migraciones de Supabase se aplicó `reconcile_catalog_import_state`, registrada remotamente como versión `20261204022814`. Se añadió el archivo con esa misma versión a este repositorio para mantener alineado el historial versionado.
+
+Verificación de solo lectura posterior:
+- Se conservaron las dos filas existentes: LibriVox `next_offset=0,total_imported=0,completed=false`; Wikidata `next_offset=200,total_imported=124,completed=true`.
+- `next_offset` y `total_imported` quedaron convertidos a `bigint`.
+- `updated_at` permite ahora NULL para liberar el lease de importación.
+- RLS sigue habilitado; existen las dos políticas administrativas.
+- `anon` no tiene SELECT; `authenticated` conserva SELECT/UPDATE sujetos a RLS; `service_role` no tiene TRUNCATE.
+- No se insertaron, borraron ni reiniciaron checkpoints ni fichas.
+
+La aplicación de la segunda reparación `reconcile_audio_playable_computed_field` fue rechazada por el conector con un error de permisos. Se comprobó después que `public.has_playable_audio_track(public.movies)` sigue ausente. Por tanto, la API del catálogo continúa bloqueada para despliegue hasta instalar y verificar esa función. No se intentó sustituir el mecanismo de migraciones con DDL SQL directo.
+
+La CI #919 validó el código previo a la nueva migración de historial. Se requiere una ejecución CI posterior para comprobar el nuevo archivo versionado. No hubo despliegue, fusión, cambios de Auth, pagos, DNS o SMTP. Gasto: $0.
