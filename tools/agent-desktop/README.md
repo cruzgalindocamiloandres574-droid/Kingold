@@ -10,8 +10,8 @@ forma controlada y auditable. Cero dependencias: solo Node.js 20+.
 | Control | Detalle |
 |---|---|
 | Sin red | Comunicación por stdio; la IA no abre puertos ni escucha conexiones. Solo el cliente MCP que **tú** autorices puede hablarle. |
-| Cárcel de rutas | Todas las operaciones quedan confinadas a la raíz configurada; se resuelven enlaces simbólicos para impedir escapes. |
-| Comandos permitidos | Solo binarios de una lista (por defecto `ls, cat, node, npm, npx, git, python3, pip, rg, grep, find, wc`), sin shell y con timeout. |
+| Rutas confinadas | Las operaciones de archivos validan la raíz y rechazan enlaces simbólicos en la búsqueda. La raíz solo se permite para listar y ejecutar comandos; nunca para borrar o sobrescribir. |
+| Comandos permitidos | Desactivados por defecto. Si se configuran, se ejecutan con los permisos completos del usuario del sistema operativo. `shell: false` no los convierte en un sandbox ni los confina a la carpeta. |
 | Borrado apagado | `desktop_delete` falla salvo que lo actives explícitamente. |
 | Límites | Lectura 512 KB/llamada, escritura 2 MB/llamada, comandos ≤ 120 s. |
 | Auditoría | Cada llamada queda en `audit-log.jsonl` dentro de la raíz (append-only). |
@@ -29,7 +29,7 @@ Configuración opcional en `~/.agent-desktop.json`:
 ```json
 {
   "root": "/home/tu-usuario/Escritorio",
-  "allowCommands": ["git", "npm", "node", "python3"],
+  "allowCommands": [],
   "allowDelete": false
 }
 ```
@@ -53,7 +53,7 @@ Cursor, Windsurf, u otro agente compatible):
 }
 ```
 
-La IA verá y podrá llamar estas herramientas:
+La IA verá y podrá llamar estas herramientas. **Importante:** el confinamiento de rutas se aplica a las operaciones de archivos de esta pasarela, no a procesos externos. Si se configura `allowCommands`, el programa ejecutado hereda los permisos del usuario y puede acceder a otras rutas, a la red y a otros procesos. Mantén la lista vacía salvo que entiendas y aceptes expresamente ese alcance. No incluyas intérpretes (`node`, `python3`), gestores de paquetes (`npm`, `npx`) ni herramientas con hooks/ejecución indirecta si no deseas conceder ejecución arbitraria. El valor predeterminado es una lista vacía.
 
 | Herramienta | Qué hace |
 |---|---|
