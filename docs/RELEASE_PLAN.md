@@ -5,7 +5,7 @@
 
 ## Estado vigente comprobado — 4 de diciembre de 2026
 
-- **Integración:** PR #56 está abierta, no fusionada y marcada mergeable. La rama prioritaria es `test/harden-librivox-response`. El último commit de código validado es `234544c66cb6b8b6c3019823a179dd64e4ff6709`; GitHub Actions CI #975 (`47372178279`) terminó **SUCCESS**. Sus siete hilos de revisión están resueltos. PR #57 continúa Draft y no debe fusionarse por separado.
+- **Integración:** PR #56 está fusionada en `main` mediante squash; commit `c4ab97aae23548320e90bbac5a6c92750e61c145`. GitHub Actions CI #977 (`47384140922`) terminó **SUCCESS** en el commit integrado y todas las pruebas del job pasaron. El Preview `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está READY con el mismo código de aplicación, aunque fue compilado antes del squash merge. PR #57 sigue Draft, desactualizada y no fusionable; sus cuatro hilos abiertos pertenecen al antiguo importador QLever y no justifican fusionar esa rama completa.
 - **Preview:** Vercel deployment `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está **READY** en https://noir-vault-g0231xl84-cruzgalindocamiloandres574-8998.vercel.app. El alias de rama es https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app. SSO sigue activo. La consulta reciente de logs Preview filtrada por error/fatal/warning no devolvió registros.
 - **Producción:** el deployment vigente sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, rama `main`, commit `731e51c96796c1b05ff767847d18f33543789b79`, dominio `https://noir-vault-psi.vercel.app`. La rama Preview no se ha promovido y no se ha cambiado el alias de Producción.
 - **Incidencia de Producción:** Vercel agrupa el error `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync` en el deployment antiguo; la última aparición registrada fue el 4 de diciembre de 2026 a las 05:56 UTC. La corrección del filtro de LibriVox está en PR #56, no en el código de Producción. `main/vercel.json` conserva Cron diarios a las 05:00 UTC (LibriVox) y 09:00 UTC (Wikidata). No se pausaron ni modificaron.
@@ -675,7 +675,7 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - Aún falta una vista de staging compilada, verificación E2E del callback de correo y reproducción en Android/escritorio, SMTP apto para registros públicos, dominio final y auditoría jurídica individual del contenido. NOIR VAULT no se declara lista para lanzamiento público.
 
 
-## Estado de lanzamiento actualizado — 2026-12-04
+## Snapshot anterior a la integración de PR #56 — 2026-12-04 (histórico)
 
 ### Código y despliegues
 - PR #56 (rama `test/harden-librivox-response`) es la rama de integración prioritaria. Sus siete hilos de revisión están resueltos. El último commit de código probado es `8c8960707e4c220ffeee91bc932a8a43ac5424af`; CI `47359886408`: SUCCESS. Los commits posteriores `b6334f7e464c80d5e52638ccd70c65c816634e34` y `10d85fccdd02463d52efa9831976323e1ae02d1c` solo modificaron `docs/CATALOG_RIGHTS_AUDIT.md` y `docs/RELEASE_PLAN.md`, respectivamente; no cambiaron código de aplicación.
