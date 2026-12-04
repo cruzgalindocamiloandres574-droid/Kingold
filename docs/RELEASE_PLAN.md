@@ -645,3 +645,19 @@ Verificación de solo lectura posterior:
 La aplicación de la segunda reparación `reconcile_audio_playable_computed_field` fue rechazada por el conector con un error de permisos. Se comprobó después que `public.has_playable_audio_track(public.movies)` sigue ausente. Por tanto, la API del catálogo continúa bloqueada para despliegue hasta instalar y verificar esa función. No se intentó sustituir el mecanismo de migraciones con DDL SQL directo.
 
 La CI #919 validó el código previo a la nueva migración de historial. Se requiere una ejecución CI posterior para comprobar el nuevo archivo versionado. No hubo despliegue, fusión, cambios de Auth, pagos, DNS o SMTP. Gasto: $0.
+
+## Reparación de la función de audio aplicada en Supabase — 4 de diciembre de 2026 UTC
+
+Se aplicó mediante el mecanismo versionado de Supabase la migración `reconcile_audio_playable_computed_field`, registrada en el proyecto correcto `ptnmewlckvgbzfrlvdow` como versión **`20261204023509`**. Se añadió a GitHub el archivo espejo con ese timestamp exacto: `supabase/migrations/20261204023509_reconcile_audio_playable_computed_field.sql`.
+
+Verificación SQL de solo lectura posterior:
+- `public.has_playable_audio_track(public.movies)` existe.
+- Los roles `anon`, `authenticated` y `service_role` tienen permiso `EXECUTE`.
+- La función es `SECURITY INVOKER`, no `SECURITY DEFINER`.
+- Las dos políticas restrictivas de derechos comerciales siguen presentes.
+- La tabla mantiene sus **385 fichas** y 0 filas con pistas de audio no vacías; no se importó ni alteró contenido.
+- Los checkpoints siguen intactos: LibriVox `offset=0,total=0,completed=false`; Wikidata `offset=200,total=124,completed=true`.
+
+El preflight de GitHub Actions se retiró porque este repositorio no tiene configurado uno o ambos secretos requeridos (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`). Ninguna ejecución de ese workflow llegó a enlazar con la base ni a realizar escrituras; las dos migraciones se aplicaron directamente mediante el canal oficial de migraciones de Supabase. No se expusieron credenciales.
+
+**Estado técnico actualizado:** el bloqueo de esquema que podía provocar HTTP 500 en `/api/catalog` está resuelto en Supabase. Aún es necesario completar CI con el archivo espejo más reciente antes de desplegar el código web. Esto no certifica derechos de catálogo, ni verifica registro/correo o reproducción real en dispositivos. No hubo despliegue ni fusión. Gasto: $0.
