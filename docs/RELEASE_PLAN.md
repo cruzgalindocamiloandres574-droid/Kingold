@@ -669,3 +669,30 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - El plan Vercel del equipo es Hobby. No se contrataron servicios ni se incurrió en cargos.
 - El preflight de migraciones en GitHub Actions se retiró tras comprobar que faltan uno o ambos secretos de Actions requeridos; no llegó a enlazarse con Supabase. Las dos migraciones ya estaban aplicadas mediante el mecanismo oficial de Supabase y sus archivos espejo están versionados.
 - Aún falta una vista de staging compilada, verificación E2E del callback de correo y reproducción en Android/escritorio, SMTP apto para registros públicos, dominio final y auditoría jurídica individual del contenido. NOIR VAULT no se declara lista para lanzamiento público.
+
+
+## Estado de lanzamiento actualizado — 2026-12-04
+
+### Código y despliegues
+- PR #56 (rama `test/harden-librivox-response`) es la rama de integración prioritaria. Sus siete hilos de revisión están resueltos. El código probado corresponde al head `8c8960707e4c220ffeee91bc932a8a43ac5424af`; el último commit de PR #56 solo añadió documentación de auditoría (`b6334f7e464c80d5e52638ccd70c65c816634e34`). CI de código `47359886408`: SUCCESS.
+- PR #57 es complementario, permanece Draft y sin fusionar. CI `47360586487`: SUCCESS. Conserva cuatro observaciones abiertas sobre una versión antigua de `app/api/catalog/sync/route.ts`; no debe fusionarse separado de la reconciliación prioritaria de PR #56.
+- Preview actualizado de PR #56: `https://noir-vault-ql7jlrgmc-cruzgalindocamiloandres574-8998.vercel.app` (deployment `dpl_4s2uSEak1y511fepBtxuybmb552S`, READY, SSO activo). Alias de rama: `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app`.
+- Production que ya existía sigue en `https://noir-vault-psi.vercel.app`, deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, READY, sobre `main` commit `731e51c96796c1b05ff767847d18f33543789b79`. No se ha sustituido por la rama Preview ni se ha hecho una nueva publicación Production en este trabajo.
+- No se asignó el dominio propio del usuario, no se cambió DNS, no se modificaron secretos de entorno ni protecciones SSO.
+
+### Catálogo y reproducción
+- Supabase mantiene 385 filas; 381 publicadas y 254 publicadas con `status = 'available'`.
+- 192 fichas disponibles contienen una URL con formato compatible con los validadores actuales. Es una comprobación del formato, no una prueba de red, decodificación en Android ni autorización jurídica.
+- No existen pistas de audio directas: 0 `audio_url` y 0 arrays `audio_tracks` no vacíos.
+- 47 marcas históricas de `has_latin_spanish` no prueban pista reproducible. La UI reserva AUDIO LATINO VERIFICADO para una pista directa segura con región latinoamericana y `verified = true`; metadatos externos se muestran como declaración de proveedor.
+- Entre las 192 fichas con fuente de formato compatible, 175 declaran reutilización comercial verdadera, 17 no contienen ese indicador, 179 tienen una base declarada y 188 una fecha de revisión. Ninguna tiene `audiovisual_rights_status`; estas marcas no constituyen certificación comercial/territorial en Colombia.
+
+### Supabase Auth y seguridad
+- El callback de Preview sigue pendiente de añadir manualmente en Authentication → URL Configuration → Additional Redirect URLs:
+  `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm`.
+- El SMTP predeterminado Free solo permite destinatarios del equipo y un límite aproximado de 2 correos por hora. No sirve para registros públicos. No se desactivó la confirmación de email.
+- Security Advisor no reporta alertas críticas; mantiene una advertencia por protección contra contraseñas filtradas desactivada. Supabase documenta esta función como Pro o superior. Se conserva el plan Free para respetar el presupuesto de $0.
+- Stripe permanece en modo de prueba. No se activaron cobros reales.
+
+### Decisión de publicación
+**NOIR VAULT no está lista para lanzamiento público.** Antes de publicar se deben validar el callback y el envío real de correo, ejecutar E2E autenticadas en la Preview, comprobar reproducción real por proveedor en Android/desktop, resolver los derechos de cada copia para Colombia, configurar el dominio propio y completar los datos legales verdaderos. No fusionar PRs, no promocionar Preview a Production, no ejecutar importaciones de catálogo en la base real y no contratar servicios de pago sin revisión y autorización separadas. Gasto aplicado: $0.
