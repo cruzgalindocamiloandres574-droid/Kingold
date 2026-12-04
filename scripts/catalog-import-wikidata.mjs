@@ -74,6 +74,10 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 async function qleverQuery(query, attempt = 1) {
   const response = await fetch(QLEVER_ENDPOINT, {
     method: "POST",
@@ -87,18 +91,27 @@ async function qleverQuery(query, attempt = 1) {
   });
   if ((response.status === 429 || response.status >= 500) && attempt <= 4) {
     const backoff = Math.min(60000, 2000 * 2 ** (attempt - 1));
-    console.warn(`QLever respondió ${response.status}; reintentando en ${backoff / 1000}s (intento ${attempt}).`);
+    console.warn(\`QLever respondió \${response.status}; reintentando en \${backoff / 1000}s (intento \${attempt}).\`);
     await sleep(backoff);
     return qleverQuery(query, attempt + 1);
   }
   if (!response.ok) {
     const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
-    throw new Error(`QLever query failed: ${response.status}${detail ? " · " + detail : ""}`);
+    throw new Error(\`QLever query failed: \${response.status}\${detail ? " · " + detail : ""}\`);
   }
-  return response.json();
+  const payload = await response.json();
+  if (!isRecord(payload) || !isRecord(payload.results) || !Array.isArray(payload.results.bindings)) {
+    throw new Error("QLever devolvió un JSON SPARQL sin results.bindings válido.");
+  }
+  for (const row of payload.results.bindings) {
+    if (!isRecord(row) || Object.values(row).some((term) => !isRecord(term) || typeof term.value !== "string")) {
+      throw new Error("QLever devolvió una fila SPARQL con términos no válidos.");
+    }
+  }
+  return payload;
 }
 
-function pageQuery(afterNum) {
+function pageQuery(afterNum, limit = batchSize) {
   return SPARQL_PREFIXES + `
 SELECT ?film ?filmLabel ?num WHERE {
   ?film wdt:P31 wd:Q11424 ;
@@ -108,7 +121,7 @@ SELECT ?film ?filmLabel ?num WHERE {
   FILTER(?num > ${afterNum})
 }
 ORDER BY ?num
-LIMIT ${batchSize}`;
+LIMIT ${limit}`;
 }
 
 function enrichQuery(ids) {
@@ -133,8 +146,8 @@ SELECT ?film ?image WHERE {
 }`;
 }
 
-async function fetchPage(afterNum) {
-  const json = await qleverQuery(pageQuery(afterNum));
+async function fetchPage(afterNum, limit = batchSize) {
+  const json = await qleverQuery(pageQuery(afterNum, limit));
   const bindings = json.results?.bindings || [];
   const byId = new Map();
   let lastBindingNum = afterNum;
@@ -326,7 +339,28 @@ async function main() {
       .eq("source", SCRIPT_STATE_SOURCE)
       .maybeSingle();
     if (error) throw error;
-    if (data) state = data;
+    if (data) {
+      state = data;
+      // Reconcile the counter from the durable catalog after a prior run may
+      // have inserted rows but failed before persisting its checkpoint.
+      const { count, error: countError } = await db.from("movies")
+        .select("wikidata_id", { count: "exact", head: true })
+        .not("wikidata_id", "is", null);
+      if (countError) throw countError;
+      const actualTotal = Number(count) || 0;
+      const storedTotal = Number(state.total_imported) || 0;
+      if (actualTotal !== storedTotal) {
+        const reconciled = await db.from("catalog_import_state")
+          .update({ total_imported: actualTotal, updated_at: new Date().toISOString() })
+          .eq("source", SCRIPT_STATE_SOURCE)
+          .eq("total_imported", storedTotal)
+          .select("source")
+          .maybeSingle();
+        if (reconciled.error) throw reconciled.error;
+        if (!reconciled.data) throw new Error("El contador del catálogo cambió durante la reconciliación; vuelve a ejecutar el importador.");
+        state = { ...state, total_imported: actualTotal };
+      }
+    }
   }
 
   if (state.total_imported >= target) {
@@ -340,14 +374,16 @@ async function main() {
   const startedAt = Date.now();
 
   while (state.total_imported + imported < target) {
-    const { entries, lastBindingNum, fetched } = await fetchPage(afterNum);
+    const remaining = target - state.total_imported - imported;
+    if (remaining <= 0) break;
+    const { entries, lastBindingNum, fetched } = await fetchPage(afterNum, Math.min(batchSize, remaining));
     if (!fetched) {
       console.info("Wikidata ya no devuelve más películas con etiqueta en español. Fin.");
       break;
     }
 
     const meta = await fetchEnrichment(entries.map(([qid]) => qid));
-    const images = withImages ? await fetchImages(entries) : new Map();
+    const images = withImages && entries.length ? await fetchImages(entries) : new Map();
     const rows = toRows(entries, meta, images, today);
 
     if (db) {
