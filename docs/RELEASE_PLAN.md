@@ -700,3 +700,31 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 
 ### Decisión de publicación
 **NOIR VAULT no está lista para lanzamiento público.** Antes de publicar se deben validar el callback y el envío real de correo, ejecutar E2E autenticadas en la Preview, comprobar reproducción real por proveedor en Android/desktop, resolver los derechos de cada copia para Colombia, configurar el dominio propio y completar los datos legales verdaderos. No fusionar PRs, no promocionar Preview a Production, no ejecutar importaciones de catálogo en la base real y no contratar servicios de pago sin revisión y autorización separadas. Gasto aplicado: $0.
+
+
+## Seguimiento posterior a la integración de PR #56 — 4 de diciembre de 2026
+
+### Integración y validación de código
+- PR #56, **Harden catalog imports, license links and playback safeguards**, quedó fusionada en `main` mediante squash el 4 de diciembre de 2026.
+- Commit de integración: `c4ab97aae23548320e90bbac5a6c92750e61c145`.
+- GitHub Actions CI #977 (run `47384140922`) para ese commit terminó en **SUCCESS**. El único job completó correctamente build/TypeScript, PostgreSQL 17, pruebas de migraciones y filtros de audio, ESLint, validaciones de medios, importadores, deduplicación, checkpoints, locks, protección same-origin y enlaces de licencia.
+- El deployment Preview `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está **READY** y corresponde al commit de aplicación `234544c66cb6b8b6c3019823a179dd64e4ff6709` de la rama de PR #56. El squash merge incorpora ese mismo código de aplicación; el Preview se generó antes del commit final de integración y no se presenta como build del SHA `c4ab97a`.
+- El Preview conserva SSO. No se promovió a Production.
+
+### Estado real de Production
+- El deployment Production vigente sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, alias `https://noir-vault-psi.vercel.app`, sobre el commit anterior `731e51c96796c1b05ff767847d18f33543789b79`. No contiene la integración `c4ab97a`.
+- La agrupación de errores de Vercel todavía registra `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync`, con última ocurrencia registrada el 4 de diciembre a las 05:56 UTC. La consulta de logs del deployment en los últimos 30 minutos no devolvió registros; esto no borra ni corrige el evento histórico.
+- No se publicó código, no se promovió Preview, no se cambió ningún alias ni DNS.
+
+### Revisión de PR #57
+- PR #57 continúa **Draft**, abierta y no fusionable automáticamente porque su base quedó desactualizada tras la integración de PR #56.
+- Se mantienen cuatro hilos de revisión abiertos. Sus observaciones se refieren al importador QLever de esa rama; el `main` actual usa el endpoint Wikidata validado por `parseWikidataBindings`, lotes de 20, timeout de Commons de 8 segundos, lease por checkpoint y recálculo del total desde las filas persistidas.
+- Por tanto, no se fusiona la PR #57 completa. La pasarela desktop, el workflow manual de importación masiva y el cambio de proveedor QLever son cambios separados y no necesarios para esta publicación; cualquier adopción posterior requiere revisión y pruebas independientes.
+
+### Siguientes bloqueos
+- El hostname de Preview todavía debe estar autorizado en Supabase Auth para completar una prueba real del correo de confirmación. El SMTP Free sigue sin ser apropiado para altas públicas.
+- Faltan pruebas E2E autenticadas de usuario y administrador, reproducción real en Android y escritorio y verificación de derechos individuales para Colombia.
+- La auditoría del catálogo sigue mostrando cero pistas de audio directas registradas y cero arrays de pistas no vacíos; no anunciar audio latino interno.
+- No hay título Premium elegible con derechos demostrados; Stripe Live y cualquier cobro siguen desactivados.
+
+**Estado:** integración de código completada y CI verde; Preview listo, pero Production sigue en un commit anterior y NOIR VAULT continúa **preparada para publicación, pendiente de validación externa**. No hubo gastos nuevos, cambios de secretos, Auth, DNS ni pagos.
