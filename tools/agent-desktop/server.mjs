@@ -8,14 +8,14 @@
 //     propietario haya autorizado.
 //   - Cárcel de rutas: toda operación queda confinada a la raíz configurada
 //     (incluida la resolución de enlaces simbólicos).
-//   - Comandos sólo de una lista permitida, sin shell, con tiempo límite.
+//   - La ejecución de procesos externos está deshabilitada hasta contar con un sandbox del sistema operativo.
 //   - Registro de auditoría append-only en audit-log.jsonl dentro de la raíz.
 //
 // Uso:
 //   node tools/agent-desktop/server.mjs [--root RUTA] [--config RUTA] [--allow-delete]
 //
 // Configuración opcional (JSON): ~/.agent-desktop.json
-//   { "root": "/ruta/escritorio", "allowCommands": ["git", "npm"], "allowDelete": false }
+//   { "root": "/ruta/escritorio", "allowDelete": false }
 //
 // Integración con cualquier IA (ejemplo Claude Desktop / Cursor / genérico MCP):
 //   { "mcpServers": { "desktop": { "command": "node",
@@ -98,19 +98,18 @@ export async function ensureWithinRoot(rootReal, relativePath, options = {}) {
       throw error;
     }
     if (stat.isSymbolicLink()) {
-      throw new Error(\`No se permiten enlaces simbólicos dentro de la raíz: \${relativePath}\`);
+      throw new Error(`No se permiten enlaces simbólicos dentro de la raíz: ${relativePath}`);
     }
     if (index < components.length - 1 && !stat.isDirectory()) {
-      throw new Error(\`Un componente de la ruta no es un directorio: \${relativePath}\`);
+      throw new Error(`Un componente de la ruta no es un directorio: ${relativePath}`);
     }
   }
   return target;
 }
 
 export class DesktopGateway {
-  constructor({ root, allowCommands, allowDelete, onAudit }) {
+  constructor({ root, allowDelete, onAudit }) {
     this.rootReal = root;
-    this.allowCommands = allowCommands;
     this.allowDelete = allowDelete;
     this.onAudit = onAudit || (() => {});
   }
@@ -276,7 +275,6 @@ export class DesktopGateway {
       limits: {
         maxReadBytes: MAX_READ_BYTES,
         maxWriteBytes: MAX_WRITE_BYTES,
-        commandTimeoutMs: DEFAULT_COMMAND_TIMEOUT_MS,
       },
     };
   }
@@ -286,7 +284,7 @@ export function buildToolDefinitions() {
   return [
     {
       name: "desktop_info",
-      description: "Información de la pasarela: raíz permitida, plataforma, comandos permitidos y límites.",
+      description: "Información de la pasarela: raíz permitida, ejecución de procesos deshabilitada y límites.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
     },
     {
@@ -461,7 +459,7 @@ export async function main(argv = process.argv.slice(2)) {
     root: rootReal,
     allowDelete: options.allowDelete || config.allowDelete,
   });
-  console.error(`[noir-desktop-gateway] raíz: ${rootReal} · comandos: ${gateway.allowCommands.join(", ")}`);
+  console.error(`[noir-desktop-gateway] raíz: ${rootReal} · ejecución de procesos: deshabilitada`);
   await startServer(gateway);
 }
 
