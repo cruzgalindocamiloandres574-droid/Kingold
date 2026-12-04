@@ -837,3 +837,14 @@ Pruebas de esta auditoría: solicitudes GET de lectura contra staging. No se esc
 - Se consultaron seis rutas `/titulo/{id}` en staging: las tres películas con medio directo (`Ada y Zangemann`, `Pendatang`, `Enchantment`) y tres con enlace oficial externo (Slime, Chainsaw Man: Reze Arc y Haikyu!!). Las seis páginas respondieron HTTP 200 y el HTML incluyó el título esperado.
 
 Alcance y límite: estas son pruebas HTTP/SSR y del filtrado de la API. No ejecutan los botones ni el JavaScript hidratado, no confirman que un iframe permita reproducir en la región del usuario y no prueban una película completa en un dispositivo físico. El filtro `SIN REPRODUCCIÓN` sí devuelve las 122 fichas sin fuente; `PRÓXIMAMENTE` devuelve por separado las tres fichas IFN; los filtros de medios internos y fuentes externas devuelven sus conjuntos esperados. No se ejecutó ninguna escritura.
+
+
+### Revisión de las 175 fichas con reproducción interna — 4 de diciembre de 2026 (14:28 COT)
+
+Se recorrieron las nueve páginas del filtro `/api/catalog?playback=internal`; las nueve respondieron HTTP 200 y devolvieron **175 fichas**. Los 175 títulos tienen al menos una URL que coincide con los validadores de formato HTTPS y extensión que utiliza la aplicación. Distribución por tipo: 11 series, 43 documentales, 116 cortometrajes, 2 conciertos y 3 películas. Por host de la URL primaria: 158 Wikimedia Commons, 15 video.blender.org, 1 Archive.org y 1 CDN de jsDelivr; 174 fichas tienen además `fallback_video_url`.
+
+Se revisó en particular la excepción servida por CDN/GitHub: `BISCUIT: FROM STRAY DOG TO SUPERHERO`. La página oficial de The Studio presenta la película de 60 segundos como CC BY 4.0 y publica la línea de crédito; su repositorio público declara CC BY 4.0 para el contenido. Fuentes de referencia: https://www.thestudio.io/osvideo/ y https://github.com/dlaneycreative-design/studio-open. El registro NOIR VAULT mantiene el crédito y la fuente. Esta revisión confirma la declaración de licencia de esa obra concreta; no sustituye auditoría independiente de todos los elementos ni verificación territorial de cada otro título.
+
+**Límite técnico:** la coincidencia con el validador confirma formato y seguridad sintáctica de la URL, no que cada servidor responda, que cada archivo completo se decodifique, ni que la reproducción continúe durante toda la obra. Tampoco equivale a una prueba del teléfono Android físico. Las comprobaciones de navegador simuladas existentes son evidencia separada y deben identificarse como tales.
+
+No se descargaron archivos multimedia ni se inició reproducción de los 175 títulos. No se modificaron fichas, checkpoints, Auth, Producción, dominio o pagos.
