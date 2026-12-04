@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
+import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,6 +87,12 @@ export async function GET(request: NextRequest) {
         .maybeSingle();
       isCatalogAdmin = !profile.error && profile.data?.role === "admin";
     }
+    // The regular session client checks only this user's subscription row.
+    // Query failures are fail-closed; administrator review remains available.
+    let hasPremiumAccess = isCatalogAdmin;
+    if (!hasPremiumAccess && user && !authError) {
+      hasPremiumAccess = await hasPremiumEntitlementForUser(user.id);
+    }
 
     const requestedId = (request.nextUrl.searchParams.get("id") || "").trim();
     if (requestedId) {
@@ -99,6 +106,9 @@ export async function GET(request: NextRequest) {
       if (!isCatalogAdmin) {
         detailQuery = detailQuery
           .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
+      }
+      if (!hasPremiumAccess) {
+        detailQuery = detailQuery.eq("requires_premium", false);
       }
       const { data: movie, error } = await detailQuery.maybeSingle();
       if (error) throw error;
@@ -130,6 +140,9 @@ export async function GET(request: NextRequest) {
     if (!isCatalogAdmin) {
       query = query
         .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
+    }
+    if (!hasPremiumAccess) {
+      query = query.eq("requires_premium", false);
     }
     // Series episodes must follow season and episode numbering, not popularity.
     if (type === "series" || type === "anime") {
@@ -177,6 +190,9 @@ export async function GET(request: NextRequest) {
       totalQuery = totalQuery
         .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
     }
+    if (!hasPremiumAccess) {
+      totalQuery = totalQuery.eq("requires_premium", false);
+    }
     if (type && allowedTypes.has(type)) totalQuery = totalQuery.eq("content_type", type);
     if (featureOnly) totalQuery = totalQuery.gte("runtime_minutes", 60);
     if (searchTerms.length) {
@@ -203,6 +219,9 @@ export async function GET(request: NextRequest) {
       if (!isCatalogAdmin) {
         countQuery = countQuery
           .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
+      }
+      if (!hasPremiumAccess) {
+        countQuery = countQuery.eq("requires_premium", false);
       }
       if (type && allowedTypes.has(type)) countQuery = countQuery.eq("content_type", type);
       return countQuery;
