@@ -17,6 +17,19 @@ test("LibriVox skips provider URLs that were already imported", () => {
   );
 });
 
+test("LibriVox deduplication compares URLs containing commas and parentheses literally", () => {
+  const source = "https://librivox.org/essays,letters-(collection)/";
+
+  assert.deepEqual(
+    filterNewLibriVoxRows(
+      [{ title: "Special characters", catalog_source: source }],
+      [source],
+      [],
+    ),
+    [],
+  );
+});
+
 test("LibriVox skips titles already used by another catalogue source", () => {
   const rows = [
     { title: "The Odyssey", catalog_source: "https://librivox.org/odyssey" },
