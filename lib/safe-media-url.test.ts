@@ -59,3 +59,24 @@ test("requires the supported media extension in the URL path, not only the query
   assert.equal(getSafeAudioUrl("https://media.example/listen?file=chapter.m4b"), undefined);
   assert.equal(getSafeAudioUrl("https://media.example/chapter.m4b?download=1"), "https://media.example/chapter.m4b?download=1");
 });
+
+
+test("separates verified Latin Spanish tracks from provider language metadata", () => {
+  assert.equal(isLatinSpanishLanguage("es-419"), true);
+  assert.equal(isLatinSpanishLanguage("es-MX"), true);
+  assert.equal(isLatinSpanishLanguage("es-CO"), true);
+  assert.equal(isLatinSpanishLanguage("es"), false);
+  assert.equal(isLatinSpanishLanguage("es-ES"), false);
+  assert.equal(isLatinSpanishLanguage("en-US"), false);
+
+  const verified = [{ url: "https://media.example/audio.m4a", language: "es-419", verified: true }];
+  const unverified = [{ url: "https://media.example/audio.m4a", language: "es-419", verified: false }];
+  const unsafe = [{ url: "https://media.example/watch?id=1", language: "es-419", verified: true }];
+  assert.equal(hasVerifiedLatinSpanishTrack(verified), true);
+  assert.equal(hasVerifiedLatinSpanishTrack(unverified), false);
+  assert.equal(hasVerifiedLatinSpanishTrack(unsafe), false);
+  assert.equal(hasVerifiedLatinSpanishTrack([{ url: "https://media.example/audio.m4a", language: "es", verified: true }]), false);
+  assert.equal(hasProviderDeclaredLatinSpanish(["ja", "es-419", "en"]), true);
+  assert.equal(hasProviderDeclaredLatinSpanish(["es"]), false);
+  assert.equal(hasProviderDeclaredLatinSpanish("es-419"), false);
+});
