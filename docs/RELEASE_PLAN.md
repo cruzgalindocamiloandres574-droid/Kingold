@@ -784,3 +784,25 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - El inventario sigue con cero pistas directas de audio y cero títulos Premium elegibles.
 
 **Resultado:** integración y CI están verdes; el deployment staging del commit integrado está READY y las rutas de lectura del catálogo responden. Se mantienen bloqueados el registro público, pagos, promoción de Producción y anuncio de reproducción universal. No se alteraron datos, autenticación, DNS, secretos ni facturación.
+
+
+## Desglose actualizado de catálogo en staging — 4 de diciembre de 2026 (14:22 COT)
+
+Consulta HTTP de solo lectura contra el deployment staging `dpl_DHSyhmVbYKV65r5EdhZ1NWk7oq7x`. Las nueve consultas por tipo respondieron HTTP 200. Los contadores son los expuestos por la API anónima y respetan RLS; no representan el inventario bruto de Supabase.
+
+| Sección | Fichas visibles | Disponibles | Medio interno | Enlace externo | Próximas | Pendientes |
+|---|---:|---:|---:|---:|---:|---:|
+| Películas | 144 | 19 | 3 | 16 | 3 | 122 |
+| Series | 12 | 11 | 11 | 0 | 1 | 0 |
+| Anime | 23 | 23 | 0 | 23 | 0 | 0 |
+| Manga | 2 | 2 | 0 | 2 | 0 | 0 |
+| Podcasts | 6 | 6 | 0 | 6 | 0 | 0 |
+| Audiolibros | 3 | 3 | 0 | 3 | 0 | 0 |
+| Documentales | 44 | 44 | 43 | 1 | 0 | 0 |
+| Cortometrajes | 116 | 116 | 116 | 0 | 0 | 0 |
+| Conciertos | 2 | 2 | 2 | 0 | 0 | 0 |
+| **Total** | **352** | **226** | **175** | **51** | **4** | **122** |
+
+Interpretación: el catálogo público suma 352 fichas, pero solo 175 se clasifican como reproducción interna y 51 como enlace externo; 122 permanecen pendientes, concentradas en películas. Los 51 enlaces externos no son reproducción alojada por NOIR VAULT ni garantizan acceso sin suscripción del proveedor. El desglose no prueba que todos los medios internos completen la reproducción en dispositivos físicos ni sustituye la revisión de derechos por título.
+
+Las pruebas fueron solicitudes GET de lectura; no se registraron usuarios, no se ejecutó sincronización, no se modificó Supabase ni se alteró Production. Se intentó consultar el agrupado de errores recientes de Vercel, pero el conector devolvió 403 de permisos; no se afirma que no existan errores recientes. No se usó CLI ni sandbox de pago.
