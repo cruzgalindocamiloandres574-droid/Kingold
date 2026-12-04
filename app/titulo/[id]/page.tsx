@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibility";
+import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
+import { shouldHidePremiumContent } from "@/lib/premium-entitlement";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -104,6 +106,13 @@ async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
   if (error) throw new Error("No se pudo consultar la ficha del catálogo.", { cause: error });
 
   const movie = data ?? null;
+  let hasPremiumAccess = isAdmin;
+  if (movie?.requires_premium && !isAdmin && user && !authError) {
+    hasPremiumAccess = await hasPremiumEntitlementForUser(user.id);
+  }
+  if (movie && shouldHidePremiumContent(movie.requires_premium, hasPremiumAccess)) {
+    return null;
+  }
   if (
     movie
     && shouldHidePlayableMediaForNonAdmin({
