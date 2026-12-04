@@ -160,7 +160,10 @@ DECLARE
   has_computed_audio_field boolean;
   has_fixed_audio_search_path boolean;
   has_premium_rights_policy boolean;
+  has_premium_entitlement_anon_policy boolean;
+  has_premium_entitlement_member_policy boolean;
   media_rights_policy_definition text;
+  premium_entitlement_policy_definition text;
   has_import_state boolean;
   has_import_state_rls boolean;
   has_import_state_user_trigger boolean;
@@ -513,6 +516,55 @@ BEGIN
     OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0 THEN
     RAISE EXCEPTION 'Authenticated media policy must block unresolved review notes';
   END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND policyname = 'Premium media requires active membership for anon'
+      AND permissive = 'RESTRICTIVE'
+  )
+  INTO has_premium_entitlement_anon_policy;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND policyname = 'Premium media requires active membership for members'
+      AND permissive = 'RESTRICTIVE'
+  )
+  INTO has_premium_entitlement_member_policy;
+
+  IF has_premium_entitlement_anon_policy IS DISTINCT FROM true
+    OR has_premium_entitlement_member_policy IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Both restrictive Premium entitlement policies must exist';
+  END IF;
+
+  SELECT qual
+    INTO premium_entitlement_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Premium media requires active membership for anon';
+
+  IF position('requires_premium' IN premium_entitlement_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Anonymous Premium policy must hide Premium inventory';
+  END IF;
+
+  SELECT qual
+    INTO premium_entitlement_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Premium media requires active membership for members';
+
+  IF position('requires_premium' IN premium_entitlement_policy_definition) = 0
+    OR position('subscriptions' IN premium_entitlement_policy_definition) = 0
+    OR position('current_period_end' IN premium_entitlement_policy_definition) = 0
+    OR position('trialing' IN premium_entitlement_policy_definition) = 0
+    OR position('active' IN premium_entitlement_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Authenticated Premium policy must require a current active/trialing subscription';
+  END IF;
 END;
 $assertions$;
 SQL
@@ -522,7 +574,11 @@ psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id)
 VALUES
   ('00000000-0000-0000-0000-000000000001'),
-  ('00000000-0000-0000-0000-000000000002')
+  ('00000000-0000-0000-0000-000000000002'),
+  ('00000000-0000-0000-0000-000000000003'),
+  ('00000000-0000-0000-0000-000000000004'),
+  ('00000000-0000-0000-0000-000000000005'),
+  ('00000000-0000-0000-0000-000000000006')
 ON CONFLICT (id) DO NOTHING;
 
 UPDATE public.profiles
@@ -591,6 +647,30 @@ INSERT INTO public.movies (
     'https://provider.example.org/title/reader-only',
     '{}'::jsonb
   );
+
+INSERT INTO public.movies (
+  title, published, status, video_url, requires_premium, content_metadata
+) VALUES (
+  'CI RIGHTS PREMIUM MEDIA',
+  true,
+  'available',
+  'https://media.example.org/premium.mp4',
+  true,
+  '{
+    "commercial_reuse_permitted": true,
+    "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact Premium file.",
+    "license_basis": "The exact Premium media file is declared CC BY 4.0 by its creator.",
+    "source_page_url": "https://media.example.org/premium-license"
+  }'::jsonb
+);
+
+INSERT INTO public.subscriptions (
+  user_id, stripe_subscription_id, status, current_period_end
+) VALUES
+  ('00000000-0000-0000-0000-000000000003', 'ci-active-subscription', 'active', now() + interval '30 days'),
+  ('00000000-0000-0000-0000-000000000004', 'ci-trialing-subscription', 'trialing', now() + interval '7 days'),
+  ('00000000-0000-0000-0000-000000000005', 'ci-expired-subscription', 'active', now() - interval '1 day'),
+  ('00000000-0000-0000-0000-000000000006', 'ci-past-due-subscription', 'past_due', now() + interval '30 days');
 
 INSERT INTO public.catalog_import_state (source, next_offset, completed, total_imported)
 VALUES
@@ -671,6 +751,86 @@ COMMIT;
 
 BEGIN;
 SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', true);
+DO $active_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 3 OR NOT EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Active subscriber should see the verified Premium fixture; saw % rows', visible_rows;
+  END IF;
+END;
+$active_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', true);
+DO $trialing_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 3 OR NOT EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Trialing subscriber should see the verified Premium fixture; saw % rows', visible_rows;
+  END IF;
+END;
+$trialing_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', true);
+DO $expired_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 OR EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Expired subscription must not grant Premium access; saw % rows', visible_rows;
+  END IF;
+END;
+$expired_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', true);
+DO $past_due_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 OR EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Past-due subscription must not grant Premium access; saw % rows', visible_rows;
+  END IF;
+END;
+$past_due_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
 DO $admin$
 DECLARE
@@ -686,8 +846,8 @@ BEGIN
   FROM public.movies
   WHERE title LIKE 'CI RIGHTS %';
 
-  IF visible_rows <> 5 THEN
-    RAISE EXCEPTION 'Administrator should retain access to all 5 rights-review fixtures, saw %', visible_rows;
+  IF visible_rows <> 6 THEN
+    RAISE EXCEPTION 'Administrator should retain access to all 6 rights and Premium fixtures, saw %', visible_rows;
   END IF;
 
   UPDATE public.catalog_import_state
