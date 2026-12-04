@@ -123,7 +123,7 @@ test("una línea JSON null produce error de solicitud y no rechazo asíncrono", 
   const stdout = new PassThrough();
   const response = new Promise((resolve) => stdout.once("data", (chunk) => resolve(chunk.toString("utf8"))));
   const done = startServer(gateway, { stdin, stdout });
-  stdin.end("null\\n");
+  stdin.end("null\n");
   const [raw] = await Promise.all([response, done]);
   const message = JSON.parse(raw);
   assert.equal(message.error.code, -32600);
