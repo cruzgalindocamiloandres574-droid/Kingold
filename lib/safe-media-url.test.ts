@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { normalizeSafeAudioLanguages, normalizeSafeAudioTracks, getSafeAudioUrl, getSafeVideoUrl, getSafeAudioTrackUrl, hasSafeAudioTrack } from "./safe-media-url.ts";
+import { normalizeSafeAudioLanguages, normalizeSafeAudioTracks, getSafeAudioUrl, getSafeVideoUrl, getSafeAudioTrackUrl, hasSafeAudioTrack, isLatinSpanishLanguage, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "./safe-media-url.ts";
 
 test("allows the video formats present in the current catalogue", () => {
   assert.equal(getSafeVideoUrl("https://upload.wikimedia.org/video.webm"), "https://upload.wikimedia.org/video.webm");
@@ -122,4 +122,25 @@ test("normalizes audio language arrays without allowing malformed runtime values
 
   assert.equal(normalizeSafeAudioLanguages(Array.from({ length: 40 }, (_, i) => "es-" + String(i).padStart(2, "0"))).length, 24);
   assert.deepEqual(normalizeSafeAudioLanguages(null), []);
+});
+
+
+test("separates a verified playable Latin-Spanish track from provider metadata", () => {
+  assert.equal(isLatinSpanishLanguage("es-419"), true);
+  assert.equal(isLatinSpanishLanguage("es-MX"), true);
+  assert.equal(isLatinSpanishLanguage("es-CO"), true);
+  assert.equal(isLatinSpanishLanguage("es"), false);
+  assert.equal(isLatinSpanishLanguage("es-ES"), true); // Explicit regional Spanish tag; the source may still be from Spain.
+  assert.equal(isLatinSpanishLanguage("en-US"), false);
+
+  const verified = [{ url: "https://media.example/audio.m4a", language: "es-419", verified: true }];
+  const unverified = [{ url: "https://media.example/audio.m4a", language: "es-419", verified: false }];
+  const unsafe = [{ url: "https://media.example/watch?id=1", language: "es-419", verified: true }];
+  assert.equal(hasVerifiedLatinSpanishTrack(verified), true);
+  assert.equal(hasVerifiedLatinSpanishTrack(unverified), false);
+  assert.equal(hasVerifiedLatinSpanishTrack(unsafe), false);
+  assert.equal(hasVerifiedLatinSpanishTrack([{ url: "https://media.example/audio.m4a", language: "es", verified: true }]), false);
+  assert.equal(hasProviderDeclaredLatinSpanish(["ja", "es-419", "en"]), true);
+  assert.equal(hasProviderDeclaredLatinSpanish(["es"]), false);
+  assert.equal(hasProviderDeclaredLatinSpanish("es-419"), false);
 });
