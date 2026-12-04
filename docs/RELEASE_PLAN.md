@@ -772,7 +772,8 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - `/api/catalog?page=1&type=movie`: HTTP 200; 144 fichas de películas, 19 disponibles, 3 con medio interno y 16 con enlace externo.
 - `/api/catalog?page=1&type=series`: HTTP 200; 12 fichas, 11 disponibles y 11 con medio interno.
 - `/api/catalog?playback=internal`, `playback=external` y `playback=soon`: HTTP 200; devuelven 175, 51 y 4 registros respectivamente.
-- `/auth/confirm` sin parámetros termina en login, que es el comportamiento esperado para un callback incompleto. Con un token falso de prueba y `type=signup`, el GET enruta a `/confirmar-correo`; con un tipo no permitido enruta a `/login`. No se consumió ni probó ningún token real.
+- `/auth/confirm` sin parámetros termina en login, que es el comportamiento esperado para un callback incompleto.
+- `GET /api/catalog/sync` sin secreto de cron devuelve HTTP **401** con el mensaje de ruta reservada a tareas programadas; no se inició ninguna importación. Con un token falso de prueba y `type=signup`, el GET enruta a `/confirmar-correo`; con un tipo no permitido enruta a `/login`. No se consumió ni probó ningún token real.
 - El HTML prerenderizado de la portada muestra inicialmente el estado de carga antes de que el JavaScript del navegador hidrate y consulte `/api/catalog`. La API respondió 200, pero esta herramienta no ejecuta el JavaScript de la página; por ello no se marca como comprobada la presentación final del catálogo en navegador.
 
 ### Bloqueos identificados para E2E
