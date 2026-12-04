@@ -7,6 +7,7 @@
 
 - **Integración:** PR #56 está fusionada en `main` mediante squash; commit `c4ab97aae23548320e90bbac5a6c92750e61c145`. GitHub Actions CI #977 (`47384140922`) terminó **SUCCESS** en el commit integrado y todas las pruebas del job pasaron. El Preview `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está READY con el mismo código de aplicación, aunque fue compilado antes del squash merge. PR #57 sigue Draft, desactualizada y no fusionable; sus cuatro hilos abiertos pertenecen al antiguo importador QLever y no justifican fusionar esa rama completa.
 - **Preview:** Vercel deployment `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está **READY** en https://noir-vault-g0231xl84-cruzgalindocamiloandres574-8998.vercel.app. El alias de rama es https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app. SSO sigue activo. La consulta reciente de logs Preview filtrada por error/fatal/warning no devolvió registros.
+- **Staging del commit integrado:** Vercel deployment `dpl_DHSyhmVbYKV65r5EdhZ1NWk7oq7x` está **READY** en https://noir-vault-kkp9l1bln-cruzgalindocamiloandres574-8998.vercel.app, destino `staging`, commit exacto `c4ab97aae23548320e90bbac5a6c92750e61c145`. La compilación ejecutó `npm run build`, TypeScript/lint de Next y generó las 29 páginas estáticas. No tiene aliases asignados; no sustituyó los aliases de Producción. La vista raíz y las APIs se probaron por HTTP; el cliente JavaScript no se ejecutó en esta comprobación.
 - **Producción:** el deployment vigente sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, rama `main`, commit `731e51c96796c1b05ff767847d18f33543789b79`, dominio `https://noir-vault-psi.vercel.app`. La rama Preview no se ha promovido y no se ha cambiado el alias de Producción.
 - **Incidencia de Producción:** Vercel agrupa el error `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync` en el deployment antiguo; la última aparición registrada fue el 4 de diciembre de 2026 a las 05:56 UTC. La corrección del filtro de LibriVox quedó integrada en `main` con el commit `c4ab97a`; todavía no está en el deployment de Producción (`731e51c`). `main/vercel.json` conserva Cron diarios a las 05:00 UTC (LibriVox) y 09:00 UTC (Wikidata). No se pausaron ni modificaron.
 - **Base de datos:** Supabase Free, proyecto `ptnmewclkvgbzfrlvdow`, activo. La lectura actual confirma 385 fichas, 381 publicadas y `content_metadata` de tipo `jsonb`. El índice único `movies_title_unique_idx` existe y respalda el upsert LibriVox por título. Los checkpoints permanecen sin cambios: LibriVox `next_offset=0, completed=false, total_imported=0`; Wikidata `next_offset=200, completed=true, total_imported=124`.
@@ -14,7 +15,7 @@
 - **Derechos:** los campos de licencia y reutilización son evidencia documental declarada, no un dictamen. Ningún indicador sustituye la revisión de titularidad, música, doblaje, subtítulos, restauraciones y autorización comercial/territorial en Colombia.
 - **Presupuesto:** Vercel Hobby y Supabase Free permanecen sin upgrades. Stripe Live está apagado. No se contrataron servicios ni se realizaron cargos.
 
-**Decisión vigente: NOIR VAULT no está lista para lanzamiento público.** La Preview valida el build y determinadas rutas, pero no sustituye pruebas autenticadas desde Android, reproducción real, autorización del callback de Supabase, derechos individuales ni aprobación de publicación.
+**Decisión vigente: NOIR VAULT no está lista para lanzamiento público.** CI y staging validan el build integrado y las respuestas HTTP del catálogo, pero no sustituyen la ejecución del navegador en Android, reproducción real/decodificación por proveedor, prueba de correo con una cuenta controlada, autorización del callback de Supabase, derechos individuales ni aprobación de publicación.
 
 ## 1. Decisión de producto para la primera publicación
 
@@ -141,7 +142,7 @@ No enviar claves, contraseñas, códigos de autenticación ni secretos por el ch
 
 - [x] PR #56 revisada e integrada en `main` mediante squash; los hilos de revisión de la PR quedaron resueltos.
 - [x] CI verde en el commit integrado `c4ab97a` (run #977, todos los pasos aprobados).
-- [ ] Preview nueva compilada desde el mismo commit.
+- [x] Staging compilado desde el commit integrado `c4ab97a` y marcado READY. La validación visual/hidratación completa en navegador sigue pendiente.
 - [ ] Callback y correo de Supabase probados desde Android.
 - [ ] Cuenta normal y cuenta administradora probadas; RLS y biblioteca aislada verificadas.
 - [ ] Portada, navegación, búsqueda, filtros y ficha individual comprobados.
@@ -755,3 +756,29 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - No se modificaron filas, permisos, políticas, claves, Auth, SMTP ni facturación durante esta auditoría.
 
 **Conclusión de catálogo:** la base conserva las 385 fichas y el modelo de permisos, pero no hay audio interno ni inventario Premium elegible. No anunciar 254 títulos como plenamente reproducibles: `status='available'` y una URL en la ficha no certifican una sesión completa de reproducción o derechos comerciales en Colombia.
+
+
+## Staging de `main` y comprobaciones HTTP — 4 de diciembre de 2026
+
+### Deployment
+- Vercel creó el deployment `dpl_DHSyhmVbYKV65r5EdhZ1NWk7oq7x`, destino `staging`, estado **READY**, desde `main` y el commit `c4ab97aae23548320e90bbac5a6c92750e61c145`.
+- El build instaló dependencias, ejecutó `npm run build`, completó compilación, chequeo de tipos, generación de **29/29** páginas estáticas y trazas. Se observaron avisos no bloqueantes por la versión de ESLint y serialización de cadenas grandes en webpack; no impidieron el build.
+- No se asignó ningún alias a este deployment (`list_deployment_aliases = []`). El deployment Production y sus alias permanecen sin cambios.
+- La URL exacta de staging es `https://noir-vault-kkp9l1bln-cruzgalindocamiloandres574-8998.vercel.app`.
+
+### Comprobaciones HTTP
+- `/`, `/login`, `/registro`, `/confirmar-correo` y `/admin`: HTTP 200.
+- `/api/catalog?page=1`: HTTP 200; catálogo visible por la API anónima: **352** fichas, **226** disponibles, **175** con medio interno y **51** que enlazan a una fuente externa; 4 próximas y 122 pendientes de fuente. Estos contadores pertenecen a la vista pública con RLS, no al total bruto de la tabla.
+- `/api/catalog?page=1&type=movie`: HTTP 200; 144 fichas de películas, 19 disponibles, 3 con medio interno y 16 con enlace externo.
+- `/api/catalog?page=1&type=series`: HTTP 200; 12 fichas, 11 disponibles y 11 con medio interno.
+- `/api/catalog?playback=internal`, `playback=external` y `playback=soon`: HTTP 200; devuelven 175, 51 y 4 registros respectivamente.
+- `/auth/confirm` sin parámetros termina en login, que es el comportamiento esperado para un callback incompleto. Con un token falso de prueba y `type=signup`, el GET enruta a `/confirmar-correo`; con un tipo no permitido enruta a `/login`. No se consumió ni probó ningún token real.
+- El HTML prerenderizado de la portada muestra inicialmente el estado de carga antes de que el JavaScript del navegador hidrate y consulte `/api/catalog`. La API respondió 200, pero esta herramienta no ejecuta el JavaScript de la página; por ello no se marca como comprobada la presentación final del catálogo en navegador.
+
+### Bloqueos identificados para E2E
+- El `NEXT_PUBLIC_SITE_URL` global de Vercel sigue apuntando al hostname Production. El Preview anterior tiene una variable específica para su rama; el nuevo deployment staging de `main` no tiene un entorno/callback separado. No usar este staging para probar altas o confirmaciones: el enlace de registro puede devolver al dominio canónico de Production.
+- Falta autorizar y probar un callback de Preview de forma controlada en Supabase Auth, y hacer la prueba real de correo desde Android. El SMTP gratuito del proyecto sigue siendo solo para pruebas limitadas.
+- El endpoint y la base responden, pero no se probó la decodificación de cada stream real ni la reproducción larga en Android/escritorio. No se puede inferir una reproducción exitosa a partir del formato de la URL.
+- El inventario sigue con cero pistas directas de audio y cero títulos Premium elegibles.
+
+**Resultado:** integración y CI están verdes; el deployment staging del commit integrado está READY y las rutas de lectura del catálogo responden. Se mantienen bloqueados el registro público, pagos, promoción de Producción y anuncio de reproducción universal. No se alteraron datos, autenticación, DNS, secretos ni facturación.
