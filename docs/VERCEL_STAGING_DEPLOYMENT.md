@@ -45,6 +45,14 @@ Documentación oficial:
 
 La URL no pudo inspeccionarse desde el navegador externo de validación de esta sesión. El proyecto tiene protección SSO configurada para previews; el acceso puede requerir sesión autorizada de Vercel. No desactivar protección para facilitar pruebas.
 
+## URL de autenticación para la rama de pruebas
+
+- La variable global `NEXT_PUBLIC_SITE_URL` conserva el hostname de proyecto `https://noir-vault-psi.vercel.app`, que Vercel confirma como dominio del proyecto y verificado. No es un dominio personalizado ni la URL exclusiva de esta vista previa.
+- Para no enviar los correos de pruebas a la URL canónica de producción, se creó una variable **Preview, limitada a la rama** `test/harden-librivox-response`: `NEXT_PUBLIC_SITE_URL=https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app`.
+- Esta variable no modifica el valor de Production ni los otros previews. La nueva implementación Preview debe compilarse después de crearla para incorporar el valor público en el bundle.
+- Antes de probar confirmaciones, el panel Supabase debe permitir como Redirect URL el callback exacto de esa rama: `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm` y, si se prueba OAuth, `/auth/callback`. La conexión de Supabase disponible no permite leer ni editar la lista de Redirect URLs, por lo que no se afirma que esté autorizada.
+- La protección SSO de Preview permanece activa. El correo predeterminado de Supabase Free solo sirve para miembros del equipo y no habilita registro público.
+
 ## Límites de seguridad
 
 - Este despliegue es **staging**, no producción. No se asignó dominio personalizado ni se hizo alias a producción.
