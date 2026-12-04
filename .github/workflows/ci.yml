@@ -97,6 +97,9 @@ jobs:
       - name: Test cross-source catalog title deduplication
         run: npm run test:catalog-import-dedupe
 
+      - name: Test unresolved media rights visibility
+        run: npm run test:catalog-rights-visibility
+
       - name: Test malformed Wikidata import responses
         run: npm run test:wikidata-import
 
