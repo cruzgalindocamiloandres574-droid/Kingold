@@ -728,3 +728,30 @@ El preflight de GitHub Actions se retiró porque este repositorio no tiene confi
 - No hay título Premium elegible con derechos demostrados; Stripe Live y cualquier cobro siguen desactivados.
 
 **Estado:** integración de código completada y CI verde; Preview listo, pero Production sigue en un commit anterior y NOIR VAULT continúa **preparada para publicación, pendiente de validación externa**. No hubo gastos nuevos, cambios de secretos, Auth, DNS ni pagos.
+
+
+## Auditoría de solo lectura de Supabase — 4 de diciembre de 2026 (tras integrar PR #56)
+
+### Estado de base de datos
+- Proyecto Supabase: `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.
+- Las migraciones versionadas están aplicadas hasta `20261204025301`, incluidas las reconciliaciones del checkpoint del catálogo, el campo calculado de audio, el `search_path` de la función y la eliminación del índice redundante.
+- RLS aparece habilitado en las siete tablas del esquema público revisadas: `profiles`, `movies`, `watch_progress`, `subscriptions`, `catalog_import_state`, `checkout_attempts` y `user_library`.
+- Las políticas consultadas separan operaciones de administración y restringen biblioteca, progreso, perfil y suscripción al propietario autenticado; los medios reproducibles tienen políticas restrictivas de evidencia comercial.
+- Hay un perfil con rol `admin`; no se devolvieron datos personales en la consulta de recuento.
+
+### Inventario del catálogo (consulta SQL directa)
+- Filas totales: **385**; publicadas: **381**.
+- Publicadas con estado `available`: **254**; publicadas como `soon`: **127**.
+- Distribución de publicadas/disponibles: anime 23; audiolibros 3; conciertos 2; documentales 48; manga 2; películas 23; podcasts 6; series 12; cortometrajes 135.
+- Fichas de vídeo con `video_url`: **184**; con `fallback_video_url`: **183**. Estos campos son metadatos, no prueba de reproducción efectiva, disponibilidad continua ni derechos.
+- Pistas directas: `audio_url=0`, arrays `audio_tracks` no vacíos = **0**, pistas de audio directas seguras = **0**.
+- Títulos marcados como Premium: **0**.
+- Checkpoints sin ejecutar importaciones: LibriVox `next_offset=0,total_imported=0,completed=false`; Wikidata `next_offset=200,total_imported=124,completed=true`.
+
+### Resultado de los chequeos Supabase
+- El conjunto de chequeos se completó; no se reportaron alertas críticas.
+- Advertencia de seguridad: protección de contraseñas filtradas desactivada. No se cambió esta opción ni se solicitó una actualización de plan; se mantiene pendiente de comprobar disponibilidad y costo en la cuenta.
+- Cuatro índices figuran como no usados todavía (`movies_audio_languages_idx`, `movies_catalog_genre_idx`, `movies_catalog_language_idx`, `user_library_movie_id_idx`). No se borraron: la muestra de uso puede ser insuficiente y retirar índices requiere una revisión de rendimiento independiente.
+- No se modificaron filas, permisos, políticas, claves, Auth, SMTP ni facturación durante esta auditoría.
+
+**Conclusión de catálogo:** la base conserva las 385 fichas y el modelo de permisos, pero no hay audio interno ni inventario Premium elegible. No anunciar 254 títulos como plenamente reproducibles: `status='available'` y una URL en la ficha no certifican una sesión completa de reproducción o derechos comerciales en Colombia.
