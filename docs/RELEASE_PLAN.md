@@ -959,3 +959,32 @@ La comprobación de asignación real de aliases, no solo del campo informativo `
 No se promovió el deployment de staging a Production ni se reasignó el alias canónico `noir-vault-psi.vercel.app`.
 
 La barrera nueva permanece limitada a la API de la aplicación hasta que se aplique la migración RLS a Supabase con permisos suficientes. No utilizar las fichas con notas pendientes como permiso legal para uso comercial; no desplegar Production aún.
+
+
+### Protección de la ficha individual y verificación de staging — 4 de diciembre de 2026 (última comprobación)
+
+Se cerró otro camino de lectura directa: `app/titulo/[id]/page.tsx` consultaba Supabase de forma independiente del API del catálogo y podía renderizar una ficha con botón de reproducción aunque la API de lista ya la ocultara. La consulta individual ahora identifica el rol del usuario mediante su propio perfil y usa el guard compartido `shouldHidePlayableMediaForNonAdmin`. Para visitantes y miembros no administradores, una ficha con medio reproducible y nota de revisión de derechos devuelve 404; un administrador puede seguir abriéndola para revisión. `generateMetadata` utiliza el mismo acceso a ficha, así que la página bloqueada no genera metadatos públicos de título.
+
+Se agregó `lib/catalog-rights-visibility.ts` y `lib/catalog-rights-visibility.test.ts`, con casos de medios con nota pendiente, nota comercial pendiente, filas de metadatos sin medio, excepción de administración y valores ausentes/malformados. El nuevo test `test:catalog-rights-visibility` está incorporado al flujo GitHub Actions.
+
+**CI #988** (run `47416581300`, commit `fbba763ced252f79058533d1bb47ec873db4e723`) terminó **SUCCESS**; se completaron build/TypeScript, cadena de migraciones, Postgres/PostgREST, lint y todas las suites de medios, autenticación, catálogo, derechos, importación y licencias.
+
+Deployment de staging más reciente:
+- ID `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`
+- URL https://noir-vault-4lnd3y3co-cruzgalindocamiloandres574-8998.vercel.app
+- Estado **READY**, target `staging`, commit `fbba763ced252f79058533d1bb47ec873db4e723`.
+- El build generó las 29 páginas estáticas y las funciones de servidor.
+
+Prueba de la ficha individual en staging:
+- `LE ROMAN DE MAX (1912)`, que conserva nota de revisión pendiente y medio interno: `GET /titulo/11338608-cf72-4a47-9082-20929717c92e` devolvió **404**; el HTML no incluyó título ni botón de reproducción.
+- `CAMINANDES 3: LLAMIGOS`, sin nota pendiente: `GET /titulo/ed6177e9-17b0-4ba7-aef9-d04b26fd7b52` devolvió **200**; el HTML incluyó título y CTA de reproducción.
+
+Comprobación adicional actual del API en ese deployment:
+- Catálogo completo HTTP 200: **284** fichas; **158** disponibles; **107** internas; **51** externas; **4** próximas; **122** pendientes.
+- `playback=internal` HTTP 200: **107**.
+- `playback=pending` HTTP 200: **122**.
+- Logs warning/error/fatal de staging en los últimos 30 minutos: sin registros.
+
+Production permanece en el deployment antiguo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`, estado READY. El alias canónico `https://noir-vault-psi.vercel.app` no se movió. No se publicó la versión nueva en Production ni se hicieron cambios en DNS, usuarios, pagos o tareas programadas.
+
+La migración RLS `20261204194000_require_resolved_media_rights_notes_for_playback.sql` **sigue sin aplicarse a Supabase** por la denegación de permisos del conector. El guard de API y ficha protege la interfaz NOIR VAULT, pero no impide por sí solo una lectura directa de Supabase Data API. Aplicar y comprobar la política RLS real sigue siendo requisito obligatorio antes de publicar Production.
