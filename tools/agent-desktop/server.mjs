@@ -128,7 +128,7 @@ export class DesktopGateway {
         if (error?.code === "ENOENT") return null;
         throw error;
       });
-      if (existing?.isSymbolicLink()) throw new Error("El archivo de auditoría no puede ser un enlace simbólico.");
+      if (existing?.isSymbolicLink() || (existing && !existing.isFile())) throw new Error("El archivo de auditoría debe ser un archivo regular, no un enlace o directorio.");
       const noFollow = fsConstants.O_NOFOLLOW || 0;
       const handle = await fs.open(
         auditPath,
@@ -157,7 +157,11 @@ export class DesktopGateway {
       let size = null;
       let modified = null;
       try {
-        const stat = await fs.stat(full);
+        const stat = await fs.lstat(full);
+        if (stat.isSymbolicLink()) {
+          entries.push({ name: dirent.name, type: "link", size: null, modified: null });
+          continue;
+        }
         size = stat.size;
         modified = stat.mtime.toISOString();
       } catch {
@@ -171,19 +175,24 @@ export class DesktopGateway {
 
   async read(relativePath, offset = 0, maxLength = MAX_READ_BYTES) {
     const target = await ensureWithinRoot(this.rootReal, relativePath);
-    const stat = await fs.stat(target);
-    if (stat.isDirectory()) throw new Error("La ruta es un directorio; usa desktop_list.");
-    const length = Math.max(1, Math.min(Number(maxLength) || MAX_READ_BYTES, MAX_READ_BYTES));
-    const start = Math.max(0, Number(offset) || 0);
-    const content = await fs.readFile(target, "utf8");
-    return {
-      path: relativePath,
-      truncated: content.length > start + length,
-      size: stat.size,
-      content: content.slice(start, start + length),
-    };
+    const noFollow = fsConstants.O_NOFOLLOW || 0;
+    const handle = await fs.open(target, fsConstants.O_RDONLY | noFollow);
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile()) throw new Error("La ruta no es un archivo regular.");
+      const length = Math.max(1, Math.min(Number(maxLength) || MAX_READ_BYTES, MAX_READ_BYTES));
+      const start = Math.max(0, Number(offset) || 0);
+      const content = await handle.readFile("utf8");
+      return {
+        path: relativePath,
+        truncated: content.length > start + length,
+        size: stat.size,
+        content: content.slice(start, start + length),
+      };
+    } finally {
+      await handle.close();
+    }
   }
-
   async write(relativePath, content, createDirs = true) {
     if (typeof content !== "string") throw new Error("content debe ser texto.");
     if (Buffer.byteLength(content, "utf8") > MAX_WRITE_BYTES) {
@@ -242,18 +251,24 @@ export class DesktopGateway {
         }
         if (dirent.name.startsWith(".") || dirent.name.endsWith(AUDIT_FILE)) continue;
         try {
-          const stat = await fs.stat(full);
-          if (stat.size > MAX_READ_BYTES) continue;
-          const content = await fs.readFile(full, "utf8");
-          const index = content.toLowerCase().indexOf(needle);
-          if (index >= 0) {
-            const lineStart = content.lastIndexOf("\n", index) + 1;
-            const lineEnd = content.indexOf("\n", index);
-            matches.push({
-              file: path.relative(this.rootReal, full),
-              line: content.slice(0, index).split("\n").length,
-              excerpt: content.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).slice(0, 200),
-            });
+          const noFollow = fsConstants.O_NOFOLLOW || 0;
+          const handle = await fs.open(full, fsConstants.O_RDONLY | noFollow);
+          try {
+            const stat = await handle.stat();
+            if (!stat.isFile() || stat.size > MAX_READ_BYTES) continue;
+            const content = await handle.readFile("utf8");
+            const index = content.toLowerCase().indexOf(needle);
+            if (index >= 0) {
+              const lineStart = content.lastIndexOf("\n", index) + 1;
+              const lineEnd = content.indexOf("\n", index);
+              matches.push({
+                file: path.relative(this.rootReal, full),
+                line: content.slice(0, index).split("\n").length,
+                excerpt: content.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).slice(0, 200),
+              });
+            }
+          } finally {
+            await handle.close();
           }
         } catch {
           // Binarios o ilegibles: se omiten.
