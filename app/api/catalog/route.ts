@@ -40,6 +40,10 @@ const DIRECT_AUDIO_FILTER = [
 ].join(",");
 const DIRECT_MEDIA_FILTER = [DIRECT_VIDEO_FILTER, DIRECT_AUDIO_FILTER].join(",");
 const PLAYABLE_MEDIA_FILTER = [DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(",");
+const NON_ADMIN_RIGHTS_VISIBILITY_FILTER = [
+  "and(content_metadata->>rights_review_note.is.null,content_metadata->>commercial_reuse_review_note.is.null)",
+  "and(video_url.is.null,fallback_video_url.is.null,audio_url.is.null,has_playable_audio_track.eq.false,content_metadata->>external_embed_url.is.null)",
+].join(",");
 const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,poster_url,backdrop_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_number,episode_number,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,status,original_language,vote_average,popularity,runtime_minutes,release_date,audio_tracks,subtitle_tracks,audio_languages,has_latin_spanish,catalog_source,requires_premium";
 
 const PRIVATE_CATALOG_HEADERS = {
@@ -94,8 +98,7 @@ export async function GET(request: NextRequest) {
         .eq("published", true);
       if (!isCatalogAdmin) {
         detailQuery = detailQuery
-          .is("content_metadata->>rights_review_note", null)
-          .is("content_metadata->>commercial_reuse_review_note", null);
+          .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
       }
       const { data: movie, error } = await detailQuery.maybeSingle();
       if (error) throw error;
@@ -126,8 +129,7 @@ export async function GET(request: NextRequest) {
       .eq("published", true);
     if (!isCatalogAdmin) {
       query = query
-        .is("content_metadata->>rights_review_note", null)
-        .is("content_metadata->>commercial_reuse_review_note", null);
+        .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
     }
     // Series episodes must follow season and episode numbering, not popularity.
     if (type === "series" || type === "anime") {
@@ -173,8 +175,7 @@ export async function GET(request: NextRequest) {
       .eq("published", true);
     if (!isCatalogAdmin) {
       totalQuery = totalQuery
-        .is("content_metadata->>rights_review_note", null)
-        .is("content_metadata->>commercial_reuse_review_note", null);
+        .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
     }
     if (type && allowedTypes.has(type)) totalQuery = totalQuery.eq("content_type", type);
     if (featureOnly) totalQuery = totalQuery.gte("runtime_minutes", 60);
@@ -201,8 +202,7 @@ export async function GET(request: NextRequest) {
         .eq("status", status);
       if (!isCatalogAdmin) {
         countQuery = countQuery
-          .is("content_metadata->>rights_review_note", null)
-          .is("content_metadata->>commercial_reuse_review_note", null);
+          .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
       }
       if (type && allowedTypes.has(type)) countQuery = countQuery.eq("content_type", type);
       return countQuery;
