@@ -261,3 +261,18 @@ Se añadió a `main` la migración `supabase/migrations/20261204194000_require_r
 También se extendió `scripts/test-initial-migration-order.sh` para comprobar que las políticas anon y authenticated incluyan los filtros de notas pendientes y evidencia.
 
 **Estado de aplicación:** el intento de aplicar esta migración al proyecto Supabase `ptnmewlckvgbzfrlvdow` fue rechazado por el conector con un error de permisos. Por lo tanto, la migración está versionada en GitHub, pero **todavía no está aplicada en la base de datos**. Mientras no se aplique, los 68 registros pueden seguir apareciendo en la API pública. No se modificaron filas, banderas comerciales, licencias, URLs ni créditos. La medida debe considerarse pendiente hasta que la aplicación y el comportamiento RLS se verifiquen.
+
+
+## Filtro temporal en la API de catálogo por notas de revisión — 2026-12-04
+
+Se añadieron condiciones en `app/api/catalog/route.ts` para que visitantes y miembros no administradores no reciban fichas que tengan simultáneamente notas pendientes (`rights_review_note` o `commercial_reuse_review_note`) y medios reproducibles (vídeo, vídeo alternativo, audio, pista validada o embed). Se conserva la visibilidad de las fichas de metadatos sin medios, incluidas las 122 importadas desde Wikidata, y la ficha por ID aplica la misma regla. Las cuentas administradoras quedan exentas del filtro de la aplicación al comprobar su propio perfil `role=admin`.
+
+Verificación en staging `dpl_7HRSnApknvcXyFXn1WHN9ty8Tonw`, commit `a9619364bd329fa6fe4530f2e9d103e1bf2f4d82`:
+- 107 medios internos: cero fichas con notas pendientes.
+- 51 lectores externos: cero URLs de reproducción interna.
+- 122 fichas `source_pending`: todas conservadas como metadatos sin medios.
+- 4 próximas.
+- Detalle por ID: un título con nota y medio interno queda oculto; otro con evidencia y sin nota sigue visible.
+- CI #983 exitoso, incluida prueba de políticas RLS en una base desechable.
+
+**Límite importante:** la regla de API no protege llamadas directas a Supabase Data API. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` aún no está aplicada a la base compartida porque las acciones de lectura y escritura del conector Supabase devuelven un error de permiso. La migración está probada en CI, no en producción. Hasta aplicarla y validar RLS live, las 68 filas podrían continuar siendo visibles con sus URLs desde el Data API directo y la auditoría no puede considerarse cerrada.
