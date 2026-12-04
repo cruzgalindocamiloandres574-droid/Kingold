@@ -661,3 +661,11 @@ Verificación SQL de solo lectura posterior:
 El preflight de GitHub Actions se retiró porque este repositorio no tiene configurado uno o ambos secretos requeridos (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`). Ninguna ejecución de ese workflow llegó a enlazar con la base ni a realizar escrituras; las dos migraciones se aplicaron directamente mediante el canal oficial de migraciones de Supabase. No se expusieron credenciales.
 
 **Estado técnico actualizado:** el bloqueo de esquema que podía provocar HTTP 500 en `/api/catalog` está resuelto en Supabase. Aún es necesario completar CI con el archivo espejo más reciente antes de desplegar el código web. Esto no certifica derechos de catálogo, ni verifica registro/correo o reproducción real en dispositivos. No hubo despliegue ni fusión. Gasto: $0.
+
+## Estado de CI y prueba de staging después de las migraciones — 4 de diciembre de 2026 UTC
+
+- GitHub Actions **NOIR VAULT CI** terminó con `SUCCESS` sobre el head `e4e1136cad4b48517b0f8963015033b377fe481a`, que incluye los dos archivos espejo de migraciones remotas. Las pruebas cubren build/TypeScript, PostgreSQL 17, PostgREST HTTP, ESLint y las suites de seguridad/importación.
+- Se inició un despliegue de prueba para el mismo commit con destino Vercel `staging`. Vercel lo canceló porque el proyecto ejecuta la orden Ignored Build Step `exit 0`. No se modificó esa configuración, los aliases ni el destino de producción para no eliminar una protección global ni activar compilaciones repetidas.
+- El plan Vercel del equipo es Hobby. No se contrataron servicios ni se incurrió en cargos.
+- El preflight de migraciones en GitHub Actions se retiró tras comprobar que faltan uno o ambos secretos de Actions requeridos; no llegó a enlazarse con Supabase. Las dos migraciones ya estaban aplicadas mediante el mecanismo oficial de Supabase y sus archivos espejo están versionados.
+- Aún falta una vista de staging compilada, verificación E2E del callback de correo y reproducción en Android/escritorio, SMTP apto para registros públicos, dominio final y auditoría jurídica individual del contenido. NOIR VAULT no se declara lista para lanzamiento público.
