@@ -3,6 +3,7 @@ import { test } from "node:test";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 
 import {
   DesktopGateway,
@@ -11,6 +12,7 @@ import {
   loadConfig,
   parseArgs,
   resolveWithinRoot,
+  startServer,
 } from "./server.mjs";
 
 async function makeRoot() {
@@ -80,4 +82,56 @@ test("loadConfig lee el archivo opcional y tolera su ausencia", async () => {
   assert.deepEqual(config, { root: "/tmp/otro", allowCommands: ["git"], allowDelete: true });
   const empty = await loadConfig(path.join(dir, "no-existe.json"));
   assert.deepEqual(empty, { root: null, allowCommands: null, allowDelete: false });
+});
+
+
+test("la raíz se permite solo en operaciones de directorio y comando", async () => {
+  const root = await makeRoot();
+  const gateway = new DesktopGateway({ root, allowCommands: ["node"], allowDelete: true });
+  const listing = await gateway.list();
+  assert.equal(listing.path, ".");
+  const command = await gateway.runCommand("node", ["-e", "process.stdout.write('ok')"]);
+  assert.equal(command.exitCode, 0);
+  assert.equal(command.stdout, "ok");
+  await assert.rejects(() => gateway.remove("."));
+  await assert.rejects(() => gateway.write(".", "no sobrescribir raíz"));
+});
+
+test("la búsqueda omite enlaces simbólicos hacia fuera de la raíz", async () => {
+  const root = await makeRoot();
+  const outside = await makeRoot();
+  await fs.writeFile(path.join(outside, "private.txt"), "NOIR_SECRET_OUTSIDE_ROOT");
+  await fs.symlink(path.join(outside, "private.txt"), path.join(root, "linked-file.txt"));
+  await fs.symlink(outside, path.join(root, "linked-directory"), "dir");
+  const gateway = new DesktopGateway({ root, allowCommands: [] });
+  const result = await gateway.search("NOIR_SECRET_OUTSIDE_ROOT");
+  assert.equal(result.matches.length, 0);
+});
+
+test("el timeout mata el grupo de procesos y no deja colgada la llamada", { skip: process.platform === "win32" }, async () => {
+  const root = await makeRoot();
+  const gateway = new DesktopGateway({ root, allowCommands: ["node"] });
+  const child = "require('node:child_process').spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' }); setInterval(() => {}, 1000);";
+  const result = await gateway.runCommand("node", ["-e", child], ".", 1000);
+  assert.equal(result.timedOut, true);
+});
+
+test("una línea JSON null produce error de solicitud y no rechazo asíncrono", async () => {
+  const root = await makeRoot();
+  const gateway = new DesktopGateway({ root, allowCommands: [] });
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const response = new Promise((resolve) => stdout.once("data", (chunk) => resolve(chunk.toString("utf8"))));
+  const done = startServer(gateway, { stdin, stdout });
+  stdin.end("null\\n");
+  const [raw] = await Promise.all([response, done]);
+  const message = JSON.parse(raw);
+  assert.equal(message.error.code, -32600);
+  assert.match(message.error.message, /JSON-RPC/);
+});
+
+test("los comandos están deshabilitados cuando no hay allowlist configurada", async () => {
+  const root = await makeRoot();
+  const gateway = new DesktopGateway({ root, allowCommands: [] });
+  await assert.rejects(() => gateway.runCommand("node", ["-e", "process.exit(0)"]), /ninguno/);
 });
