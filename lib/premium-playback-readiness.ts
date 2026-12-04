@@ -9,8 +9,22 @@ type PremiumMediaCandidate = {
   content_metadata?: unknown;
 };
 
-/** True only when a Premium record has at least one media source accepted by the player. */
+function hasUnresolvedRightsReview(candidate: PremiumMediaCandidate): boolean {
+  const metadata = candidate.content_metadata;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
+  const record = metadata as Record<string, unknown>;
+  return ["rights_review_note", "commercial_reuse_review_note"].some((key) => {
+    const note = record[key];
+    return typeof note === "string" && note.trim().length > 0;
+  });
+}
+
+/** True only when rights review is resolved and a media source is accepted by the player. */
 export function hasSafePremiumPlayback(candidate: PremiumMediaCandidate): boolean {
+  // Checkout uses a service-role query that intentionally bypasses RLS.
+  // Recheck review notes here so an unresolved media row can never open billing.
+  if (hasUnresolvedRightsReview(candidate)) return false;
+
   if (
     getSafeVideoUrl(candidate.video_url)
     || getSafeVideoUrl(candidate.fallback_video_url)
