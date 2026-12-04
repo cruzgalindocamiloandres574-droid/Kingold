@@ -399,22 +399,20 @@ async function runCatalogSync(request: NextRequest) {
           { status: 409 },
         );
       }
-      const pages = entries.map((row: Record<string, unknown>) => row.catalog_source as string);
-      const titles = [...new Set(entries.map((row: Record<string, unknown>) => row.title as string))];
-      const [existingSources, existingTitles] = await Promise.all([
-        pages.length
-          ? db.from("movies").select("catalog_source").in("catalog_source", pages)
-          : Promise.resolve({ data: [], error: null }),
-        titles.length
-          ? db.from("movies").select("title").in("title", titles)
-          : Promise.resolve({ data: [], error: null }),
-      ]);
+      // Avoid large PostgREST IN filters built from URLs or titles: commas and
+      // parentheses in those values are part of the filter grammar and can
+      // turn a valid catalog page into HTTP 400. Look up this provider by its
+      // structured metadata, then compare exact source strings in memory.
+      const existingSources = entries.length
+        ? await db.from("movies")
+          .select("catalog_source")
+          .contains("content_metadata", { catalog_provider: LIBRIVOX_SOURCE })
+        : { data: [], error: null };
       if (existingSources.error) throw existingSources.error;
-      if (existingTitles.error) throw existingTitles.error;
       const newRows = filterNewLibriVoxRows(
         entries,
         (existingSources.data || []).map((row: { catalog_source: string }) => row.catalog_source),
-        (existingTitles.data || []).map((row: { title: string }) => row.title),
+        [],
       );
       let importedCount = 0;
       if (newRows.length) {
