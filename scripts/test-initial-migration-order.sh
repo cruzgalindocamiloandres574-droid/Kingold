@@ -529,11 +529,102 @@ UPDATE public.profiles
 SET role = 'admin'
 WHERE id = '00000000-0000-0000-0000-000000000002';
 
+-- Seed media rows to exercise the actual restrictive policy as anon,
+-- authenticated non-admin, and administrator (not just inspect policy SQL).
+INSERT INTO public.movies (
+  title, published, status, video_url, reader_url, content_metadata
+) VALUES
+  (
+    'CI RIGHTS MEDIA VALID',
+    true, 'available',
+    'https://media.example.org/valid.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://media.example.org/valid-license",
+      "rights_evidence_url": "https://media.example.org/valid-license"
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
+    true, 'available',
+    'https://media.example.org/unresolved-rights.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://media.example.org/unresolved-rights-license",
+      "rights_review_note": "Confirm the restoration rights before commercial exploitation."
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
+    true, 'available',
+    'https://media.example.org/unresolved-commercial.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://media.example.org/unresolved-commercial-license",
+      "commercial_reuse_review_note": "Confirm the music rights before commercial exploitation."
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA MISSING EVIDENCE',
+    true, 'available',
+    'https://media.example.org/missing-evidence.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator."
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS READER ONLY',
+    true, 'available',
+    null,
+    'https://provider.example.org/title/reader-only',
+    '{}'::jsonb
+  );
+
 INSERT INTO public.catalog_import_state (source, next_offset, completed, total_imported)
 VALUES
   ('wikidata-rls-test', 10, false, 2),
   ('librivox-rls-test', 20, false, 3)
 ON CONFLICT (source) DO NOTHING;
+
+BEGIN;
+SET LOCAL ROLE anon;
+DO $anon_media$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 THEN
+    RAISE EXCEPTION 'anon should see only the verified media and reader-only row, saw %', visible_rows;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE title IN (
+      'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
+      'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
+      'CI RIGHTS MEDIA MISSING EVIDENCE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'anon can read media with unresolved rights or missing evidence';
+  END IF;
+END;
+$anon_media$;
+COMMIT;
 
 BEGIN;
 SET LOCAL ROLE authenticated;
@@ -555,6 +646,25 @@ BEGIN
   IF changed_rows <> 0 THEN
     RAISE EXCEPTION 'A non-admin authenticated user changed % importer checkpoints', changed_rows;
   END IF;
+
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 THEN
+    RAISE EXCEPTION 'Non-admin authenticated user should see only verified media and reader-only row, saw %', visible_rows;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE title IN (
+      'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
+      'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
+      'CI RIGHTS MEDIA MISSING EVIDENCE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Non-admin authenticated user can read media with unresolved rights or missing evidence';
+  END IF;
 END;
 $non_admin$;
 COMMIT;
@@ -570,6 +680,14 @@ BEGIN
   SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
   IF visible_rows <> 3 THEN
     RAISE EXCEPTION 'Admin expected to see 3 importer checkpoints, saw %', visible_rows;
+  END IF;
+
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 5 THEN
+    RAISE EXCEPTION 'Administrator should retain access to all 5 rights-review fixtures, saw %', visible_rows;
   END IF;
 
   UPDATE public.catalog_import_state
