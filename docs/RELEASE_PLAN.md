@@ -8,7 +8,7 @@
 - **Integración:** PR #56 está fusionada en `main` mediante squash; commit `c4ab97aae23548320e90bbac5a6c92750e61c145`. GitHub Actions CI #977 (`47384140922`) terminó **SUCCESS** en el commit integrado y todas las pruebas del job pasaron. El Preview `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está READY con el mismo código de aplicación, aunque fue compilado antes del squash merge. PR #57 sigue Draft, desactualizada y no fusionable; sus cuatro hilos abiertos pertenecen al antiguo importador QLever y no justifican fusionar esa rama completa.
 - **Preview:** Vercel deployment `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está **READY** en https://noir-vault-g0231xl84-cruzgalindocamiloandres574-8998.vercel.app. El alias de rama es https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app. SSO sigue activo. La consulta reciente de logs Preview filtrada por error/fatal/warning no devolvió registros.
 - **Producción:** el deployment vigente sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, rama `main`, commit `731e51c96796c1b05ff767847d18f33543789b79`, dominio `https://noir-vault-psi.vercel.app`. La rama Preview no se ha promovido y no se ha cambiado el alias de Producción.
-- **Incidencia de Producción:** Vercel agrupa el error `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync` en el deployment antiguo; la última aparición registrada fue el 4 de diciembre de 2026 a las 05:56 UTC. La corrección del filtro de LibriVox está en PR #56, no en el código de Producción. `main/vercel.json` conserva Cron diarios a las 05:00 UTC (LibriVox) y 09:00 UTC (Wikidata). No se pausaron ni modificaron.
+- **Incidencia de Producción:** Vercel agrupa el error `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync` en el deployment antiguo; la última aparición registrada fue el 4 de diciembre de 2026 a las 05:56 UTC. La corrección del filtro de LibriVox quedó integrada en `main` con el commit `c4ab97a`; todavía no está en el deployment de Producción (`731e51c`). `main/vercel.json` conserva Cron diarios a las 05:00 UTC (LibriVox) y 09:00 UTC (Wikidata). No se pausaron ni modificaron.
 - **Base de datos:** Supabase Free, proyecto `ptnmewclkvgbzfrlvdow`, activo. La lectura actual confirma 385 fichas, 381 publicadas y `content_metadata` de tipo `jsonb`. El índice único `movies_title_unique_idx` existe y respalda el upsert LibriVox por título. Los checkpoints permanecen sin cambios: LibriVox `next_offset=0, completed=false, total_imported=0`; Wikidata `next_offset=200, completed=true, total_imported=124`.
 - **Reproducción:** 192 fichas publicadas/disponibles tienen una URL con formato compatible con los validadores; esto no confirma que la red, el códec o el reproductor Android funcionen en una sesión real. Hay 0 `audio_url` directas y 0 arrays `audio_tracks` no vacíos. Audio Latino no está disponible como pista interna verificada.
 - **Derechos:** los campos de licencia y reutilización son evidencia documental declarada, no un dictamen. Ningún indicador sustituye la revisión de titularidad, música, doblaje, subtítulos, restauraciones y autorización comercial/territorial en Colombia.
@@ -42,7 +42,7 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 
 | Área | Estado actual | Decisión |
 |---|---|---|
-| Código | PR #56 contiene las correcciones prioritarias; CI #975 validó el último commit de código | Mantener abierta hasta completar gates y obtener aprobación de release |
+| Código | PR #56 ya está fusionada; commit `c4ab97a`; CI #977 terminó SUCCESS | Mantener Producción bloqueada hasta completar gates y obtener aprobación de release |
 | PR complementaria | PR #57 Draft; conserva cuatro observaciones antiguas del endpoint de sincronización | No fusionar separadamente |
 | Preview Vercel | READY, SSO activo, build del commit validado | Usar para pruebas protegidas; no equivale a Producción |
 | Producción Vercel | Sigue en el commit anterior de `main`; tiene un grupo de error 400 en sincronización | No promover ni cambiar DNS sin autorización |
@@ -60,7 +60,7 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 
 ### Fase A — Cerrar y validar la integración
 
-1. Mantener PR #56 como rama prioritaria y conservar PR #57 en Draft.
+1. Mantener `main` como rama integrada tras PR #56. Conservar PR #57 en Draft: está desactualizada, no es fusionable y sus cuatro observaciones abiertas apuntan al antiguo importador QLever.
 2. Revalidar build, TypeScript, ESLint y pruebas en el commit exacto que se considere para release.
 3. Resolver cualquier observación nueva sobre código, seguridad, integridad del catálogo o migraciones.
 4. Mantener SSO en Preview. Probar la experiencia autenticada solo con una cuenta autorizada.
