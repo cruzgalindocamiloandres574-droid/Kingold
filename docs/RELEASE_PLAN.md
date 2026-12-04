@@ -806,3 +806,23 @@ Consulta HTTP de solo lectura contra el deployment staging `dpl_DHSyhmVbYKV65r5E
 Interpretación: el catálogo público suma 352 fichas, pero solo 175 se clasifican como reproducción interna y 51 como enlace externo; 122 permanecen pendientes, concentradas en películas. Los 51 enlaces externos no son reproducción alojada por NOIR VAULT ni garantizan acceso sin suscripción del proveedor. El desglose no prueba que todos los medios internos completen la reproducción en dispositivos físicos ni sustituye la revisión de derechos por título.
 
 Las pruebas fueron solicitudes GET de lectura; no se registraron usuarios, no se ejecutó sincronización, no se modificó Supabase ni se alteró Production. Se intentó consultar el agrupado de errores recientes de Vercel, pero el conector devolvió 403 de permisos; no se afirma que no existan errores recientes. No se usó CLI ni sandbox de pago.
+
+
+## Auditoría de las 144 películas públicas: resolución de las 122 pendientes — 4 de diciembre de 2026 (14:25 COT)
+
+Se recorrieron las ocho páginas de `/api/catalog?page=N&type=movie` en el deployment staging; las ocho respondieron HTTP 200 y devolvieron las **144 fichas**. La clasificación queda así:
+
+- **19 disponibles:** 3 con fuente multimedia directa interna y 16 con enlace oficial externo.
+- **3 próximas:** fichas de `The Last Host`, `Canine Royale` y `Common Thread`, enlazadas a Indie Film Network. Las propias fichas describen permiso de exhibición limitado a IFN o presentación con permiso del cineasta, y no habilitan reproducción dentro de NOIR VAULT.
+- **122 pendientes de fuente:** las 122 llevan `catalog_availability=source_pending`, origen Wikidata y `audiovisual_rights_status=not_verified`. Las 122 carecen de `video_url`, `fallback_video_url`, `audio_url`, `reader_url` y `external_embed_url`. Su aviso especifica que CC0 aplica únicamente a metadatos estructurados, no al audiovisual, y prohíbe streaming, alojamiento o redistribución hasta verificar independientemente los derechos.
+- Calidad de ficha de las 122 pendientes: **114** no tienen póster y **11** no tienen año. Todas tienen una fuente Wikidata, licencia explicativa y crédito; esos campos no constituyen una fuente de reproducción ni una licencia del filme.
+
+### Fuentes de película con reproducción interna identificadas en la API
+
+La API clasifica estas tres fichas como medio interno: `Ada y Zangemann` (Wikimedia Commons, WebM, CC BY-SA 4.0), `Pendatang (2023)` (Wikimedia Commons, WebM, CC BY 3.0) y `Enchantment (1921)` (Wikimedia Commons, WebM, declarada de dominio público en EE. UU.). La ficha de `Ada y Zangemann` registra una simulación Chromium móvil de Android 14 de noviembre 27 de 2026; es evidencia de navegador simulado, **no** una prueba en el teléfono físico del propietario. Las otras dos fichas no registran esa simulación. La clasificación en la API no sustituye una comprobación de reproducción completa ni una evaluación independiente de derechos y componentes para Colombia.
+
+### Decisión de catálogo
+
+No se ejecutó una importación ni se alteraron los 122 registros. Para desbloquearlos hace falta una fuente audiovisual oficial por título y evidencia de permiso aplicable a Colombia: licencia abierta del archivo exacto, autorización directa del titular o enlace oficial de proveedor. En ausencia de eso, deben permanecer en `SIN REPRODUCCIÓN`; no presentarlos como estrenos próximos ni permitir playback. La mejora automática de metadatos (año/póster) puede hacerse por separado y nunca debe cambiar el estado de derechos o disponibilidad.
+
+Pruebas de esta auditoría: solicitudes GET de lectura contra staging. No se escribió en Supabase, no se ejecutaron sincronizaciones, no se modificó Production, DNS, Auth, secretos o facturación. Gasto adicional: $0.
