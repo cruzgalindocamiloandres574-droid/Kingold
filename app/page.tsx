@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -298,6 +298,15 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
         ? "upcoming"
         : "pending",
   };
+}
+
+function getAudioLanguageBadge(film: Film): string {
+  if (hasVerifiedLatinSpanishTrack(film.audioTracks)) return " · AUDIO LATINO VERIFICADO";
+  if (hasProviderDeclaredLatinSpanish(film.audioLanguages)) return " · ESPAÑOL LATINO INDICADO POR FUENTE";
+  if (film.audioLanguages?.some((language) => /^es(?:-|$)/i.test(language))) {
+    return " · AUDIO EN ESPAÑOL · VARIANTE POR CONFIRMAR";
+  }
+  return "";
 }
 
 function formatAudioTimestamp(seconds: number) {
@@ -878,7 +887,7 @@ export default function Home() {
                       <span className="posterPlay"><span>{film.externalEmbedUrl ? "▶" : film.readerUrl ? (film.contentType === "manga" ? "LEER" : "↗") : "▶"}</span></span>
                     </>
                   ) : <span className="soonPill">{film.availability === "upcoming" ? (film.readerUrl ? "PRÓXIMAMENTE · VER FICHA ↗" : "PRÓXIMAMENTE") : "SIN REPRODUCCIÓN"}</span>}
-                  <span className="posterBottom"><span className="posterGenre">{film.genre} <i>·</i> {film.year}</span><strong>{film.name}</strong><small>{film.seasonNumber && film.episodeNumber ? `T${film.seasonNumber} · E${film.episodeNumber} · ` : ""}{film.duration}{film.hasLatinSpanish ? " · AUDIO LATINO" : film.audioLanguages?.some((language) => language.startsWith("es")) ? " · AUDIO ESPAÑOL" : ""}</small></span>
+                  <span className="posterBottom"><span className="posterGenre">{film.genre} <i>·</i> {film.year}</span><strong>{film.name}</strong><small>{film.seasonNumber && film.episodeNumber ? `T${film.seasonNumber} · E${film.episodeNumber} · ` : ""}{film.duration}{getAudioLanguageBadge(film)}</small></span>
                 </span>
                 <span className="filmCaption"><strong>{film.name}</strong><small>{film.year} <i>·</i> {film.genre} <i>·</i> {film.seasonNumber && film.episodeNumber ? `T${film.seasonNumber} E${film.episodeNumber} · ` : ""}{film.duration}</small></span>
               </button>
@@ -1059,7 +1068,7 @@ export default function Home() {
                 <div className="readerStage">
                   <span>{selected.status === "soon" ? (selected.availability === "upcoming" ? "NOIR / PRÓXIMO ESTRENO" : "NOIR / FUENTE PENDIENTE") : selected.contentType === "manga" ? "NOIR / LECTURA OFICIAL" : selected.contentType === "podcast" ? "NOIR / ESCUCHA OFICIAL" : selected.contentType === "audiobook" ? "NOIR / AUDIOLIBRO EXTERNO" : "NOIR / FUENTE EXTERNA"}</span>
                   <strong>{selected.name}</strong><p>{selected.status === "soon" ? selected.synopsis + (selected.availability === "upcoming" ? " Este título todavía no está disponible para reproducirse." : " Todavía no tiene una fuente multimedia verificada.") : selected.synopsis}</p>
-                  {selected.hasLatinSpanish && <small className="audioTrackNote">Audio en español latino disponible en el proveedor oficial. Selecciona esa pista allí; NOIR VAULT no controla el reproductor externo.</small>}
+                  {hasProviderDeclaredLatinSpanish(selected.audioLanguages) && <small className="audioTrackNote">La ficha de la fuente declara opciones de español latino. La disponibilidad de esa pista debe comprobarse al abrir el proveedor; NOIR VAULT no controla su reproductor.</small>}
                   <a href={selected.readerUrl} target="_blank" rel="noreferrer">{selected.status === "soon" ? "CONSULTAR FICHA Y ESTRENO ↗" : selected.contentType === "manga" ? "ABRIR MANGA PLUS ↗" : selected.contentType === "podcast" ? "ESCUCHAR EN NASA ↗" : selected.contentType === "audiobook" ? "VER FICHA DEL AUDIOLIBRO ↗" : "ABRIR FUENTE OFICIAL ↗"}</a>
                   {selected.subtitleDownloadUrl && (
                     <>
@@ -1116,13 +1125,15 @@ export default function Home() {
                 ) : (
                   <>
                     <div className="playerLanguageNote">
-                      {selected.audioLanguages?.includes("es-AR")
-                        ? "Audio original en español rioplatense; no es doblaje."
-                        : selected.hasLatinSpanish
-                          ? "La ficha declara audio latino; el reproductor usa la pista integrada de la fuente."
-                          : selected.audioLanguages?.some((language) => language.startsWith("es"))
-                            ? "La ficha indica audio en español; la pista depende de la fuente."
-                            : "Audio de la fuente (idioma por verificar)."}
+                      {hasVerifiedLatinSpanishTrack(selected.audioTracks)
+                        ? "Pista de audio latino verificada y disponible como pista directa."
+                        : hasProviderDeclaredLatinSpanish(selected.audioLanguages)
+                          ? "La ficha de la fuente declara español latino, pero la pista del archivo reproducido no está verificada por NOIR VAULT."
+                          : selected.audioLanguages?.includes("es-AR")
+                            ? "Audio original en español rioplatense; no es doblaje."
+                            : selected.audioLanguages?.some((language) => /^es(?:-|$)/i.test(language))
+                              ? "La ficha indica audio en español; la variante no está confirmada."
+                              : "Audio de la fuente (idioma por verificar)."}
                     </div>
                     {(selected.audioTracks || []).length > 0 && (
                       <p className="playerLanguageNote">
