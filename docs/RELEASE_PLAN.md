@@ -945,3 +945,17 @@ Se recorrieron todas las páginas de los filtros: 6 páginas internas, 3 externa
 El filtro anterior es una salvaguarda de **la API de la aplicación NOIR VAULT**, no reemplaza la política de base de datos. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` permanece en `main`, y su cadena completa pasa en CI #983, pero el conector Supabase rechaza `apply_migration`, `execute_sql`, `get_project` y `list_migrations` con `You do not have permission to perform this action`. No se ha podido aplicarla ni consultar el estado live. Como las 68 fichas de medios con notas todavía conservan `commercial_reuse_permitted=true`, la política RLS vigente puede seguir entregando esas filas mediante acceso directo a Supabase Data API. **No declarar el problema completamente resuelto ni publicar Production** hasta restaurar acceso de administración a Supabase, aplicar la migración y verificar el comportamiento con roles `anon`, `authenticated` y administrador en el proyecto real.
 
 Production permanece en el commit anterior `731e51c96796c1b05ff767847d18f33543789b79`, alias principal `https://noir-vault-psi.vercel.app`. No se ha hecho deploy ni cambio de alias en Production. No se alteraron datos, secretos, Cron, DNS, Auth o facturación.
+
+
+### Comprobación final de rutas, logs y alias — 4 de diciembre de 2026
+
+En el nuevo staging `dpl_7HRSnApknvcXyFXn1WHN9ty8Tonw` respondieron HTTP 200: `/`, `/login`, `/registro`, `/confirmar-correo` y `/admin`. Los GET sin autorización a `/api/catalog/sync` y `/api/catalog/sync/librivox` respondieron HTTP 401. No se ejecutó ningún Cron ni importación.
+
+Consultas de logs de nivel warning/error/fatal durante la ventana más reciente de 30 minutos: no devolvieron registros para el staging nuevo ni para el deployment Production anterior. Esto describe solo esa ventana y no borra el error histórico de sincronización ya documentado.
+
+La comprobación de asignación real de aliases, no solo del campo informativo `alias` en el deployment:
+- `https://noir-vault-cruzgalindocamiloandres574-8998.vercel.app` y `https://noir-vault-git-main-cruzgalindocamiloandres574-8998.vercel.app` responden con el nuevo staging (284 fichas).
+- `https://noir-vault-psi.vercel.app` sigue respondiendo con Production anterior (352 fichas), deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, commit `731e51c96796c1b05ff767847d18f33543789b79`.
+No se promovió el deployment de staging a Production ni se reasignó el alias canónico `noir-vault-psi.vercel.app`.
+
+La barrera nueva permanece limitada a la API de la aplicación hasta que se aplique la migración RLS a Supabase con permisos suficientes. No utilizar las fichas con notas pendientes como permiso legal para uso comercial; no desplegar Production aún.
