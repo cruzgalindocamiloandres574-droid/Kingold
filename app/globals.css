@@ -172,6 +172,11 @@ button{color:inherit}
 .attributionBlock{display:flex;flex-wrap:wrap;gap:9px 18px;padding-top:18px;margin-top:19px;border-top:1px solid var(--line);font-size:8px;color:#85837d}
 .attributionBlock strong{width:100%;font-size:8px;letter-spacing:1.8px;color:#c5ad85}
 .attributionBlock a{color:var(--gold2);text-decoration:underline;text-underline-offset:3px}
+
+.titleDetailGrid{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);gap:32px;margin-top:28px;align-items:start;min-width:0}
+.titleDetailGrid>div{min-width:0}
+@media(max-width:680px){.titleDetailGrid{grid-template-columns:minmax(0,1fr);gap:20px}.titleDetailGrid>div:first-child{width:100%;max-width:240px;margin-inline:auto}}
+
 @media(min-width:1500px){.heroSection{min-height:720px}}
 @media(max-width:950px){.filmGrid{grid-template-columns:repeat(3,minmax(0,1fr))}.collectionsLayout{grid-template-columns:1fr;gap:35px}.collectionCard{min-height:220px}}
 @media(max-width:680px){

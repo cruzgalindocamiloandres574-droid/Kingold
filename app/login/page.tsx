@@ -27,7 +27,7 @@ export default function Login() {
       setMessage({ kind: "info", text: "Tu correo quedó confirmado correctamente. Inicia sesión con tu correo y contraseña para entrar a NOIR VAULT." });
     } else if (params.get("error") === "confirmation") {
       setCanResendConfirmation(true);
-      setMessage({ kind: "error", text: "No pudimos confirmar el correo. Puedes solicitar un enlace nuevo desde aquí." });
+      setMessage({ kind: "error", text: "El enlace no pudo verificarse o ya fue utilizado. Intenta iniciar sesión; si la cuenta sigue pendiente, solicita un enlace nuevo desde aquí." });
     } else if (params.get("error") === "auth") {
       setMessage({ kind: "error", text: "El enlace de acceso no es válido o ya venció. Inténtalo de nuevo." });
     }

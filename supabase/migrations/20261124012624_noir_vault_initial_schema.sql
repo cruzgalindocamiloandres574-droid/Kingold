@@ -24,7 +24,9 @@ create table public.watch_progress (
   updated_at timestamptz not null default now(),
   unique(user_id,movie_id)
 );
-create table public.subscriptions (
+-- 002_subscriptions.sql is a legacy, lexically earlier migration that may
+-- already have created this table. Keep fresh installs idempotent.
+create table if not exists public.subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   stripe_customer_id text,
@@ -48,6 +50,7 @@ create policy "Progress select own" on public.watch_progress for select to authe
 create policy "Progress insert own" on public.watch_progress for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy "Progress update own" on public.watch_progress for update to authenticated using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 create policy "Progress delete own" on public.watch_progress for delete to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists "Users can view own subscription" on public.subscriptions;
 create policy "Subscriptions select own" on public.subscriptions for select to authenticated using ((select auth.uid()) = user_id);
 grant usage on schema public to anon, authenticated;
 grant select on public.movies to anon, authenticated;

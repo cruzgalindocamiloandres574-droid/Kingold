@@ -1,7 +1,20 @@
 # Plan de lanzamiento — NOIR VAULT
 
-**Actualizado:** 2 de diciembre de 2026  
-**Objetivo:** preparar una primera publicación estable, segura y sin gastos nuevos. Este documento ordena el trabajo; no afirma que el sitio ya esté publicado ni que todos los contenidos tengan autorización.
+**Actualizado:** 4 de diciembre de 2026  
+**Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
+
+## Estado vigente comprobado — 4 de diciembre de 2026
+
+- **Integración:** PR #56 está abierta, no fusionada y marcada mergeable. La rama prioritaria es `test/harden-librivox-response`. El último commit de código validado es `234544c66cb6b8b6c3019823a179dd64e4ff6709`; GitHub Actions CI #975 (`47372178279`) terminó **SUCCESS**. Sus siete hilos de revisión están resueltos. PR #57 continúa Draft y no debe fusionarse por separado.
+- **Preview:** Vercel deployment `dpl_75SvL6SrGfaUKPqXqsvuVDskd33N` está **READY** en https://noir-vault-g0231xl84-cruzgalindocamiloandres574-8998.vercel.app. El alias de rama es https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app. SSO sigue activo. La consulta reciente de logs Preview filtrada por error/fatal/warning no devolvió registros.
+- **Producción:** el deployment vigente sigue siendo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, rama `main`, commit `731e51c96796c1b05ff767847d18f33543789b79`, dominio `https://noir-vault-psi.vercel.app`. La rama Preview no se ha promovido y no se ha cambiado el alias de Producción.
+- **Incidencia de Producción:** Vercel agrupa el error `Open catalog sync failed { message: 'Bad Request' }` en `/api/catalog/sync` en el deployment antiguo; la última aparición registrada fue el 4 de diciembre de 2026 a las 05:56 UTC. La corrección del filtro de LibriVox está en PR #56, no en el código de Producción. `main/vercel.json` conserva Cron diarios a las 05:00 UTC (LibriVox) y 09:00 UTC (Wikidata). No se pausaron ni modificaron.
+- **Base de datos:** Supabase Free, proyecto `ptnmewclkvgbzfrlvdow`, activo. La lectura actual confirma 385 fichas, 381 publicadas y `content_metadata` de tipo `jsonb`. El índice único `movies_title_unique_idx` existe y respalda el upsert LibriVox por título. Los checkpoints permanecen sin cambios: LibriVox `next_offset=0, completed=false, total_imported=0`; Wikidata `next_offset=200, completed=true, total_imported=124`.
+- **Reproducción:** 192 fichas publicadas/disponibles tienen una URL con formato compatible con los validadores; esto no confirma que la red, el códec o el reproductor Android funcionen en una sesión real. Hay 0 `audio_url` directas y 0 arrays `audio_tracks` no vacíos. Audio Latino no está disponible como pista interna verificada.
+- **Derechos:** los campos de licencia y reutilización son evidencia documental declarada, no un dictamen. Ningún indicador sustituye la revisión de titularidad, música, doblaje, subtítulos, restauraciones y autorización comercial/territorial en Colombia.
+- **Presupuesto:** Vercel Hobby y Supabase Free permanecen sin upgrades. Stripe Live está apagado. No se contrataron servicios ni se realizaron cargos.
+
+**Decisión vigente: NOIR VAULT no está lista para lanzamiento público.** La Preview valida el build y determinadas rutas, pero no sustituye pruebas autenticadas desde Android, reproducción real, autorización del callback de Supabase, derechos individuales ni aprobación de publicación.
 
 ## 1. Decisión de producto para la primera publicación
 
@@ -10,12 +23,12 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 ### Incluido en la primera versión
 
 - Portada premium, navegación y catálogo por formatos.
-- Películas, series, anime, documentales, cortometrajes, podcasts, manga, audiolibros y conciertos, mostrando solo las secciones que tengan fichas reales.
+- Películas, series, anime, documentales, cortometrajes, podcasts, manga, audiolibros y conciertos, mostrando solo secciones con fichas reales.
 - Búsqueda, filtros y fichas con descripción, créditos, procedencia y estado de disponibilidad.
-- Cuenta de usuario, biblioteca personal y progreso de reproducción.
+- Cuenta de usuario, biblioteca personal y progreso de reproducción, después de validar la autenticación real.
 - Reproductor para fuentes compatibles y autorizadas; enlaces oficiales externos cuando la reproducción dentro de NOIR VAULT no esté habilitada.
-- Panel de administración para mantener fichas y metadatos.
-- Audio latino únicamente cuando exista una pista real verificada. Un campo de idioma no demuestra que haya una pista disponible.
+- Panel de administración con permisos verificados.
+- Audio latino únicamente cuando exista una pista directa, segura, reproducible y verificada. Un campo de idioma no demuestra que haya una pista disponible.
 
 ### No prometer en la primera versión
 
@@ -27,74 +40,72 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 
 ## 2. Estado comprobado del proyecto
 
-| Área | Estado | Decisión |
+| Área | Estado actual | Decisión |
 |---|---|---|
-| Código y repositorio | Cambios recientes integrados en `main`; las mejoras de importación LibriVox y ritmo del panel están fusionadas en PR #54 y #55 | Continuar sobre `main`; no reconstruir el proyecto desde cero |
-| Build y CI | GitHub Actions #766 validó instalación, build, lint y pruebas del commit de lockfile. Las mejoras posteriores de LibriVox se validaron en staging antes de fusionarse, pero no se confirmó una ejecución CI posterior para cada commit fusionado | Ejecutar CI de nuevo sobre el HEAD actual antes de publicar |
-| Staging | Hay vistas previas Vercel `READY` con SSO activado; la vista previa de PR #55 pasó build, tipos, lint y generación de páginas | Usar solo como previsualización protegida; no equivale a producción |
-| Producción Vercel | El alias `noir-vault-psi.vercel.app` continúa en un deployment anterior, commit `731e51c96796c1b05ff767847d18f33543789b79` | No promoverlo ni cambiar DNS durante esta fase |
-| Netlify | La configuración y las guías existen, pero no se ha confirmado un sitio Netlify conectado ni publicado | Es el alojamiento candidato; falta autorización de GitHub desde la cuenta del propietario |
-| Supabase | Proyecto de producción existente, con RLS habilitado en las tablas públicas revisadas | No reutilizar la base productiva para pruebas destructivas o de pagos |
-| Autenticación | La protección de enlaces de confirmación contra escáneres de correo ya está integrada en PR #47 y CI #729 pasó; siguen pendientes el template de correo y Redirect URLs en el panel de Supabase, además de una prueba real | No declarar registro completo hasta probar el correo en el hostname final |
-| Catálogo | Existen fichas y varios formatos; las cantidades de API, base de datos y contenido reproducible no son equivalentes | Mostrar contadores reales y estados por ficha; no inflar cifras |
-| Reproductor | Hay allowlists de fuentes y validaciones; falta prueba manual de reproducción completa en Android y escritorio para cada tipo de proveedor relevante | Activar solo fuentes probadas y con derechos verificados |
-| Derechos | Los metadatos ayudan a documentar origen/licencia, pero no sustituyen contratos ni revisión territorial | Revisar cada obra y sus componentes antes de habilitar exhibición comercial |
-| Premium | Última comprobación disponible: cero títulos Premium elegibles | Mantener Checkout cerrado |
-| Stripe | Las pruebas requieren una base Supabase aislada; Stripe Live permanece desactivado | No configurar ni ejecutar cobros |
-| Legal y contacto | Hay páginas provisionales; faltan datos reales del operador y revisión final de privacidad, términos, cancelaciones, pagos y reclamaciones | No publicar condiciones legales inventadas |
-| Importaciones programadas | Los Cron existentes son específicos de Vercel; no se migran automáticamente a Netlify | Mantener importación manual desde el panel al inicio |
+| Código | PR #56 contiene las correcciones prioritarias; CI #975 validó el último commit de código | Mantener abierta hasta completar gates y obtener aprobación de release |
+| PR complementaria | PR #57 Draft; conserva cuatro observaciones antiguas del endpoint de sincronización | No fusionar separadamente |
+| Preview Vercel | READY, SSO activo, build del commit validado | Usar para pruebas protegidas; no equivale a Producción |
+| Producción Vercel | Sigue en el commit anterior de `main`; tiene un grupo de error 400 en sincronización | No promover ni cambiar DNS sin autorización |
+| Supabase | Plan Free; 385 fichas, RLS activo en tablas públicas revisadas, migraciones recientes aplicadas | No usar datos de Producción para experimentos destructivos |
+| Autenticación | Callback de Preview no confirmado en Redirect URLs; correo real y flujo completo pendientes | No declarar registro completo hasta probarlo |
+| Catálogo | 385 fichas; contadores API y medios realmente reproducibles son métricas distintas | Mostrar cantidades reales y estados por ficha |
+| Reproductor | Validadores y ficha individual incorporados; reproducción Android real aún no probada | Activar solo fuentes completas, probadas y autorizadas |
+| Audio | 0 pistas directas; 0 arrays de pistas | No anunciar Audio Latino interno disponible |
+| Derechos | Revisión territorial y comercial individual pendiente | Mantener bloqueada la exhibición de cualquier copia no despejada |
+| Pagos | Stripe Live apagado; no se habilitaron cobros | Mantener checkout cerrado |
+| Costes | Vercel Hobby y Supabase Free; presupuesto adicional $0 | No actualizar planes ni comprar servicios |
+| Automatización | Cron de Producción existente sigue en `main`; importadores no se ejecutaron manualmente durante esta revisión | No lanzar importaciones adicionales sin revisión y autorización |
 
 ## 3. Ruta de trabajo en orden obligatorio
 
-### Fase A — Cerrar y validar el código
+### Fase A — Cerrar y validar la integración
 
-1. Mantener `main` como única rama candidata para la primera publicación.
-2. Ejecutar GitHub Actions en el HEAD actual y resolver cualquier fallo de build, TypeScript, ESLint o pruebas.
-3. Revisar que el lockfile y los scripts de prueba correspondan a los tests actuales.
-4. Confirmar que las rutas públicas, catálogo, fichas, login, biblioteca, cuenta y panel no expongan errores.
-5. Mantener SSO en las vistas previas y no promover una vista previa directamente a producción.
+1. Mantener PR #56 como rama prioritaria y conservar PR #57 en Draft.
+2. Revalidar build, TypeScript, ESLint y pruebas en el commit exacto que se considere para release.
+3. Resolver cualquier observación nueva sobre código, seguridad, integridad del catálogo o migraciones.
+4. Mantener SSO en Preview. Probar la experiencia autenticada solo con una cuenta autorizada.
+5. No fusionar ni promover a Producción de forma automática.
 
-**Criterio de salida:** CI verde en el commit exacto que se va a publicar y una vista previa nueva compilada desde ese mismo código.
+**Criterio de salida:** CI verde en el commit exacto; Preview READY desde el mismo código; revisión de cambios y autorización de release.
 
-### Fase B — Dejar el catálogo publicable
+### Fase B — Corregir sincronización y catálogo
 
-1. Separar visualmente títulos reproducibles, enlaces externos, próximos y pendientes.
-2. Verificar cada fuente audiovisual y su disponibilidad real; no basta con que el enlace responda o use HTTPS.
-3. Confirmar licencia, autorización comercial, territorio, atribución y condiciones de cada película, episodio, imagen, pista de audio y subtítulo.
-4. Mantener desactivada la reproducción interna cuando falte una prueba o autorización.
-5. Corregir fichas incompletas y eliminar duplicados o registros sin información útil.
-6. Importar metadatos por lotes moderados. La importación LibriVox ahora usa lotes de 100 y una pausa entre lotes; el primer lote aún debe probarse en un entorno aislado antes de continuar.
-7. No activar Cron en Netlify en la primera publicación; primero hay que adaptar y medir los tiempos de ejecución.
+1. Verificar que la corrección LibriVox resuelve el HTTP 400 observado en el deployment antiguo, sin ejecutar importaciones reales contra la base de Producción.
+2. Mantener checkpoints y leases protegidos; no usar offsets manuales salvo recuperación explícita, autorizada y justificada.
+3. Distinguir títulos reproducibles, enlaces externos, próximos y pendientes.
+4. Verificar cada URL, disponibilidad, códec y reproducción completa en Android/desktop.
+5. Confirmar licencia, autorización comercial, territorio, atribución y condiciones de cada obra y sus componentes.
+6. Mantener desactivada la reproducción interna cuando falte evidencia o autorización.
+7. Importar metadatos por lotes moderados solo después de probar el proceso en un entorno aislado y revisar su efecto en los contadores.
 
 **Criterio de salida:** lista de títulos autorizados y reproducidos completamente en dispositivos reales; los demás siguen identificados como externos, próximos o pendientes.
 
 ### Fase C — Completar cuentas y administración
 
-1. Configurar el Site URL y los Redirect URLs exactos de Supabase para el hostname definitivo.
-2. Corregir/verificar la plantilla de confirmación de correo para que use el destino recibido y el token hash correctamente.
+1. En Supabase, autorizar el callback de Preview `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm**` en Authentication → URL Configuration → Additional Redirect URLs.
+2. Confirmar Site URL y callback del hostname definitivo antes de publicar.
 3. Probar registro, confirmación, inicio y cierre de sesión, recuperación y cambio de contraseña con una cuenta de prueba.
 4. Probar que una cuenta normal no pueda abrir el panel ni escribir en el catálogo.
-5. Probar con la cuenta administradora la edición de fichas y la importación manual.
+5. Probar con una cuenta administradora la edición de fichas y las operaciones de catálogo.
 6. Verificar que biblioteca y progreso de un usuario no sean visibles para otro.
+7. Confirmar un método de correo adecuado para registros públicos antes de lanzar. El SMTP predeterminado del plan Free no es suficiente para usuarios externos; no contratar un proveedor sin autorización y presupuesto.
 
 **Criterio de salida:** recorrido real completo de autenticación y control de acceso; no basta con que las páginas devuelvan HTTP 200.
 
-### Fase D — Preparar hosting y dominio
+### Fase D — Preparar Vercel y el dominio
 
-1. El propietario conecta GitHub a Netlify y autoriza solo el repositorio `Kingold`.
-2. Seleccionar el plan Free y no añadir complementos, upgrades, créditos automáticos ni servicios pagos.
-3. Crear el sitio desde `main`; conservar `netlify.toml`, Node.js 22 y `npm run build`.
-4. Antes del primer despliegue utilizable, configurar en Netlify las variables públicas de Supabase y la clave privada server-side correspondiente. Nunca copiar secretos al repositorio ni al chat.
-5. Fijar `NEXT_PUBLIC_SITE_URL` al hostname HTTPS asignado y configurar Supabase Auth con ese hostname.
-6. Ejecutar las pruebas de humo sobre la URL Netlify.
-7. Identificar el dominio propio que ya posee el propietario y conectarlo solo después de confirmar el hostname exacto, HTTPS y callbacks.
-8. Mantener Vercel como referencia de rollback hasta que Netlify pase todos los controles.
+1. Mantener el proyecto actual `noir-vault` en Vercel Hobby mientras siga dentro de los límites gratuitos.
+2. Conservar `git.deploymentEnabled: false`; los despliegues de validación se realizan de forma manual y controlada.
+3. Revisar las variables por ambiente sin mostrar ni copiar secretos al repositorio o al chat.
+4. Confirmar el dominio propio exacto que posee el propietario antes de modificar DNS.
+5. Configurar el dominio y HTTPS solo después de aprobar el release; después alinear Site URL, callbacks y `NEXT_PUBLIC_SITE_URL`.
+6. Mantener la implementación Production actual como rollback hasta que la nueva versión supere todos los controles.
 
-**Criterio de salida:** despliegue Netlify correcto, variables presentes, rutas y autenticación comprobadas y dominio HTTPS funcionando. Conectar GitHub por sí solo no significa que el sitio esté listo.
+**Criterio de salida:** deployment Production aprobado, variables correctas, rutas y autenticación comprobadas y dominio HTTPS funcionando.
 
 ### Fase E — Habilitar pagos solo en una etapa posterior
 
-1. Crear/confirmar una base Supabase aislada para pruebas sin afectar Production y sin incurrir en costes no autorizados.
+1. Crear/confirmar una base Supabase aislada para pruebas sin afectar Producción y sin incurrir en costes no autorizados.
 2. Probar Checkout, webhook firmado, duplicados, suscripción, cancelación y portal con Stripe Test.
 3. Revisar derechos comerciales del catálogo Premium, identidad del operador, impuestos, políticas y condiciones de alojamiento.
 4. Verificar que el control Premium proteja todas las rutas y medios, no solo el botón de pago.
@@ -102,52 +113,57 @@ NOIR VAULT se presentará como una plataforma de descubrimiento y reproducción 
 
 **Criterio de salida:** E2E en entorno aislado, elegibilidad Premium real, revisión legal/comercial y autorización explícita. Hasta entonces, Stripe Live, Mercado Pago y la venta de membresías permanecen apagados.
 
-## 4. Acciones externas que no puede completar el repositorio por sí solo
+## 4. Acciones externas que requieren al propietario
 
-Estas acciones requieren entrar en las cuentas del propietario; no se deben simular ni sustituir con cambios de código:
-
-- Autorizar Netlify desde GitHub para el repositorio `Kingold` y compartir el hostname que Netlify asigne.
-- Introducir las variables de entorno en el panel de Netlify sin exponer sus valores.
-- Ajustar Site URL, Redirect URLs y plantilla de correo en Supabase.
-- Facilitar el hostname exacto del dominio propio cuando llegue el momento de conectarlo.
-- Confirmar los datos reales del operador para las páginas legales y de contacto.
-- Completar las pruebas que requieren abrir el correo real, navegar como usuario normal/administrador y reproducir medios en Android.
+- Añadir y guardar el callback de Preview en el panel de Supabase.
+- Abrir desde Android el correo real de confirmación y completar las pruebas de cuenta normal y administrador.
+- Confirmar el hostname exacto del dominio propio cuando se autorice conectarlo.
+- Facilitar datos reales del operador para completar las páginas legales y de contacto.
+- Aprobar por separado cualquier pausa o modificación de Cron en Producción, fusión del PR, publicación Production o cambio DNS.
+- Completar la verificación jurídica y técnica de cada medio antes de activar reproducción comercial.
 
 No enviar claves, contraseñas, códigos de autenticación ni secretos por el chat o en capturas.
 
-## 5. Cambios que quedan expresamente bloqueados
+## 5. Cambios expresamente bloqueados hasta autorización
 
-- No activar Stripe Live ni Mercado Pago.
-- No fusionar la PR #35 de Mercado Pago: la rama está divergente de `main` y requiere reconciliación y revisión independiente.
-- No usar la base de producción para ensayar webhooks, migraciones o importaciones de prueba.
-- No desplegar ni cambiar DNS sobre la producción heredada de Vercel.
-- No habilitar importaciones programadas en Netlify antes de adaptar y probar sus límites.
-- No alojar archivos de películas/episodios en Netlify ni asumir que funciona como CDN de streaming.
-- No anunciar una biblioteca Premium ni vender acceso a material sin derechos verificados.
+- No fusionar PR #56 ni PR #57 automáticamente.
+- No promover Preview a Production ni cambiar el alias productivo.
+- No modificar DNS ni dominio personalizado.
+- No pausar ni cambiar los Cron activos sin una decisión explícita sobre sus efectos.
+- No ejecutar importaciones manuales ni pruebas de escritura sobre el catálogo de Producción.
+- No desactivar SSO en Preview ni la confirmación de email de Supabase.
+- No activar Stripe Live, Mercado Pago ni cobros.
+- No contratar SMTP, almacenamiento, hosting, CDN, planes, créditos o servicios de pago.
+- No anunciar biblioteca Premium ni vender acceso a material sin derechos verificados.
+- No alojar archivos de películas/episodios en Vercel ni asumir que el hosting es un CDN de streaming.
 
 ## 6. Lista de cierre de publicación
 
+- [ ] PR #56 revisada, fusionada con aprobación expresa y sin observaciones críticas.
 - [ ] CI verde en el commit exacto de release.
-- [ ] Vista previa nueva desde ese mismo commit.
-- [ ] Netlify conectado desde la cuenta del propietario en plan Free.
-- [ ] Variables de entorno configuradas de forma segura.
-- [ ] Site URL, callbacks y correo de Supabase probados.
-- [ ] Home, navegación, búsqueda, filtros y fichas comprobados.
-- [ ] Panel y permisos probados con cuentas distintas.
-- [ ] Biblioteca y progreso aislados por usuario.
-- [ ] Reproducción completa validada en Android y escritorio para cada fuente habilitada.
-- [ ] Derechos y atribuciones revisados para cada contenido habilitado.
+- [ ] Preview nueva compilada desde el mismo commit.
+- [ ] Callback y correo de Supabase probados desde Android.
+- [ ] Cuenta normal y cuenta administradora probadas; RLS y biblioteca aislada verificadas.
+- [ ] Portada, navegación, búsqueda, filtros y ficha individual comprobados.
+- [ ] Reproductor probado de principio a fin en Android y escritorio para cada proveedor habilitado.
+- [ ] Audio Latino anunciado solo cuando exista una pista directa y verificada.
+- [ ] Derechos, licencias, atribuciones y territorio comprobados para cada contenido habilitado en Colombia.
 - [ ] Políticas, términos, aviso legal y contacto completados con información real.
 - [ ] Dominio HTTPS y metadatos canónicos verificados.
+- [ ] Despliegue Production aprobado y rollback identificado.
 - [ ] Stripe Live y cobros siguen apagados hasta una decisión posterior.
 
 ## 7. Definición de “lista para subir”
 
-NOIR VAULT estará **lista para subir** cuando todos los puntos de la sección 6 estén comprobados para el mismo commit y el mismo hostname. Mientras falte la conexión de Netlify, la configuración privada de Supabase o las pruebas reales de correo y reproducción, el estado correcto es **preparada para publicación, pendiente de validación externa**, no “publicada” ni “terminada”.
+NOIR VAULT estará lista para subir cuando todos los puntos de la sección 6 estén comprobados para el mismo commit y el mismo hostname. Mientras falten pruebas reales de correo y reproducción, derechos territoriales, datos legales o aprobación de Producción, el estado correcto es **en preparación**, no “publicada” ni “terminada”.
 
 **Restricción económica:** mantener el proyecto en cero gastos nuevos. No comprar planes, dominios, créditos, almacenamiento multimedia ni servicios adicionales. Si un paso requiere dinero, detenerlo y dejarlo documentado hasta que haya ingresos y autorización.
 
+---
 
+# Historial de validaciones y cambios previos
+
+Las siguientes entradas conservan el historial del trabajo. Sus cifras, versiones y estados son los que se observaron en las fechas indicadas; cuando contradigan el bloque de estado vigente del inicio, prevalece el estado vigente.
 ## Refuerzo del importador LibriVox — 2 de diciembre de 2026
 
 - PR #56: https://github.com/cruzgalindocamiloandres574-droid/Kingold/pull/56
@@ -208,3 +224,479 @@ Consulta de solo lectura a `GET /api/catalog` con `playback=internal` en la vist
 - Repetición independiente de la suite LibriVox en Node.js 22: **7 pruebas aprobadas, 0 fallidas**.
 - Se volvió a consultar el deployment de staging: sigue `READY` y corresponde exactamente al head SHA de la PR. La consulta de errores de ejecución de Vercel para la última hora no encontró errores.
 - La PR #56 permanece abierta y sin fusionar hasta disponer de CI verificable. Producción, DNS, secretos, base de datos productiva y pagos permanecen sin cambios.
+
+
+## Revisión de Supabase Auth y RLS — 2 de diciembre de 2026
+
+- El proyecto conectado está `ACTIVE_HEALTHY`, se creó el 23 de noviembre de 2026, está en región `us-west-2`, usa PostgreSQL 17.12.0.000 y pertenece a una organización con plan `free`.
+- Supabase publicó el 3 de junio de 2026 una restricción: los proyectos Free nuevos que usan el SMTP predeterminado no pueden personalizar plantillas Auth. Este proyecto fue creado después de esa fecha. Por tanto, la instrucción anterior de cambiar la plantilla `Confirm signup` no es aplicable mientras permanezca el SMTP predeterminado.
+- La ruta de callback existente admite el enlace estándar de Supabase/PKCE (`code`) y el flujo diferido (`token_hash`). El último solo puede usarse cuando el propietario configura un SMTP propio y puede editar la plantilla. Se actualizó `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md` para explicar las dos rutas y no pedir una acción imposible en el SMTP predeterminado Free.
+- El mensaje del login ahora recomienda intentar iniciar sesión cuando un enlace no se puede verificar o ya fue usado; solo si la cuenta sigue sin confirmar debe solicitarse otro correo.
+- El propietario todavía debe fijar el Site URL y Redirect URLs del hostname HTTPS definitivo. No se ha cambiado el panel de Auth ni se ha configurado un SMTP externo.
+- Auditoría de solo lectura: las 7 tablas públicas revisadas tienen RLS activado. Las políticas de `movies` aplican restricciones RLS de tipo `RESTRICTIVE` para exigir base y evidencia de derechos comerciales a material con medios para usuarios anónimos y autenticados (con excepción del administrador). Biblioteca, progreso y perfil tienen condiciones de propiedad por `auth.uid()`; no se modificó ninguna política ni grant.
+- Supabase Advisors: una advertencia de seguridad por protección contra contraseñas filtradas desactivada y cuatro avisos informativos de índices no usados. No se modificó la configuración ni se eliminaron índices; revisar la disponibilidad de la protección sin comprar un plan.
+- Las tablas consultadas y el catálogo siguen respondiendo por Data API. La comprobación de RLS es de configuración; no sustituye las pruebas de recorrido con dos cuentas reales distintas.
+
+## Correcciones adicionales de UX y documentación — 2 de diciembre de 2026
+
+- Se actualizó la guía de correo para distinguir el SMTP predeterminado Free del uso opcional de un SMTP propio. No se ha seleccionado ni conectado proveedor externo.
+- Se aclaró que la confirmación diferida mediante `token_hash` depende de una plantilla editable; con el SMTP predeterminado se conserva el enlace estándar `{{ .ConfirmationURL }}` y se debe probar el callback PKCE y el inicio de sesión.
+- El login ofrece una salida comprensible cuando un enlace fue consumido o venció: intentar iniciar sesión y pedir otro enlace solo si la cuenta continúa pendiente.
+- Cambios hechos en la rama de PR #56; falta desplegar y comprobar el nuevo head antes de considerar esta revisión cerrada.
+- La restricción económica continúa vigente: ningún SMTP de pago, ampliación Supabase, almacenamiento, upgrade, dominio o cobro se activa sin presupuesto y autorización explícita.
+
+
+## Revisión de CodeRabbit y tolerancia a registros LibriVox defectuosos — 2 de diciembre de 2026
+
+- CodeRabbit señaló que una entrada inválida individual dentro de una página de LibriVox podía detener la importación y dejar el cursor en el mismo offset. Se confirmó el caso y se corrigió en `lib/librivox-import-response.ts` y `app/api/catalog/sync/route.ts`.
+- La respuesta ahora conserva por separado los objetos de audiolibro válidos, el total bruto de entradas devueltas y la cantidad descartada por formato inválido.
+- El cursor `next_offset` y el indicador de fin de importación usan el total bruto recibido del proveedor; los registros válidos se procesan normalmente, mientras que nulos, primitivas y arrays defectuosos no bloquean los lotes posteriores.
+- La ruta también ignora autores malformados dentro de la ficha sin hacer fallar el lote.
+- JSON inválido, payload sin objeto raíz o `books` ausente/no-array continúan fallando de forma segura; no se confunden con una página final vacía.
+- Pruebas locales de la suite LibriVox con Node.js 22: **8/8 aprobadas**.
+- Vista de staging del código corregido: https://noir-vault-ozo435nla-cruzgalindocamiloandres574-8998.vercel.app, deployment `dpl_J8sfGKJboJ9qaGYk4uZSJ2YkczsG`, commit de código `4267329c05b10417b0b8d1b76fa9327feb09b913`, estado `READY`.
+- Build: Next.js compiló correctamente; lint y comprobación de tipos completados; **29/29 páginas** generadas y funciones serverless listas.
+- Smoke HTTP: home, login, registro y confirmación 200; catálogo general y películas 200; página 999 retorna lista vacía 200; GET de sincronización sin secreto 401; Checkout sigue cerrado 503 por falta de Supabase aislado.
+- La URL protegida de staging conserva SSO. La regla de ignorar builds automáticos de Git se restauró a `exit 0` tras crear la vista.
+- GitHub Actions aún no presenta una ejecución ni un estado de workflow asociado al head actualizado. El resultado de Vercel no se presenta como check de Actions.
+- No se ejecutó importación real de LibriVox ni se escribió en Supabase. No hubo cambios en Producción, DNS, secretos o pagos.
+
+## Cierre de revisión #56 — 3 de diciembre de 2026
+
+- Head de código validado: `c25e9771432aee758d04121c1d0323de23b338d6`.
+- GitHub Actions **NOIR VAULT CI #775** terminó en `success`: build y tipos, lint, guardia de Stripe de pruebas y todas las pruebas configuradas, incluida la suite LibriVox.
+- La guía de Supabase Auth ahora limita el SMTP predeterminado a pruebas controladas con direcciones de miembros del equipo. El registro público queda bloqueado hasta configurar y probar un método de correo apto para producción.
+- El importador LibriVox conserva el cursor cuando una respuesta JSON válida trae registros, pero ninguno produce una ficha importable. La excepción se lanza antes de actualizar `catalog_import_state`; un reintento autorizado vuelve al mismo offset. Una lista vacía real sigue cerrando el lote final.
+- Vercel staging: deployment `dpl_6vWbucpVEiJov2dED4mYj3UHGZKw`, estado `READY`, URL https://noir-vault-icxzcxpde-cruzgalindocamiloandres574-8998.vercel.app. Compilación de Next.js correcta, lint/tipos, 29/29 páginas y funciones serverless.
+- Smoke tests HTTP en staging: home, login, registro y confirmación 200; catálogo general y películas 200; página 999 vacía 200; GET LibriVox sin secreto 401; Checkout 503 fail-closed porque no hay backend aislado de pagos configurado.
+- `robots.txt` y `sitemap.xml` responden 200, pero siguen usando el host Vercel heredado. Corregirlos únicamente después de que el propietario conecte Netlify y confirme el hostname definitivo.
+- La URL de staging conserva SSO. Se restauró `commandForIgnoringBuildStep=exit 0` tras crear el deployment puntual.
+- No se ejecutó importación LibriVox, no se escribió en Supabase, no se probaron correos con destinatarios reales y no se hizo prueba de reproducción Android. No se cambiaron Producción, DNS, claves, pagos o datos.
+- La PR #56 continúa abierta y sin fusionar; las observaciones nuevas de CodeRabbit ya fueron tratadas, pero aún no se ha publicado una nueva revisión del bot sobre el último SHA.
+
+## Recuperación administrada del importador y callbacks de hosting — 3 de diciembre de 2026
+
+- Se añadió una recuperación explícita para las páginas LibriVox no vacías que no producen ninguna ficha importable. La respuesta HTTP 409 informa el offset bloqueado y el siguiente offset sugerido, sin escribir fichas ni avanzar el cursor.
+- El panel de administración muestra un botón independiente para saltar ese lote. Requiere confirmación explícita y envía el offset siguiente; el resto de lotes continúa desde allí.
+- El parámetro `offset` solo se acepta en una solicitud POST con sesión administradora verificada. Las llamadas de Cron/GET no pueden sobrescribir ni saltar el cursor. El offset debe ser un entero no negativo y seguro.
+- Se añadieron pruebas para offsets válidos, negativos, decimales, notación científica, valores inseguros y rechazo de llamadas no administrativas.
+- La primera CI (#780) detectó que el botón de importación normal pasaba el evento del clic a una función opcionalmente parametrizada. Se corrigió a `onClick={() => void syncAudiobooks()}`; el último commit de código es `7d1b6eaafc6a0c808455d5f6c1c59354d806b4cf`. CI #783 está en curso; no declarar el cambio aprobado hasta su resultado final.
+- Se corrigieron las guías de Netlify/Supabase para permitir ambos callbacks exactos en Redirect URLs: `/auth/confirm` (usado actualmente por registro y reenvío) y `/auth/callback` (ruta conservada para OAuth/compatibilidad). El hostname final se configurará cuando Netlify esté conectado.
+- Estas acciones solo modifican código y documentación en la rama de PR #56. No ejecutan importaciones, no escriben en Supabase, no cambian DNS, producción, secretos o pagos.
+
+## CI #784 y staging actualizado — 3 de diciembre de 2026
+
+- Commit validado: `13fc12d533f6c59e2dc874e431fbe2626451a680`.
+- GitHub Actions **NOIR VAULT CI #784** finalizó en `success`: instalación, build/TypeScript, ESLint y todas las suites configuradas, incluida la suite de recuperación LibriVox.
+- Vercel staging deployment: `dpl_DqaXz3N4kPWv27LQY6J7HVagJ1Qy`, estado `READY`, URL https://noir-vault-r27bc7pax-cruzgalindocamiloandres574-8998.vercel.app. Corresponde al SHA anterior y conserva SSO de Preview.
+- Build de staging: Next.js 15.5.29, compilación correcta, comprobación de tipos/lint y 29/29 páginas estáticas; funciones serverless creadas.
+- Smoke tests HTTP en esa vista: home, login, registro y confirmación 200; catálogo general 200 (352 fichas, 20 en la primera página); página 999 200 con 0 resultados; filtro de películas 200 (144 fichas, 20 en primera página).
+- Las rutas de importación LibriVox por GET sin secreto, con y sin parámetro `offset`, devuelven 401. Checkout sigue en 503 fail-closed porque no existe un entorno Supabase aislado de pagos configurado.
+- Logs de runtime Vercel filtrados por `error` y `fatal` durante los últimos 30 minutos: no se encontraron registros.
+- `robots.txt` y `sitemap.xml` responden 200, pero todavía contienen el hostname Vercel anterior `noir-vault-psi.vercel.app`. Se actualizarán únicamente después de que el propietario conecte Netlify y confirme el hostname final.
+- La recuperación de offset sigue limitada a POST con sesión administradora; Cron/GET no puede sobrescribir el cursor. No se ejecutó ninguna importación real ni se escribieron datos en Supabase.
+- No se realizaron pruebas reales de correo, OAuth, reproducción de medios, administrador en navegador Android ni dos cuentas distintas. Los smoke tests son HTTP y no demuestran hidratación JavaScript ni playback.
+- No se modificaron Producción, DNS, claves, configuración privada de Supabase, SMTP ni pagos. El proyecto Vercel mantiene la regla de builds automáticos ignorados restaurada a `exit 0` tras el despliegue puntual.
+
+## Deduplicación por título, CI #792 y staging actualizado — 3 de diciembre de 2026
+
+- Auditoría de solo lectura del esquema Supabase: `public.movies` tiene un índice único global `movies_title_unique_idx`; `catalog_source` no tiene índice único. Un registro con el mismo título de otra fuente podía hacer fallar un lote LibriVox y dejar su cursor sin avanzar.
+- Se incorporó `lib/catalog-import-dedupe.ts` con filtros específicos para ambas fuentes:
+  - LibriVox comprueba URL de origen y título ya existentes y elimina títulos/URLs repetidos en el lote antes de insertar.
+  - La inserción LibriVox usa `ON CONFLICT (title) DO NOTHING` y cuenta las filas realmente insertadas; las colisiones concurrentes no bloquean el cursor.
+  - Wikidata permite refrescar una ficha cuando el título pertenece al mismo QID, pero omite títulos que ya pertenecen a otra fuente/QID.
+- Se agregaron siete pruebas de deduplicación y un paso dedicado en GitHub Actions. La documentación de desarrollo incluye el comando `npm run test:catalog-import-dedupe`.
+- GitHub Actions **NOIR VAULT CI #792** terminó en `success` para el head `f2de675b3dd07ddf3c1931c7f810d05c6222212f`: build/TypeScript, ESLint y todas las suites, incluidas LibriVox y deduplicación por título.
+- Vercel staging actualizado: deployment `dpl_4rJaPixYcinFEuxZcVLzZ2qqh56L`, estado `READY`, URL https://noir-vault-lac3xzho1-cruzgalindocamiloandres574-8998.vercel.app; Next.js 15.5.29, 29/29 páginas y funciones serverless.
+- Smoke HTTP: home/login/registro/confirmación 200; catálogo general 352 fichas; películas 144 (3 con medios internos reconocidos, 16 externas); audiolibros 3, todos externos; filtro interno 175 y externo 51; página 999 vacía 200; GET LibriVox sin secreto 401; Checkout 503 fail-closed.
+- Runtime logs de Vercel filtrados por errores/fatales en los últimos 30 minutos: sin registros.
+- `robots.txt` y sitemap continúan usando el valor de `NEXT_PUBLIC_SITE_URL` configurado en este staging, el hostname Vercel heredado. Las rutas ya leen esa variable; definir el hostname correcto en Netlify resolverá la canonical sin editar código ni utilizar URLs temporales.
+- La protección SSO sigue activa en Preview. La regla de compilación automática ignorada por Git se restauró a `exit 0` después del despliegue puntual.
+- No se ejecutaron importaciones reales ni escrituras de base de datos. La consulta a índices, políticas y estructura fue solo lectura; no se alteraron políticas, índices, usuarios, datos, producción, DNS, secretos, SMTP o pagos.
+- La validación HTTP no incluye sesión real de administrador, confirmación de correo real, reproducción multimedia en Android ni pruebas con dos cuentas. El catálogo API y la CI no sustituyen esas pruebas.
+
+
+## Endurecimiento de Wikimedia Commons — CI #821
+
+- Se creó `lib/commons-image-response.ts` para validar la estructura de la respuesta, el título de archivo, el dominio y los campos de licencia/crédito.
+- Solo se acepta una miniatura HTTPS del hostname exacto `upload.wikimedia.org`, sin credenciales, puerto ni fragmento, y con ruta bajo `/wikipedia/`.
+- Se consideran únicamente etiquetas reconocidas de CC0, dominio público y CC BY / CC BY-SA. Etiquetas desconocidas o restrictivas se omiten; la aceptación automática de la etiqueta sigue sin ser una certificación de derechos territoriales o comerciales en Colombia.
+- `fetchCommonsImages` tiene timeout de 8 segundos y maneja fallos HTTP, timeout, JSON inválido y payload inesperado como ausencia opcional de póster. La importación Wikidata puede continuar con sus fichas de metadatos.
+- Se añadieron cinco pruebas automatizadas y el paso `test:commons-image-response` a GitHub Actions.
+- CI #821 finalizó en `success` para `dee72d56f3415a8ad741e72574c8423485358cca`: build, TypeScript, ESLint y las 13 suites pasaron.
+- No se ejecutó ninguna importación, no se escribió en Supabase, no se desplegó esta rama y no se fusionó la PR.
+
+
+## Correcciones de integridad y concurrencia — CI #845
+
+- `buildWikidataImageMetadata` conserva el póster, la licencia y el crédito actuales de una ficha con QID si el siguiente intento no obtiene una imagen nueva. Una imagen Commons validada sí puede reemplazarlos.
+- La atribución de Commons usa el campo personalizado `Attribution` cuando existe; en caso contrario conserva tanto `Artist` como `Credit`. Se añadieron pruebas.
+- `getLicenseUrl` devuelve la página general de licencias para etiquetas no reconocidas incluso cuando contienen una versión numérica; ya no deduce una licencia BY sin evidencia. Se añadió una prueba de regresión.
+- La recuperación de Wikidata requiere una sesión administradora por POST, el checkpoint esperado y un salto máximo de un lote. El destino sugerido se calcula con el tamaño bruto real de la página dañada, no con el tamaño máximo del lote.
+- La recuperación confirmada persiste el salto con compare-and-set antes de consultar la página siguiente; así se pueden recuperar páginas consecutivas sin dejar el checkpoint antiguo.
+- LibriVox aplica la misma transición confirmada, protege el contador con el total observado al inicio y conserva un checkpoint que no puede ser sobrescrito por un lote competidor.
+- Ambos importadores reclaman una reserva temporal en `catalog_import_state.updated_at`, con vencimiento de 90 segundos y liberación al finalizar. Esta estrategia reutiliza una columna existente y no requiere migración; queda pendiente verificarla con una prueba real en Supabase aislado, especialmente que ningún trigger modifique automáticamente ese campo.
+- El panel de administración expone la recuperación de lotes dañados de Wikidata con confirmación explícita. Se corrigió además el manejador del botón normal para que no pase el evento React a la función de sincronización.
+- Se añadieron tres comandos/suites: `test:wikidata-image-metadata`, `test:wikidata-import-offset` y `test:catalog-import-lock`. En total CI #845 ejecutó 16 suites, todas correctas.
+- La rama se alineó con el historial actual de `main`; la comparación muestra cero commits detrás. PR #56 queda abierta y no fusionada.
+- No se realizaron importaciones ni escrituras en Supabase; tampoco se desplegó el nuevo código ni se tocaron pagos, DNS, secretos o Producción.
+
+## Estado verificado de CI #846 y revisiones — 3 de diciembre de 2026
+
+- GitHub Actions **NOIR VAULT CI #846** terminó en `success` para el head `01928cb6fb104242752fd795afa0d1c91ee6a662`. El único job `validate` completó instalación, build/TypeScript, ESLint y las 16 suites configuradas: guardas Stripe de prueba, subtítulos, redirecciones Auth, allowlists multimedia, readiness Premium, importación LibriVox, deduplicación, respuestas Wikidata, validación de Commons, preservación de metadatos, recuperación de offsets, lease, autorización de sincronización, protección same-origin y enlaces de licencia.
+- Se contrastó el flujo de autenticación en registro, callback PKCE, confirmación diferida y recuperación de contraseña. El código mantiene la confirmación de token_hash tras una acción explícita del usuario y el intercambio PKCE en servidor. Esto es una revisión estática: no se enviaron correos ni se validó una sesión real de usuario.
+- Las siete conversaciones inline de revisión que permanecían abiertas se comprobaron frente al código/documentación de la rama y se marcaron resueltas: restricciones del SMTP predeterminado; patrones de redirect para dominio propio; preservación de metadatos ante fallos opcionales de Commons; recuperación de páginas consecutivas; compare-and-set del contador LibriVox; atribución Artist + Credit; y fallback de etiquetas de licencia desconocidas.
+- La PR #56 continúa **abierta y sin fusionar**. El head sigue siendo `01928cb6fb104242752fd795afa0d1c91ee6a662`; GitHub la marca integrable. La ejecución #846 valida este head. Esta actualización del plan es documental.
+- Siguen bloqueando el lanzamiento: conectar Netlify y conocer el hostname final; ajustar Site URL/Redirect URLs y `NEXT_PUBLIC_SITE_URL`; probar confirmación real con un correo del equipo; disponer de un método de correo apto para registro público; hacer pruebas E2E de dos cuentas, administración y reproducción en Android/escritorio; verificar derechos de cada contenido para Colombia; y probar el lease contra una base Supabase aislada y sus triggers.
+- No se han ejecutado importaciones, escrituras Supabase, cambios de producción/DNS/secretos/SMTP/pagos ni despliegues manuales. No se generó ningún gasto.
+
+## Hallazgo pendiente: filtros de pistas de audio — 3 de diciembre de 2026
+
+- Se comparó la detección de medios en la ruta de detalle por ID con los filtros y contadores de la consulta general del catálogo.
+- La ruta de detalle usa una comprobación sobre todas las entradas de `audio_tracks`; en cambio, los filtros PostgREST de `playback=internal`, `playback=external` y los contadores de resumen solo inspeccionan `audio_tracks[0].url`.
+- Consecuencia: una ficha cuyo primer elemento no sea reproducible, pero que tenga una pista posterior válida, puede aparecer como no interna o quedar fuera del filtro interno aunque la ficha individual sí la considere reproducible. Los contadores también pueden diferir de la elegibilidad de la ficha individual.
+- No se aplicó una corrección parcial mediante índices fijos: eso solo cubriría una cantidad arbitraria de pistas y seguiría fallando para arrays más largos. Tampoco se relajó el filtro a cualquier `audio_tracks` no nulo, porque podría clasificar URLs inválidas como reproducibles.
+- Corrección completa pendiente: una consulta que evalúe de forma segura todas las pistas y mantenga conteos/paginación coherentes, idealmente mediante una función SQL/RPC revisada y probada en Supabase aislado. No crear ni aplicar migraciones en producción.
+- La ruta de catálogo general no forma parte de los archivos modificados por PR #56; el hallazgo es una auditoría adicional y no está cubierto por CI #846.
+- Estado verificado en la revisión más reciente: PR #56 sigue abierta y sin fusionar; la comparación con `main` confirma cero commits detrás. Se omite el número de commits por delante porque cambia con cada actualización documental. CI #846 valida un head de código anterior; no se afirma una ejecución #847.
+- No se ejecutaron consultas de escritura, importaciones, migraciones, despliegues ni cambios de producción, Supabase, DNS o pagos.
+
+
+## Hallazgo adicional: historial de esquema incompleto — 3 de diciembre de 2026
+
+- Se revisó el archivo `supabase/schema.sql` y el conjunto completo de 33 archivos SQL bajo `supabase/migrations` de esta rama.
+- Ninguna migración declara la creación de las columnas `audio_tracks`, `subtitle_tracks`, `audio_languages` y `has_latin_spanish`. Sin embargo, la API de catálogo las incluye en su `SELECT`, el panel las consulta/escribe y migraciones de derechos posteriores hacen referencia directa a `audio_tracks`.
+- La primera referencia en políticas aparece en `20261128161225_require_explicit_commercial_rights_for_playback.sql`; otras migraciones posteriores también dependen de esa columna. Por tanto, una instalación nueva basada exclusivamente en los archivos versionados podría fallar al aplicar esa migración si las columnas no se crearon por otro medio.
+- `supabase/schema.sql` es solo una línea base mínima de tablas y políticas; no sustituye las migraciones posteriores ni contiene esos campos.
+- Esta comprobación es del repositorio, no del esquema alojado. La herramienta de Supabase denegó la lectura de metadatos por permisos; no se puede afirmar que la base actual carezca de las columnas. Tampoco se ejecutó SQL.
+- Trabajo pendiente: preparar una migración aditiva situada antes de la primera migración que dependa de esos campos, verificar compatibilidad con los tipos reales y probar desde una base limpia/aislada. No modificar migraciones ya aplicadas en la base compartida ni aplicar DDL a Producción.
+- El workflow `.github/workflows/ci.yml` ejecuta Node.js, instalación npm, build/TypeScript, ESLint y suites JavaScript; no inicia PostgreSQL ni aplica/valida las migraciones SQL. Por ello, la integridad de la cadena de migraciones no queda cubierta por CI #846.
+- La corrección de filtros de audio debe cubrir cualquier pista del array, validar la URL según el mismo criterio que el reproductor y mantener consistentes los filtros interno/externo y sus contadores. La opción preferida debe respetar RLS; cualquier función SQL/RPC deberá ejecutarse como invocador salvo una justificación de seguridad revisada.
+- No se hicieron importaciones, escrituras o migraciones en Supabase; no hubo cambios de datos, políticas, DNS, secretos, SMTP, pagos, despliegues ni gastos.
+
+- La actualización de este registro solo modifica Markdown, ruta que CI excluye expresamente; no se espera una nueva ejecución de GitHub Actions para este commit documental. La última CI aprobada que se puede citar sigue siendo #846 para el head de código anterior.
+
+
+## Validación de pistas de audio compartida — CI #852 — 3 de diciembre de 2026
+
+- Se extrajeron `getSafeAudioTrackUrl()` y `hasSafeAudioTrack()` en `lib/safe-media-url.ts`. Ambas funciones tratan el contenido de `audio_tracks` como entrada no confiable y aceptan una ficha solo cuando alguna pista contiene una URL directa compatible con el reproductor: HTTPS, sin credenciales/puerto/fragmento, longitud acotada y extensión de audio presente en el path.
+- La ruta de detalle por ID y el panel de administración ahora reutilizan esa validación. Se evita mantener dos implementaciones distintas de la regla que decide si una pista es reproducible.
+- Se añadió una prueba con varias entradas inválidas al principio del array y una pista válida posterior, además de pruebas para arrays no válidos y URLs inseguras.
+- **GitHub Actions NOIR VAULT CI #852 — SUCCESS** para el commit `aae41d5a3c37574c85121997a1fa538499e3957d`: instalación, build/TypeScript, ESLint y las 16 suites automatizadas pasaron.
+- Esta mejora no corrige todavía el filtro general `playback=internal/external` ni todos los contadores de resumen de `app/api/catalog/route.ts`; siguen inspeccionando solo `audio_tracks[0].url`. No se presenta como cierre del hallazgo.
+- Diseño técnico para la siguiente corrección: PostgREST admite filtros horizontales sobre campos calculados de una tabla mediante una función PostgreSQL que recibe el tipo compuesto de la fila. La función podría examinar todas las pistas sin devolver ni exponer su contenido en el catálogo. Antes de modificar el endpoint hay que crear y probar esa función en una migración versionada, verificar permisos/RLS y comprobar que los mismos filtros y contadores mantienen la semántica actual.
+- El historial versionado sigue sin declarar la creación de `audio_tracks`, `subtitle_tracks`, `audio_languages` y `has_latin_spanish`. La lectura del esquema real y del historial remoto de migraciones de Supabase continúa denegada por permisos. No se ha añadido ni aplicado una migración porque no se puede validar que los tipos reales coincidan, ni probar el orden de migraciones en un proyecto aislado sin incurrir en costes.
+- Estado: PR #56 abierta, sin fusionar; el commit de código `aae41d5` tiene CI #852 aprobada. Esta anotación documental posterior no altera el código validado. No se ejecutaron consultas de escritura, migraciones, importaciones, despliegues, cambios de DNS/secretos/SMTP/pagos ni gastos.
+
+
+## Corrección de filtros globales y prueba PostgreSQL — CI #861 — 3 de diciembre de 2026
+
+- Se añadió `supabase/migrations/20261128161224_add_audio_track_columns_and_playable_filter.sql`, ordenada inmediatamente antes de la primera migración versionada que referencia `audio_tracks` (`20261128161225`). Añade, si faltan, `audio_tracks jsonb`, `subtitle_tracks jsonb`, `audio_languages text[]` y `has_latin_spanish boolean`, con valores predeterminados vacíos/false. Un bloque de validación hace fallar la migración cuando una columna preexistente tiene un tipo incompatible, en lugar de ignorar silenciosamente el contrato.
+- La misma migración crea `public.has_playable_audio_track(public.movies)` como campo calculado PostgREST. Recibe el registro completo sin parámetro nombrado, devuelve solo un booleano, recorre todas las pistas del array y acepta únicamente URLs HTTPS con host DNS, ruta terminada en una extensión de audio compatible, sin credenciales, puerto, fragmento, espacios ni longitud excesiva. Es `SECURITY INVOKER`; no usa `SECURITY DEFINER` ni hace consultas que eviten RLS. Se concede EXECUTE a `anon` y `authenticated` para poder filtrar filas visibles por sus permisos.
+- `app/api/catalog/route.ts` ya usa ese campo en los filtros de reproducción interna y externa y en los contadores de medios integrados/embeds/enlaces externos. Se eliminaron las doce comprobaciones limitadas a `audio_tracks[0].url`. La ruta de detalle y el panel de administración mantienen el validador TypeScript compartido añadido antes.
+- Se creó `scripts/test-catalog-audio-filter.sh` y se añadió PostgreSQL 17 como servicio temporal del workflow. El paso crea una tabla desechable, ejecuta la migración real y verifica filas con múltiples pistas, primera inválida/segunda válida, query strings, URLs HTTP, credenciales, puertos, fragmentos, rutas ambiguas, arrays vacíos, defaults y un valor compuesto con pista nula. No se conecta a Supabase.
+- **GitHub Actions NOIR VAULT CI #861 — SUCCESS** para el commit `389b676298b41463e2b9081edc2637b131d556f2`: build/TypeScript, prueba de migración y filtro en PostgreSQL 17, ESLint y las 16 suites JavaScript completaron correctamente.
+- Documentación técnica consultada: PostgREST admite campos calculados como funciones de un único argumento de tipo compuesto, permite filtrar horizontalmente por ellos y recomienda dejar el argumento sin nombre para que no se exponga como un endpoint RPC separado. Referencia: https://docs.postgrest.org/en/v16/references/api/computed_fields.html
+- **Bloqueo antes de cualquier aplicación remota:** la migración tiene una versión anterior a `20261128161225`, porque debe crear las columnas antes de que esa política las consulte en instalaciones limpias. La conexión actual no permite leer el historial de migraciones de Supabase. Antes de aplicar, hay que obtener el historial remoto y comprobar si esa versión antigua falta y si la plataforma permite incorporarla sin reparación/reordenamiento. No aplicar a Producción a ciegas. Si el historial remoto ya pasó esa versión, preparar una estrategia de reconciliación explícita antes de cualquier despliegue.
+- El patrón de host de la función es deliberadamente conservador (nombres DNS) y puede excluir algún formato que el parser WHATWG de JavaScript admita, como ciertos hosts IP o Unicode sin convertir. Es una limitación de elegibilidad/contadores, no una autorización de derechos. Cualquier ampliación requiere tests paralelos en JavaScript y PostgreSQL.
+- Estado al cierre de esta revisión: PR #56 abierta y sin fusionar; GitHub la marca integrable y la rama está 0 commits detrás de `main`. CI #861 valida el código y la migración en Postgres temporal. No se aplicó esta migración en Supabase, no se desplegó, no se ejecutaron importaciones ni se tocaron datos, políticas, DNS, secretos, SMTP o pagos. Sin gastos.
+
+## Integración HTTP del filtro de audio calculado — CI #864 — 3 de diciembre de 2026
+
+- Se añadió `scripts/test-postgrest-catalog-audio-filter.sh` y el comando `npm run test:postgrest-catalog-audio-filter`.
+- La prueba arranca PostgREST `postgrest/postgrest:v16.6` como contenedor temporal en la misma runner de CI y se conecta exclusivamente al PostgreSQL 17 desechable. No usa la URL, credenciales ni datos de Supabase.
+- Comprueba por HTTP que el campo calculado se puede filtrar aunque no forme parte del `select`; valida resultados para `has_playable_audio_track=eq.true`, `eq.false` y una expresión `or=(has_playable_audio_track.eq.true,id.eq.2)`.
+- La prueba confirma el contrato HTTP de PostgREST para la versión fijada en CI; no prueba todavía la versión ni el comportamiento del proyecto Supabase remoto. Esa validación seguirá pendiente hasta que se pueda desplegar de forma controlada en un entorno aislado y comprobar el historial real de migraciones.
+- **GitHub Actions NOIR VAULT CI #864 — SUCCESS** para el commit `c18ed46941a598838c4200837c44642d9692db6d`: instalación, build/TypeScript, migración y filtro SQL en PostgreSQL 17, integración HTTP de PostgREST, ESLint y todas las pruebas automatizadas finalizaron correctamente.
+- Se mantienen los bloqueos anteriores: no se conoce el historial remoto de migraciones; la migración `20261128161224` debe conciliarse antes de cualquier aplicación. No se aplicó nada a Supabase. No se desplegó ni se fusionó el PR. No hubo cambios en DNS, secretos, SMTP, pagos ni gasto.
+
+## Compatibilidad de migraciones iniciales — CI #869 — 3 de diciembre de 2026
+
+La revisión del orden lexicográfico encontró que la migración histórica `002_subscriptions.sql` crea `public.subscriptions` antes de la migración inicial con timestamp. Se corrigió la migración inicial para tolerar esa tabla preexistente y retirar la política de lectura antigua antes de establecer la política canónica.
+
+También se detectó que `20261124012629_create_subscriptions_table.sql` usaba `CREATE TABLE IF NOT EXISTS` con una columna `updated_at` nueva; esa instrucción no añade columnas cuando la tabla ya existe. Ahora la migración reconcilia explícitamente la columna mediante `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.
+
+La prueba `scripts/test-initial-migration-order.sh` ejecuta en una base PostgreSQL temporal el orden real de las seis primeras migraciones relacionadas con la estructura/catálogo/suscripciones. Verifica las ocho columnas esperadas de suscripciones, `updated_at NOT NULL DEFAULT now()`, RLS habilitado, política canónica, retirada del índice sustituido y presencia del índice de progreso.
+
+**GitHub Actions NOIR VAULT CI #869 — SUCCESS** para el head `c1f658469fd199b0ae24462bcbf4990441738fd2`: build/TypeScript, prueba ampliada de migraciones, prueba SQL del filtro de audio, integración HTTP PostgREST, ESLint y todas las suites automatizadas pasaron. La base fue temporal de CI; no se conectó al proyecto Supabase.
+
+**Pendiente remoto:** el acceso de lectura al historial de migraciones de Supabase continúa denegado por permisos. Por tanto, aún no se sabe si el proyecto remoto ya aplicó alguna de estas versiones o si requiere reconciliación del ledger. No aplicar migraciones remotas ni ejecutar un push de esquema hasta confirmar ese historial. No hubo despliegue, fusión, escrituras de producción, cambios de DNS/secrets/SMTP/pagos ni gastos.
+
+## Cadena SQL completa y tabla de checkpoints faltante — CI #872 — 3 de diciembre de 2026
+
+La auditoría encontró que el repositorio concedía permisos y definía políticas para `public.catalog_import_state` en `20261125021940_secure_catalog_import_admin_policies.sql`, pero no contenía la migración de creación de la tabla. En la primera corrección se propuso `20261125021939_create_catalog_import_state.sql`; esa variante quedó supersedida por la estrategia forward-only documentada más abajo, para evitar una migración nueva fechada antes de una versión ya existente.
+
+La tabla crea un checkpoint por proveedor (`source` PK, `next_offset`, `completed`, `total_imported`, `updated_at` nullable para representar ausencia de lease), activa RLS, retira permisos de `anon` y roles de navegador, y concede a `service_role` solo SELECT/INSERT/UPDATE/DELETE. La migración inmediatamente posterior conserva la lectura/actualización administrativa mediante sus grants y políticas RLS existentes.
+
+Se amplió `scripts/test-initial-migration-order.sh` para ejecutar **todos** los archivos `*.sql` de `supabase/migrations` en orden lexicográfico, en una base temporal PostgreSQL 17. Las comprobaciones finales abarcan:
+- Las 15 columnas de suscripciones, incluidos los campos Mercado Pago y cancelación; `updated_at` con NOT NULL/default; RLS y política propia.
+- La tabla de checkpoints, sus cinco columnas, RLS y las dos políticas admin; acceso denegado a `anon`, permisos de SELECT/UPDATE para `authenticated` y privilegios server-only para `service_role`.
+- Checkout attempts/attempt_id y RLS; biblioteca de usuario y RLS.
+- Campos de audio y función calculada; política final de derechos comerciales; índices y privilegios limitados del webhook sobre `profiles.id`.
+
+**GitHub Actions NOIR VAULT CI #872 — SUCCESS** para `5b3d98668768afa9ff603440308103b91853d23d`: la cadena SQL completa se ejecutó sin errores, y pasaron build/TypeScript, pruebas de PostgreSQL y PostgREST, ESLint y las demás suites automatizadas. Se usó solo PostgreSQL desechable de CI; no se conectó a Supabase.
+
+**Bloqueo remoto intacto en esa iteración:** el historial real de migraciones de Supabase no se podía leer. Esa migración fechada fue retirada y sustituida posteriormente por el marcador compatible y la reparación forward-only descritos abajo. No se aplicó nada a Supabase ni se desplegó.
+
+## Reordenamiento seguro de migraciones — validado en CI #878 — 3 de diciembre de 2026
+
+Se corrigió la estrategia anterior para no depender de una migración nueva fechada antes de una versión ya existente:
+- `20261125021939_create_catalog_import_state.sql` queda como marcador sin cambios (`SELECT 1`) para conservar compatibilidad si algún entorno hubiera registrado esa versión.
+- La creación inicial de `catalog_import_state`, RLS y las políticas administrativas quedan integradas en `20261125021940_secure_catalog_import_admin_policies.sql`, antes de sus grants/policies.
+- Se añade `20261203160000_reconcile_catalog_import_state.sql` como migración hacia adelante. Usa `CREATE TABLE IF NOT EXISTS`, completa columnas ausentes con defaults, valida tipos/datos existentes, no borra checkpoints, restablece RLS/grants/policies y rechaza con error claro los estados incompatibles. Se ejecutará al final de la cadena normal.
+- La prueba completa ahora incluye dos escenarios extra: tabla ausente (la reparación la crea) y tabla antigua/incompleta con un cursor existente (la reparación conserva offset, total y timestamp). Ejecuta la reparación dos veces para comprobar idempotencia.
+
+Esta estrategia aborda ambos escenarios sin reescribir el ledger remoto: instalación nueva (la tabla se crea antes de la política) y proyecto existente donde la versión antigua pudo estar registrada (se usa la nueva versión posterior). Aún debe leerse el ledger remoto para confirmar qué archivos ya figuran aplicados. No ejecutar ningún cambio remoto ni despliegue hasta esa comprobación.
+
+**Sin cambios remotos:** no se aplicaron migraciones, no se escribieron datos, no se tocó Producción, DNS, secretos, SMTP ni pagos. Gasto: $0.
+
+### Resultado de la reconciliación forward-only — CI #878 SUCCESS — 3 de diciembre de 2026
+
+La corrección de orden y su migración futura pasaron GitHub Actions **NOIR VAULT CI #878** para el árbol `c4019a8775fab6d9f12ad4fa58363f9d442c97cc`.
+
+- Se aplicaron todas las migraciones versionadas en orden lexicográfico sobre PostgreSQL 17 temporal.
+- Se comprobó la ruta de instalación inicial donde `20261125021940` crea la tabla antes de sus políticas.
+- Se eliminó y reconstruyó la tabla con `20261203160000` para simular una base donde la migración antigua ya figura aplicada pero falta el objeto.
+- Se probó una tabla parcial preexistente con `source` y checkpoints: la migración futura la completó, preservó el offset `42`, el total `7` y el timestamp original, y se ejecutó dos veces sin fallar.
+- Pasaron build/TypeScript, SQL de audio, HTTP PostgREST, ESLint y todas las suites automatizadas.
+
+La migración `20261125021939` quedó como marcador inocuo para compatibilidad de historial. La reparación activa es `20261203160000`, ordenada después de las migraciones existentes.
+
+**Pendiente externo:** el ledger real de Supabase sigue bloqueado por permisos de lectura. La cadena y los escenarios de reconciliación están probados en PostgreSQL temporal, pero no confirman qué versiones figuran en el proyecto remoto. No se aplicó la reparación a Supabase, no se ejecutó `db push` ni `migration repair`, no se desplegó ni fusionó y no hubo gasto.
+
+## Diagnóstico real del proyecto Supabase y correcciones exactas — 3 de diciembre de 2026
+
+Se corrigió el identificador de proyecto utilizado por la conexión: el ref verificado en Supabase es `ptnmewclkvgbzfrlvdow` (la referencia previa contenía caracteres intercambiados). El proyecto está `ACTIVE_HEALTHY`, en `us-west-2`, PostgreSQL `17.12.0.000`.
+
+Las consultas de solo lectura confirman:
+- El ledger remoto registra `20261125021940` y `20261128161225`, pero **no** `20261128161224`. La última migración del historial es `20261201213157`.
+- Las cuatro columnas de audio existen con sus tipos correctos, pero `public.has_playable_audio_track(public.movies)` no existe. Por eso el filtro del catálogo que depende de ese campo calculado todavía no está disponible en el remoto.
+- `public.catalog_import_state` existe, tiene RLS activado, PK por `source`, dos registros y las dos políticas de administrador. Sus `next_offset` y `total_imported` son `integer/int4`, no `bigint/int8`; sus datos actuales se preservan y los tipos se ampliarán de forma lossless.
+- `anon` no tiene permisos en la tabla; `authenticated` tiene SELECT/UPDATE limitado por RLS; el `service_role` remoto aún tiene privilegios heredados `TRUNCATE`, `REFERENCES` y `TRIGGER`, además de los permisos del importador.
+
+Se prepararon dos migraciones forward-only posteriores al historial remoto:
+1. `20261203160000_reconcile_catalog_import_state.sql`: completa/valida la tabla sin borrar filas, convierte los dos contadores de int4 a bigint, conserva el PK/checks y los checkpoints, restablece las políticas y quita privilegios sobrantes de `service_role`.
+2. `20261203161000_reconcile_audio_playable_computed_field.sql`: verifica o completa las columnas de audio existentes y crea la función calculada que falta, con `SECURITY INVOKER`, permisos para roles API y recarga del schema PostgREST.
+
+Las migraciones omitidas `20261128161224` y el marcador de compatibilidad `20261125021939` no se van a forzar por detrás de la historia remota. Las nuevas migraciones incorporan su resultado funcional en versiones posteriores y el ledger se reconciliará únicamente después de verificar la aplicación controlada.
+
+**Estado de cambios remotos:** hasta este punto solo se ejecutaron consultas SELECT/introspección; no se aplicó ninguna migración, no se actualizaron filas ni permisos. Los dos checkpoints del importador se mantienen intactos. La cadena local y las pruebas de recuperación están en CI; todavía no se ha desplegado el PR.
+
+## Estado real de Supabase y avisos de seguridad — lectura del 3 de diciembre de 2026
+
+Proyecto verificado: `ptnmewclkvgbzfrlvdow`, `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.000`. Se consultaron el ledger, el esquema, las políticas, privilegios y el informe de seguridad usando operaciones de lectura.
+
+- Ledger remoto: `20261125021940` y `20261128161225` constan aplicadas; `20261128161224` no consta, aunque las cuatro columnas de audio ya existen. `public.has_playable_audio_track(public.movies)` no existe. La migración nueva `20261203161000` restaura la función sin ejecutar primero una versión histórica ausente.
+- `catalog_import_state`: dos filas reales, PK `source`, RLS activado y políticas admin. Los campos `next_offset` y `total_imported` están en `integer/int4`; la nueva reparación los convierte a `bigint` con cast explícito y conserva los valores. También revoca los privilegios heredados `TRUNCATE`, `REFERENCES` y `TRIGGER` del rol `service_role`, manteniendo SELECT/INSERT/UPDATE/DELETE. Se conserva el acceso de administrador limitado por RLS.
+- Informe de seguridad Supabase: aviso `auth_leaked_password_protection` — protección de contraseñas filtradas desactivada. Se deja pendiente porque cambiar configuración de Auth requiere autorización explícita.
+- Informe de rendimiento: cuatro índices aparecen como no usados (`movies_audio_languages_idx`, `movies_catalog_genre_idx`, `movies_catalog_language_idx`, `user_library_movie_id_idx`). No se eliminan: el sitio nuevo aún no tiene carga real suficiente y no hay evidencia para considerar seguros esos borrados.
+
+La consulta del ledger confirmó la ruta de migraciones forward-only. **No se ejecutó ninguna escritura en el proyecto remoto**; no se aplicaron migraciones ni se modificó Auth/RLS/datos. Los dos checkpoints se mantienen intactos.
+
+## Catálogo real y preparación de reproducción — lectura del 3 de diciembre de 2026
+
+La lectura agregada del proyecto remoto encontró **385 fichas**:
+- Películas: 151
+- Cortos: 136
+- Documentales: 49
+- Anime: 23
+- Series: 13
+- Podcasts: 6
+- Audiolibros: 3
+- Manga: 2
+- Conciertos: 2
+
+Hay 381 fichas publicadas y 254 marcadas como disponibles. Se detectaron 185 con `video_url`, 184 con `fallback_video_url`, 20 con embed externo y 63 marcadas como enlace externo únicamente. No hay ninguna con `audio_url` ni con `audio_tracks`; por tanto, la reproducción directa de audio no está configurada todavía. No hay fichas marcadas `requires_premium=true`.
+
+De las fichas disponibles con algún medio, 175 satisfacen la expresión estructurada de evidencia comercial usada por las políticas actuales (bandera de permiso, fundamento, base de licencia y URL HTTPS de evidencia). Esto **no constituye una auditoría jurídica** de los documentos fuente, del titular, de la traducción, de la grabación ni de los derechos territoriales en Colombia. No habilitar reproducción de ninguna obra por ese recuento agregado solamente.
+
+La función calculada ausente es una de las causas de que el filtro API no pueda evaluar correctamente pistas de audio. La migración `20261203161000` la restaura; los medios de vídeo existentes y sus derechos siguen sujetos a validación individual.
+
+
+## Método final de reconciliación del historial — CLI v3
+
+Se confirma en la documentación vigente que `supabase db push --include-all` aplica las migraciones locales que falten en el historial remoto, incluyendo versiones anteriores a la última registrada. Por eso, en vez de insertar filas manualmente en `supabase_migrations.schema_migrations` o usar `migration repair`, el procedimiento propuesto es:
+1. `supabase migration list --remote=ptnmewclkvgbzfrlvdow`
+2. `supabase db push --dry-run --include-all --remote=ptnmewclkvgbzfrlvdow`
+3. Revisar que el plan contenga exactamente las cuatro migraciones pendientes conocidas: `20261125021939` (no-op), `20261128161224` (función audio), `20261203160000` (reconciliación de checkpoints) y `20261203161000` (reconciliación del campo calculado).
+4. Solo tras autorización expresa y plan exacto, ejecutar `supabase db push --include-all --remote=ptnmewclkvgbzfrlvdow`.
+5. Volver a listar el ledger y verificar por consultas de solo lectura los dos checkpoints, tipos bigint, privilegios mínimos y función PostgREST.
+
+La CLI v3 requiere `--remote=<project-ref>` para operaciones alojadas; sin esa bandera, comandos de base de datos se dirigen a local. El push remoto solicita confirmación y el predeterminado es No. No usar `db reset` ni modificar a mano el ledger.
+
+
+## Verificación remota renovada y limpieza SQL — 3 de diciembre de 2026
+
+La conexión de lectura de Supabase volvió a estar disponible. Se verificó el proyecto ptnmewclkvgbzfrlvdow (ACTIVE_HEALTHY, PostgreSQL 17.12) y se leyó directamente el ledger remoto. Las migraciones registradas terminan en 20261201213157; las versiones locales aún no registradas son exactamente:
+
+- 20261125021939 — marcador no-op de compatibilidad.
+- 20261128161224 — función de filtro de audio; las columnas de audio ya existen remotamente.
+- 20261203160000 — reparación forward-only de checkpoints.
+- 20261203161000 — reconciliación del campo calculado de audio.
+
+Una consulta SELECT adicional confirmó dos filas de checkpoint que deben preservarse: LibriVox next_offset=0, total_imported=0; Wikidata next_offset=200, total_imported=124. Ambos contadores siguen como integer/int4; la función public.has_playable_audio_track(public.movies) no existe. anon no tiene SELECT; authenticated conserva SELECT/UPDATE sujetos a RLS. Se detectaron privilegios heredados TRUNCATE, REFERENCES y TRIGGER en service_role, que la migración forward-only revoca conservando SELECT/INSERT/UPDATE/DELETE.
+
+Se limpió un bloque duplicado de conversión int4→bigint en 20261203160000_reconcile_catalog_import_state.sql; queda una sola conversión condicional por columna. Commit de limpieza: 91a46eeebb5151c647bc59a0577dee07c4c123cc. CI #893 SUCCESS corresponde al commit anterior 9a507889d4d435708fed117853587c6fa07a7ae8; todavía no se ha observado una ejecución CI para el commit de limpieza, por lo que no se atribuye a este último la aprobación de CI.
+
+El único siguiente paso que modificaría el proyecto Supabase sería aplicar las cuatro migraciones pendientes mediante supabase db push --dry-run --include-all y luego supabase db push --include-all. Aunque el ledger y los datos ahora están confirmados, ese paso escribe esquema, tipos y privilegios en el proyecto alojado. No se ejecuta sin autorización expresa del usuario. No usar SQL manual ni alterar el ledger. Después del push se deben volver a comprobar los dos checkpoints, los tipos bigint, los permisos mínimos y el campo calculado.
+
+El aviso de seguridad auth_leaked_password_protection permanece activo; no se cambió la configuración de Auth. No se ejecutaron migraciones, escrituras, despliegues, fusiones ni cambios de DNS, secretos, SMTP o pagos. Gasto: $0.
+
+
+## Validación del lease del importador — 3 de diciembre de 2026
+
+La introspección SELECT del proyecto Supabase confirmó que `public.catalog_import_state` no tiene triggers de usuario. Esto importa porque el backend usa `updated_at` como lease temporal: escribe una fecha futura para reservar el lote y la libera al finalizar. Un trigger que reescribiera ese campo podría neutralizar el bloqueo. La consulta remota devolvió cero triggers de usuario.
+
+Se añadió una aserción al script `scripts/test-initial-migration-order.sh` para que las migraciones futuras no introduzcan triggers en `catalog_import_state` sin hacer fallar la CI. Commit: `75219942f3f65e3a5f371c305565f87990f0d1cf`. La última CI aprobada, #893, es anterior a esta nueva aserción; no se ha observado una ejecución para este commit, así que su resultado está pendiente.
+
+### Precisión sobre Supabase CLI v3 y autorización
+
+La documentación vigente de CLI v3 indica que las órdenes contra proyectos alojados requieren `--remote=<project-ref>`. En ejecuciones de agentes, CLI no muestra un diálogo interactivo: exige autorización explícita para la mutación y puede devolver `HostedMutationConsentRequiredError` hasta recibirla. `--dry-run` sirve para ver el plan sin aplicar cambios; `--yes` no se debe añadir para un push real hasta tener consentimiento explícito. Referencias oficiales: https://supabase.com/docs/guides/local-development/cli/migrating-to-v3 y https://supabase.com/docs/reference/cli/supabase-db-push.
+
+No se aplicó ninguna migración, no se cambió Auth ni se alteró la configuración remota. Gasto: $0.
+
+
+### CI #897 — lease del importador y cadena de migraciones — SUCCESS
+
+La ejecución GitHub Actions NOIR VAULT CI #897 terminó correctamente para el head `10804f37aa1975c9eaca95faad13af7a50b8105d`. Incluyó la nueva aserción de ausencia de triggers en `catalog_import_state`, junto con build/TypeScript, ejecución de todas las migraciones en PostgreSQL 17 temporal, prueba SQL del filtro de audio, integración HTTP PostgREST, ESLint y todas las suites automatizadas. La prueba se ejecutó en la base efímera de CI y no accedió al Supabase alojado.
+
+La PR permanece abierta y sin fusionar; no se ha aplicado ninguna migración al proyecto remoto ni se ha desplegado la aplicación.
+
+
+## Hallazgo de seguridad Auth y limitación del plan Free — 3 de diciembre de 2026
+
+Se volvió a consultar el informe de Supabase: continúa el aviso `auth_leaked_password_protection` y cuatro índices figuran como no usados. La organización del proyecto fue verificada como **Free**. La documentación oficial de Supabase aclara que la protección de contraseñas filtradas mediante HaveIBeenPwned está disponible en Pro y superiores. Por tanto, el aviso no se puede eliminar bajo el plan actual sin actualizar el plan; NOIR VAULT conserva el presupuesto de $0 y no se solicita ni ejecuta una actualización. La limitación queda registrada en `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md`.
+
+No se eliminan los cuatro índices no usados: aún no hay suficiente carga real de producción para concluir que sean prescindibles. Tampoco se cambian ajustes de Auth. Se recomienda mantener contraseñas robustas y llevar esta limitación al checklist de seguridad previo al lanzamiento.
+
+La documentación del proyecto se actualizó después de CI #897; el commit nuevo es únicamente documental, por lo que el código validado no cambió. No hubo escrituras en Supabase, cambios de plan, despliegue, fusión, DNS, SMTP, secretos ni pagos. Gasto: $0.
+
+
+## Auditoría de disponibilidad real del catálogo — lectura Supabase — 3 de diciembre de 2026
+
+Se volvió a consultar la tabla `public.movies` en modo solo lectura. Resultado actual:
+
+- **385 fichas** en total; 381 publicadas.
+- **151 películas**, de las cuales 23 tienen `status='available'`, pero solo **4** tienen un `video_url` o `fallback_video_url`.
+- 136 cortometrajes; 124 tienen URL de vídeo.
+- 49 documentales; 45 tienen URL de vídeo.
+- 13 series; 11 tienen URL de vídeo.
+- 23 fichas de anime, 6 podcasts, 3 audiolibros, 2 conciertos y 2 mangas.
+- **0** filas tienen `audio_url` y **0** tienen `audio_tracks` no vacías.
+- Solo **1** fila tiene una pista estructurada en `subtitle_tracks`.
+- 215 fichas tienen póster.
+- 47 fichas tienen el indicador `has_latin_spanish`: 23 anime, 14 películas, 8 documentales y 2 cortos. Las 23 de anime y las 14 películas solo tienen fuente/lector externo y no tienen archivo de vídeo/audio interno; las otras 10 sí tienen vídeo. El indicador puede describir una pista disponible en el proveedor externo, pero no prueba reproducción dentro de NOIR VAULT.
+- 164 fichas cumplen la consulta de metadatos estructurados que exige simultáneamente permiso comercial marcado, base de reutilización, URL de licencia, página de origen y fecha de revisión. Ese resultado es únicamente una comprobación de campos; **no certifica derechos territoriales, titularidad, traducción, música, doblaje, subtítulos ni permiso de streaming para Colombia**.
+- Se observaron dos podcasts con el indicador de metadata `direct_playback_enabled=true` a pesar de tener `playback_mode='external_link_only'`; la aplicación no los considera medios internos porque no tienen `audio_url` ni `audio_tracks`. Deben reconciliarse los marcadores cuando se autorice una limpieza de datos.
+
+Conclusión: la cifra `status='available'` representa una ficha que puede abrir su fuente oficial, no necesariamente un archivo reproducible dentro del player. El catálogo está muy cargado hacia cortos; no alcanza aún el objetivo de largometrajes ni ofrece reproducción de audio interna o subtítulos suficientes. No se modificaron filas. Antes de activar un título para streaming deben validarse individualmente licencia, evidencia, archivo, códec, disponibilidad, audio, subtítulos y derechos en Colombia.
+
+
+## Endurecimiento de pistas de subtítulos y enlaces salientes — CI #908 — 3 de diciembre de 2026
+
+- Se añadió lib/safe-subtitle-track.ts: solo permite rutas de adaptadores same-origin con el patrón /api/subtitles/<slug>; descarta URLs remotas directas, protocol-relative, traversal, query/fragment, duplicados, valores malformados y metadatos de etiqueta/idioma excesivos.
+- app/page.tsx normaliza subtitle_tracks antes de crear elementos HTML <track>; las dos fichas actuales con subtítulos utilizan las rutas internas Dominion y Sintel, por lo que permanecen compatibles.
+- Se añadió lib/safe-external-page-url.ts para enlaces de lectura, licencia, descarga de subtítulos y fuente: exige HTTPS y rechaza credenciales, puertos, controles y valores sobredimensionados.
+- Se añadieron suites unitarias para ambos validadores y pasos propios en .github/workflows/ci.yml.
+
+**CI #908 SUCCESS**, run 47179893056, commit validado e431f911bb23cf9ef1fe839d59a0ef3a0b48b86d. Pasaron build/TypeScript, migraciones en PostgreSQL 17 temporal, filtros SQL y HTTP PostgREST, ESLint, la prueba de pistas same-origin, la prueba de enlaces externos y todas las suites restantes.
+
+Los nuevos validadores están limitados deliberadamente a las rutas internas existentes. Para añadir otro proveedor de subtítulos, primero debe crearse un adaptador de servidor revisado; no se permiten URLs de subtítulos arbitrarias desde la base de datos.
+
+La CI usa exclusivamente PostgreSQL efímero y no realiza consultas ni escrituras en la base alojada. El commit no despliega ni fusiona la rama. No se cambió Supabase, Auth, pagos, DNS, SMTP o secretos. Gasto: $0.
+
+
+## Bloqueo explícito del despliegue web hasta aplicar migraciones remotas — lectura 3 de diciembre de 2026
+
+Una consulta SQL de solo lectura confirma de nuevo en el proyecto remoto:
+- `public.has_playable_audio_track(public.movies)` todavía no existe.
+- `public.catalog_import_state` sí existe.
+- El ledger remoto contiene 32 migraciones y termina en `20261201213157`.
+- Los checkpoints permanecen en LibriVox `next_offset=0,total_imported=0` y Wikidata `next_offset=200`.
+
+El endpoint `app/api/catalog/route.ts` filtra los medios internos y calcula contadores mediante el campo calculado `has_playable_audio_track`. Hasta que la migración que crea esa función y las otras tres migraciones pendientes se apliquen correctamente, publicar este código contra el Supabase remoto actual puede hacer que las consultas del catálogo fallen y devuelvan HTTP 500. Por tanto, la secuencia segura es: revisar el dry-run de las cuatro migraciones; obtener autorización; aplicar primero las migraciones; verificar función, permisos y checkpoints; solo después publicar el código web.
+
+**No se intentó el despliegue ni se ejecutó ningún cambio remoto.** El PR continúa abierto y sin fusionar.
+
+## Normalización adicional del metadata de audio — rama de trabajo — 3 de diciembre de 2026
+
+Se endureció `lib/safe-media-url.ts` para que las pistas y los idiomas del catálogo no se confíen como arrays de texto sin validar:
+
+- Las pistas de audio deben tener URL HTTPS con extensión de audio permitida; se descartan objetos malformados y URLs duplicadas.
+- Las etiquetas se limitan a 120 caracteres y los códigos de idioma pasan una validación sintáctica, con `und` como alternativa segura.
+- La lista se limita a 12 pistas; los idiomas, a 24. El campo `verified` solo se conserva cuando es exactamente `true`.
+- `app/page.tsx` usa estas funciones para construir las opciones del reproductor y las insignias de idioma, en lugar de hacer un cast directo de datos no confiables.
+- Las nuevas comprobaciones se integran en la suite existente `test:safe-media-url`, que ya forma parte del flujo CI.
+
+**Prueba local reproducida en Node 22.16.0: 11/11 casos aprobados.** La comprobación aislada de tipos de `lib/safe-media-url.ts` con TypeScript también terminó sin errores. Esto no equivale a ejecutar el build completo ni a validar CI.
+
+A fecha de esta actualización, GitHub no muestra una ejecución CI ni checks asociados al head nuevo `b89d9aa951ef3425336c6b7a1ab927fdf5995118`. CI #908 sigue siendo la validación previa del código anterior `e431f911bb23cf9ef1fe839d59a0ef3a0b48b86d`, y no se atribuye a estos cambios posteriores.
+
+No se modificó Supabase, no se importaron fichas, no se cambió Auth, Stripe, DNS o SMTP, y no se fusionó ni publicó la rama. Gasto: $0.
+
+## Reconciliación de checkpoints aplicada al proyecto Supabase — 4 de diciembre de 2026 UTC
+
+Se identificó el proyecto activo correcto, referencia `ptnmewclkvgbzfrlvdow` (el ID que se había usado en una consulta anterior tenía dos letras intercambiadas). Mediante el mecanismo de migraciones de Supabase se aplicó `reconcile_catalog_import_state`, registrada remotamente como versión `20261204022814`. Se añadió el archivo con esa misma versión a este repositorio para mantener alineado el historial versionado.
+
+Verificación de solo lectura posterior:
+- Se conservaron las dos filas existentes: LibriVox `next_offset=0,total_imported=0,completed=false`; Wikidata `next_offset=200,total_imported=124,completed=true`.
+- `next_offset` y `total_imported` quedaron convertidos a `bigint`.
+- `updated_at` permite ahora NULL para liberar el lease de importación.
+- RLS sigue habilitado; existen las dos políticas administrativas.
+- `anon` no tiene SELECT; `authenticated` conserva SELECT/UPDATE sujetos a RLS; `service_role` no tiene TRUNCATE.
+- No se insertaron, borraron ni reiniciaron checkpoints ni fichas.
+
+La aplicación de la segunda reparación `reconcile_audio_playable_computed_field` fue rechazada por el conector con un error de permisos. Se comprobó después que `public.has_playable_audio_track(public.movies)` sigue ausente. Por tanto, la API del catálogo continúa bloqueada para despliegue hasta instalar y verificar esa función. No se intentó sustituir el mecanismo de migraciones con DDL SQL directo.
+
+La CI #919 validó el código previo a la nueva migración de historial. Se requiere una ejecución CI posterior para comprobar el nuevo archivo versionado. No hubo despliegue, fusión, cambios de Auth, pagos, DNS o SMTP. Gasto: $0.
+
+## Reparación de la función de audio aplicada en Supabase — 4 de diciembre de 2026 UTC
+
+Se aplicó mediante el mecanismo versionado de Supabase la migración `reconcile_audio_playable_computed_field`, registrada en el proyecto correcto `ptnmewlckvgbzfrlvdow` como versión **`20261204023509`**. Se añadió a GitHub el archivo espejo con ese timestamp exacto: `supabase/migrations/20261204023509_reconcile_audio_playable_computed_field.sql`.
+
+Verificación SQL de solo lectura posterior:
+- `public.has_playable_audio_track(public.movies)` existe.
+- Los roles `anon`, `authenticated` y `service_role` tienen permiso `EXECUTE`.
+- La función es `SECURITY INVOKER`, no `SECURITY DEFINER`.
+- Las dos políticas restrictivas de derechos comerciales siguen presentes.
+- La tabla mantiene sus **385 fichas** y 0 filas con pistas de audio no vacías; no se importó ni alteró contenido.
+- Los checkpoints siguen intactos: LibriVox `offset=0,total=0,completed=false`; Wikidata `offset=200,total=124,completed=true`.
+
+El preflight de GitHub Actions se retiró porque este repositorio no tiene configurado uno o ambos secretos requeridos (`SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`). Ninguna ejecución de ese workflow llegó a enlazar con la base ni a realizar escrituras; las dos migraciones se aplicaron directamente mediante el canal oficial de migraciones de Supabase. No se expusieron credenciales.
+
+**Estado técnico actualizado:** el bloqueo de esquema que podía provocar HTTP 500 en `/api/catalog` está resuelto en Supabase. Aún es necesario completar CI con el archivo espejo más reciente antes de desplegar el código web. Esto no certifica derechos de catálogo, ni verifica registro/correo o reproducción real en dispositivos. No hubo despliegue ni fusión. Gasto: $0.
+
+## Estado de CI y prueba de staging después de las migraciones — 4 de diciembre de 2026 UTC
+
+- GitHub Actions **NOIR VAULT CI** terminó con `SUCCESS` sobre el head `e4e1136cad4b48517b0f8963015033b377fe481a`, que incluye los dos archivos espejo de migraciones remotas. Las pruebas cubren build/TypeScript, PostgreSQL 17, PostgREST HTTP, ESLint y las suites de seguridad/importación.
+- Se inició un despliegue de prueba para el mismo commit con destino Vercel `staging`. Vercel lo canceló porque el proyecto ejecuta la orden Ignored Build Step `exit 0`. No se modificó esa configuración, los aliases ni el destino de producción para no eliminar una protección global ni activar compilaciones repetidas.
+- El plan Vercel del equipo es Hobby. No se contrataron servicios ni se incurrió en cargos.
+- El preflight de migraciones en GitHub Actions se retiró tras comprobar que faltan uno o ambos secretos de Actions requeridos; no llegó a enlazarse con Supabase. Las dos migraciones ya estaban aplicadas mediante el mecanismo oficial de Supabase y sus archivos espejo están versionados.
+- Aún falta una vista de staging compilada, verificación E2E del callback de correo y reproducción en Android/escritorio, SMTP apto para registros públicos, dominio final y auditoría jurídica individual del contenido. NOIR VAULT no se declara lista para lanzamiento público.
+
+
+## Estado de lanzamiento actualizado — 2026-12-04
+
+### Código y despliegues
+- PR #56 (rama `test/harden-librivox-response`) es la rama de integración prioritaria. Sus siete hilos de revisión están resueltos. El último commit de código probado es `8c8960707e4c220ffeee91bc932a8a43ac5424af`; CI `47359886408`: SUCCESS. Los commits posteriores `b6334f7e464c80d5e52638ccd70c65c816634e34` y `10d85fccdd02463d52efa9831976323e1ae02d1c` solo modificaron `docs/CATALOG_RIGHTS_AUDIT.md` y `docs/RELEASE_PLAN.md`, respectivamente; no cambiaron código de aplicación.
+- PR #57 es complementario, permanece Draft y sin fusionar. CI `47360586487`: SUCCESS. Conserva cuatro observaciones abiertas sobre una versión antigua de `app/api/catalog/sync/route.ts`; no debe fusionarse separado de la reconciliación prioritaria de PR #56.
+- Preview actualizado de PR #56: `https://noir-vault-ql7jlrgmc-cruzgalindocamiloandres574-8998.vercel.app` (deployment `dpl_4s2uSEak1y511fepBtxuybmb552S`, READY, SSO activo). Alias de rama: `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app`.
+- Production que ya existía sigue en `https://noir-vault-psi.vercel.app`, deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, READY, sobre `main` commit `731e51c96796c1b05ff767847d18f33543789b79`. No se ha sustituido por la rama Preview ni se ha hecho una nueva publicación Production en este trabajo.
+- No se asignó el dominio propio del usuario, no se cambió DNS, no se modificaron secretos de entorno ni protecciones SSO.
+
+### Catálogo y reproducción
+- Supabase mantiene 385 filas; 381 publicadas y 254 publicadas con `status = 'available'`.
+- 192 fichas disponibles contienen una URL con formato compatible con los validadores actuales. Es una comprobación del formato, no una prueba de red, decodificación en Android ni autorización jurídica.
+- No existen pistas de audio directas: 0 `audio_url` y 0 arrays `audio_tracks` no vacíos.
+- 47 marcas históricas de `has_latin_spanish` no prueban pista reproducible. La UI reserva AUDIO LATINO VERIFICADO para una pista directa segura con región latinoamericana y `verified = true`; metadatos externos se muestran como declaración de proveedor.
+- Entre las 192 fichas con fuente de formato compatible, 175 declaran reutilización comercial verdadera, 17 no contienen ese indicador, 179 tienen una base declarada y 188 una fecha de revisión. Ninguna tiene `audiovisual_rights_status`; estas marcas no constituyen certificación comercial/territorial en Colombia.
+
+### Supabase Auth y seguridad
+- El callback de Preview sigue pendiente de añadir manualmente en Authentication → URL Configuration → Additional Redirect URLs:
+  `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm`.
+- El SMTP predeterminado Free solo permite destinatarios del equipo y un límite aproximado de 2 correos por hora. No sirve para registros públicos. No se desactivó la confirmación de email.
+- Security Advisor no reporta alertas críticas; mantiene una advertencia por protección contra contraseñas filtradas desactivada. Supabase documenta esta función como Pro o superior. Se conserva el plan Free para respetar el presupuesto de $0.
+- Stripe permanece en modo de prueba. No se activaron cobros reales.
+
+### Decisión de publicación
+**NOIR VAULT no está lista para lanzamiento público.** Antes de publicar se deben validar el callback y el envío real de correo, ejecutar E2E autenticadas en la Preview, comprobar reproducción real por proveedor en Android/desktop, resolver los derechos de cada copia para Colombia, configurar el dominio propio y completar los datos legales verdaderos. No fusionar PRs, no promocionar Preview a Production, no ejecutar importaciones de catálogo en la base real y no contratar servicios de pago sin revisión y autorización separadas. Gasto aplicado: $0.
