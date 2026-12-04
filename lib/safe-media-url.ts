@@ -33,3 +33,26 @@ export function getSafeVideoUrl(value: unknown): string | undefined {
 export function getSafeAudioUrl(value: unknown): string | undefined {
   return getSecureMediaUrl(value, AUDIO_EXTENSIONS);
 }
+
+
+const LATIN_SPANISH_LANGUAGE = /^es-(?:419|MX|CO|AR|CL|PE|VE|EC|BO|PY|UY|CR|GT|HN|SV|NI|PA|CU|DO|PR)$/i;
+
+/** True only for an explicit Latin-American Spanish BCP-47 language tag. */
+export function isLatinSpanishLanguage(value: unknown): boolean {
+  return typeof value === "string" && LATIN_SPANISH_LANGUAGE.test(value.trim());
+}
+
+/** A verified Latin-Spanish track must be a playable direct-audio file and explicitly verified. */
+export function hasVerifiedLatinSpanishTrack(value: unknown): boolean {
+  if (!Array.isArray(value)) return false;
+  return value.some((candidate) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+    const track = candidate as Record<string, unknown>;
+    return track.verified === true && isLatinSpanishLanguage(track.language) && Boolean(getSafeAudioUrl(track.url));
+  });
+}
+
+/** Provider language metadata is a claim, not proof that a playable track is present. */
+export function hasProviderDeclaredLatinSpanish(value: unknown): boolean {
+  return Array.isArray(value) && value.some(isLatinSpanishLanguage);
+}
