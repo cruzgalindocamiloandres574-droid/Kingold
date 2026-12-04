@@ -1,27 +1,50 @@
-# Diagnóstico de migraciones Supabase — solo lectura
+# Estado y verificación de migraciones Supabase — NOIR VAULT
 
-Este procedimiento sirve para comparar el estado real del proyecto Supabase con los archivos locales de `supabase/migrations`. **No cambia tablas, políticas, datos ni el historial.** Es el paso necesario antes de decidir cómo reconciliar las versiones antiguas que aparecen en el PR #56.
+Este documento describe el estado **verificado el 4 de diciembre de 2026** y ofrece consultas de solo lectura. No uses `db push --include-all`, `migration repair` ni SQL manual sobre el ledger remoto para intentar alinear versiones históricas.
 
-## Desde Android
+## Proyecto correcto
 
-1. Abre el proyecto Supabase NOIR VAULT.
-2. Entra a **SQL Editor** y crea una consulta nueva.
-3. Ejecuta cada bloque por separado.
-4. Comparte el resultado o una captura legible. No compartas claves, tokens, contraseñas ni cadenas de conexión.
+- Supabase project ref: `ptnmewclkvgbzfrlvdow`
+- Estado observado: `ACTIVE_HEALTHY`
+- PostgreSQL: 17.12
+- Plan: Free
+- Presupuesto autorizado actualmente: $0; no crear proyectos, ramas de base de datos, proveedores de correo ni recursos con coste.
 
-Proyecto esperado: `ptnmewclkvgbzfrlvdow`.
+## Estado remoto de migraciones
 
-## 1. Versiones registradas en el historial remoto
+Las siguientes migraciones forward-only están **aplicadas y registradas en el ledger remoto**:
+
+| Versión remota | Nombre |
+|---|---|
+| `20261204022814` | `reconcile_catalog_import_state` |
+| `20261204023509` | `reconcile_audio_playable_computed_field` |
+| `20261204025111` | `pin_audio_function_search_path` |
+| `20261204025301` | `remove_duplicate_catalog_import_state_source_index` |
+
+Las demás migraciones remotas previas también aparecen registradas; consulta la lista real antes de planificar cualquier cambio. Algunas migraciones históricas que existen en el repositorio **no están registradas con su versión original**, entre ellas `20261125021939`, `20261128161224`, `20261203160000` y `20261203161000`. Sus resultados necesarios fueron reconciliados mediante migraciones posteriores ya aplicadas. Esta diferencia histórica no debe “arreglarse” volviendo a ejecutar migraciones viejas a ciegas ni reescribiendo `supabase_migrations.schema_migrations`.
+
+La tabla `catalog_import_state` conserva sus checkpoints. Sus columnas `next_offset` y `total_imported` son bigint y `updated_at` admite NULL para representar ausencia de lease. RLS y las políticas administrativas permanecen habilitadas.
+
+La función calculada `public.has_playable_audio_track(public.movies)` existe y fue verificada con:
+- `SECURITY INVOKER` (no `SECURITY DEFINER`).
+- `search_path = ''` fijado en su configuración.
+- Permiso EXECUTE para `anon`, `authenticated` y `service_role`.
+
+El índice duplicado `catalog_import_state_source_uidx` fue eliminado. El índice primario `catalog_import_state_pkey` sigue imponiendo unicidad sobre `source`. No se cambiaron filas de catálogo ni los dos checkpoints de importación.
+
+## Comprobación de solo lectura desde el SQL Editor
+
+En Supabase Dashboard abre **SQL Editor**, crea una consulta nueva y ejecuta cada bloque por separado. No pegues contraseñas, claves ni cadenas de conexión en el chat.
+
+### 1. Historial remoto
 
 ```sql
-SELECT version
+SELECT version, name
 FROM supabase_migrations.schema_migrations
 ORDER BY version;
 ```
 
-Este resultado es la referencia principal. Supabase registra las migraciones aplicadas en `supabase_migrations.schema_migrations`; el CLI compara las marcas de tiempo de ese historial con los archivos locales.
-
-## 2. Existencia de las tablas críticas
+### 2. Tablas críticas
 
 ```sql
 SELECT
@@ -32,23 +55,17 @@ SELECT
   to_regclass('public.user_library') AS user_library;
 ```
 
-## 3. Columnas y tipos actuales
+### 3. Columnas de checkpoints y audio
 
 ```sql
 SELECT table_name, column_name, udt_name, is_nullable, column_default
 FROM information_schema.columns
 WHERE table_schema = 'public'
-  AND table_name IN (
-    'movies',
-    'subscriptions',
-    'catalog_import_state',
-    'checkout_attempts',
-    'user_library'
-  )
+  AND table_name IN ('movies', 'catalog_import_state')
 ORDER BY table_name, ordinal_position;
 ```
 
-## 4. RLS activado
+### 4. RLS y políticas
 
 ```sql
 SELECT c.relname AS table_name,
@@ -58,82 +75,90 @@ FROM pg_class AS c
 JOIN pg_namespace AS n ON n.oid = c.relnamespace
 WHERE n.nspname = 'public'
   AND c.relname IN (
-    'movies',
-    'subscriptions',
-    'catalog_import_state',
-    'checkout_attempts',
-    'user_library'
+    'movies', 'subscriptions', 'catalog_import_state',
+    'checkout_attempts', 'user_library'
   )
 ORDER BY c.relname;
-```
 
-## 5. Políticas de seguridad relevantes
-
-```sql
 SELECT schemaname, tablename, policyname, permissive, roles, cmd
 FROM pg_policies
 WHERE schemaname = 'public'
   AND tablename IN (
-    'movies',
-    'subscriptions',
-    'catalog_import_state',
-    'checkout_attempts',
-    'user_library'
+    'movies', 'subscriptions', 'catalog_import_state',
+    'checkout_attempts', 'user_library'
   )
 ORDER BY tablename, policyname;
 ```
 
-## 6. Privilegios clave del importador y webhooks
+### 5. Función de audio e índices de checkpoints
 
 ```sql
 SELECT
-  has_table_privilege('anon', 'public.catalog_import_state', 'SELECT') AS anon_can_read_import_state,
-  has_table_privilege('authenticated', 'public.catalog_import_state', 'SELECT') AS authenticated_can_read_import_state,
-  has_table_privilege('authenticated', 'public.catalog_import_state', 'UPDATE') AS authenticated_can_update_import_state,
-  has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT,INSERT,UPDATE,DELETE') AS service_role_import_state_access,
-  has_column_privilege('service_role', 'public.profiles', 'id', 'SELECT') AS service_role_can_read_profile_id,
-  has_table_privilege('service_role', 'public.profiles', 'SELECT') AS service_role_can_read_all_profile_columns;
+  p.oid::regprocedure::text AS signature,
+  p.prosecdef AS security_definer,
+  p.proconfig,
+  has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_execute,
+  has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_execute,
+  has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_role_execute
+FROM pg_proc AS p
+JOIN pg_namespace AS n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname = 'has_playable_audio_track';
+
+SELECT
+  i.indexrelid::regclass::text AS index_name,
+  pg_get_indexdef(i.indexrelid) AS index_definition,
+  i.indisprimary AS is_primary,
+  c.conname AS backing_constraint
+FROM pg_index AS i
+LEFT JOIN pg_constraint AS c ON c.conindid = i.indexrelid
+WHERE i.indrelid = 'public.catalog_import_state'::regclass
+ORDER BY i.indexrelid::regclass::text;
 ```
 
-## Cómo se decidirá la reconciliación
+### 6. Estado de datos de importación y medios
 
-- La versión `20261125021939` se conserva como archivo local de compatibilidad, pero ahora es un marcador sin cambios (`SELECT 1`). La creación inicial vive en `20261125021940`; la corrección de avance es `20261203160000_reconcile_catalog_import_state.sql`, ordenada después de las demás migraciones. Si el historial remoto ya contiene `20261125021940` o una versión posterior, esa corrección futura es la que repara una tabla ausente/incompleta, una vez revisadas las columnas y los datos.
-- Si la tabla existe, se comparan sus cinco columnas, RLS, políticas y permisos. La mera existencia de la tabla no prueba que coincida con el contrato de la aplicación.
-- Para `20261128161224`, se verifican por separado las cuatro columnas de audio y la función calculada `public.has_playable_audio_track(public.movies)`; que las columnas existan no prueba que la función esté creada ni que PostgREST la haya recargado.
-- No se debe usar `supabase migration repair`, `supabase db push`, `ALTER TABLE`, `CREATE POLICY` ni otras operaciones de escritura hasta revisar los resultados y aprobar un plan específico.
+```sql
+SELECT source, next_offset, completed, total_imported, updated_at
+FROM public.catalog_import_state
+ORDER BY source;
 
-Referencia oficial: [Supabase CLI — migration list](https://supabase.com/docs/reference/cli/supabase-migration-list) y [Deploy database migrations](https://supabase.com/docs/guides/deployment/database-migrations). En CLI v3, indica el proyecto de forma explícita: `supabase migration list --remote=ptnmewlckvgbzfrlvdow`. No omitas `--remote`: en CLI v3 las órdenes de base de datos apuntan a la instancia local por defecto. Este comando solo compara archivos locales con el ledger remoto; no aplica migraciones.
-
-## Reparación controlada cuando haya autorización explícita
-
-La referencia correcta del proyecto es `ptnmewclkvgbzfrlvdow`. Supabase CLI v3 ejecuta las operaciones sobre la pila local por defecto; para un proyecto alojado hay que pasar `--remote=<project-ref>` explícitamente.
-
-Primero lista el historial remoto y presenta el plan sin aplicar nada:
-
-```bash
-supabase migration list --remote=ptnmewclkvgbzfrlvdow
-supabase db push --dry-run --include-all --remote=ptnmewclkvgbzfrlvdow
+SELECT
+  count(*) AS total_rows,
+  count(*) FILTER (WHERE audio_url IS NOT NULL AND btrim(audio_url) <> '') AS audio_url_rows,
+  count(*) FILTER (
+    WHERE jsonb_typeof(audio_tracks) = 'array'
+      AND jsonb_array_length(audio_tracks) > 0
+  ) AS rows_with_audio_tracks
+FROM public.movies;
 ```
 
-El dry-run esperado debe incluir exactamente estas cuatro migraciones que faltan:
-1. `20261125021939_create_catalog_import_state.sql` — marcador sin cambios (`SELECT 1`).
-2. `20261128161224_add_audio_track_columns_and_playable_filter.sql` — las columnas existen; añade la función calculada ausente.
-3. `20261203160000_reconcile_catalog_import_state.sql` — amplía los contadores y corrige los privilegios, conservando las filas existentes.
-4. `20261203161000_reconcile_audio_playable_computed_field.sql` — vuelve a validar/crear la función calculada.
+## Cómo manejar el historial local/remote drift
 
-**Detente** si el dry-run muestra cualquier otra migración, una operación destructiva inesperada o un target distinto del project ref esperado. No uses `db reset`, `db reset --linked`, ni SQL manual sobre `supabase_migrations.schema_migrations`.
+1. Para cualquier sesión nueva, comprueba primero el proyecto ref y el ledger remoto.
+2. Ejecuta las consultas de solo lectura anteriores y compara el esquema real con el contrato esperado.
+3. No apliques versiones históricas ausentes solo para que el listado de migraciones coincida. Las migraciones `20261204022814`, `20261204023509`, `20261204025111` y `20261204025301` ya cubren los estados corregidos y tienen entradas remotas registradas.
+4. Antes de una migración nueva, inspecciona el archivo SQL, crea prueba de regresión en la cadena PostgreSQL 17 del CI y aplica únicamente una migración forward-only pequeña y pertinente.
+5. Después de aplicar, comprueba la nueva entrada del ledger, la estructura afectada, permisos/RLS y que los datos existentes se conservaron.
 
-Solo después de aprobación expresa y de confirmar que el dry-run contiene exactamente esas cuatro versiones:
+No uses `supabase db push --include-all` para incluir las versiones locales históricas faltantes: puede presentar migraciones viejas fuera de orden que no son necesarias para el estado remoto actual. No uses `supabase migration repair` ni escribas directamente en `supabase_migrations.schema_migrations` para ocultar el drift. Si alguna vez resulta indispensable reconciliar el historial completo, primero habrá que diseñar un plan específico basado en el ledger completo y una copia de seguridad verificable.
 
-```bash
-supabase db push --include-all --remote=ptnmewclkvgbzfrlvdow
-supabase migration list --remote=ptnmewclkvgbzfrlvdow
-```
+## Avisos que permanecen en Supabase
 
-El CLI v3 solicita confirmación para cambios alojados y el valor predeterminado es No. Este procedimiento ejecuta el SQL versionado y actualiza el ledger al aplicar cada archivo; no hace falta un `migration repair` manual si el push incluye las cuatro versiones esperadas.
+- **Leaked Password Protection desactivada:** el linter la reporta. La función de comprobación de contraseñas filtradas está disponible en planes Pro y superiores según la documentación de Supabase. No se actualiza el plan con el presupuesto actual de $0.
+- **Cuatro índices no usados:** son avisos informativos. Se mantienen hasta que exista carga real suficiente para decidir su utilidad; no se eliminan solo porque el contador de uso esté en cero en una instancia con poca actividad.
+- La advertencia de `search_path` mutable de `has_playable_audio_track` y el aviso del índice duplicado de checkpoints ya fueron corregidos y verificados.
 
-Después, repetir las consultas de las secciones 2–6 y comprobar que:
-- `catalog_import_state.next_offset` y `total_imported` sean bigint y se conserven las dos filas/valores anteriores.
-- `service_role` no tenga TRUNCATE/REFERENCES/TRIGGER en esa tabla.
-- `public.has_playable_audio_track(public.movies)` exista y esté expuesta como campo calculado de PostgREST.
-- las dos versiones históricas ausentes y las dos nuevas aparezcan aplicadas en el ledger remoto.
+## Límites de seguridad y publicación
+
+- Una migración aplicada no demuestra que el sitio esté desplegado.
+- La función calculada no crea ni garantiza pistas de audio. La auditoría del catálogo encontró 0 pistas de audio directas en 385 registros.
+- No habilitar registro público con el SMTP predeterminado del proyecto Free; solo sirve para pruebas controladas limitadas a miembros del equipo.
+- No activar Stripe Live, no modificar DNS y no publicar la rama sin completar las pruebas de autenticación, reproducción real, derechos comerciales y territoriales para Colombia.
+- No mostrar ni compartir claves, tokens, contraseñas o service-role secrets.
+
+Referencias oficiales:
+- [Supabase migration list](https://supabase.com/docs/reference/cli/supabase-migration-list)
+- [Supabase database migrations](https://supabase.com/docs/guides/deployment/database-migrations)
+- [Supabase function search_path lint 0011](https://supabase.com/docs/guides/observability/advisors?queryGroups=lint&lint=0011_function_search_path_mutable)
+- [Leaked password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
