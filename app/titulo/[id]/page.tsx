@@ -53,7 +53,31 @@ type CatalogMovie = {
 const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,runtime_minutes,poster_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,catalog_source,status,original_language,audio_languages,audio_tracks,has_latin_spanish,requires_premium";
 
 function safeHttpsUrl(value: unknown) {
-  return typeof value === "string" && /^https:\/\//i.test(value.trim()) ? value.trim() : null;
+  if (typeof value !== "string" || value.length > 4096) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" && !url.username && !url.password && !url.port ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+const LATIN_SPANISH_LANGUAGE = /^es-(?:419|MX|CO|AR|CL|PE|VE|EC|BO|PY|UY|CR|GT|HN|SV|NI|PA|CU|DO|PR)$/i;
+
+function hasVerifiedLatinSpanishTrack(movie: CatalogMovie) {
+  return Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((candidate) => {
+    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) return false;
+    const track = candidate as Record<string, unknown>;
+    return track.verified === true
+      && typeof track.language === "string"
+      && LATIN_SPANISH_LANGUAGE.test(track.language)
+      && Boolean(getSafeAudioUrl(track.url));
+  });
+}
+
+function hasProviderDeclaredLatinSpanish(movie: CatalogMovie) {
+  return Array.isArray(movie.audio_languages)
+    && movie.audio_languages.some((language) => typeof language === "string" && LATIN_SPANISH_LANGUAGE.test(language));
 }
 
 async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
@@ -79,7 +103,6 @@ function hasPlayableMedia(movie: CatalogMovie) {
       || getSafeVideoUrl(movie.fallback_video_url)
       || getSafeAudioUrl(movie.audio_url)
       || validAudioTrack
-      || safeHttpsUrl(movie.reader_url)
       || getSafeExternalEmbedUrl(metadata.external_embed_url),
   );
 }
@@ -87,6 +110,7 @@ function hasPlayableMedia(movie: CatalogMovie) {
 function statusLabel(movie: CatalogMovie) {
   if (movie.status === "available" && hasPlayableMedia(movie)) return "DISPONIBLE";
   if (movie.content_metadata?.catalog_availability === "upcoming") return "PRÓXIMAMENTE";
+  if (safeHttpsUrl(movie.reader_url)) return "FUENTE OFICIAL EXTERNA";
   return "EN PREPARACIÓN";
 }
 
@@ -163,7 +187,11 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
       <p style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
         <strong style={available ? { color: "#9db98a" } : { color: "#b09a6a" }}>{statusLabel(movie)}</strong>
         {movie.requires_premium && <span className="premium">MEMBRESÍA PREMIUM</span>}
-        {movie.has_latin_spanish && <span>AUDIO LATINO VERIFICADO</span>}
+        {hasVerifiedLatinSpanishTrack(movie)
+          ? <span>AUDIO LATINO VERIFICADO</span>
+          : hasProviderDeclaredLatinSpanish(movie)
+            ? <span>ESPAÑOL LATINO INDICADO POR FUENTE</span>
+            : null}
       </p>
       <div className="titleDetailGrid">
         <div>
