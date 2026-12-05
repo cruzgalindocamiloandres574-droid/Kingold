@@ -987,4 +987,26 @@ END;
 $catalogue_rights$;
 SQL
 
-echo "Complete repository migration-chain, forward repair and RLS behavior tests passed."
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $verified_open_movie_seed$
+DECLARE
+  seeded_count integer;
+BEGIN
+  SELECT count(*) INTO seeded_count
+  FROM public.movies
+  WHERE upper(title) IN ('COFFEE RUN', 'GLASS HALF')
+    AND published = true
+    AND status = 'available'
+    AND video_url LIKE 'https://video.blender.org/%/%.mp4'
+    AND content_metadata->>'commercial_reuse_permitted' = 'true'
+    AND content_metadata->>'license_url' LIKE 'https://creativecommons.org/licenses/%/legalcode'
+    AND content_metadata->>'source_page_url' LIKE 'https://studio.blender.org/%';
+
+  IF seeded_count <> 2 THEN
+    RAISE EXCEPTION 'Expected two additional verified Blender Open Movies, received %', seeded_count;
+  END IF;
+END;
+$verified_open_movie_seed$;
+SQL
+
+echo "Complete repository migration-chain, forward repair, licence evidence and RLS behavior tests passed."
