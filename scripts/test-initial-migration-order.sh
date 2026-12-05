@@ -945,4 +945,46 @@ END;
 $final_state$;
 SQL
 
+# Verify the catalogue evidence migration marks only the four Blender Open
+# Movies with explicit official commercial-use permission and attribution.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.movies (title, published, status, license, video_url)
+VALUES
+  ('BIG BUCK BUNNY', true, 'available', 'Legacy CC BY 3.0', 'https://video.blender.org/big-buck-bunny.mp4'),
+  ('SINTEL', true, 'available', 'Legacy CC BY 3.0', 'https://video.blender.org/sintel.mp4'),
+  ('SPRING', true, 'available', 'Legacy CC BY 4.0', 'https://video.blender.org/spring.mp4'),
+  ('SPRITE FRIGHT', true, 'available', 'Legacy CC BY 1.0', 'https://video.blender.org/sprite-fright.mp4'),
+  ('TEARS OF STEEL', true, 'available', 'Legacy CC BY 3.0', 'https://video.blender.org/tears-of-steel.mp4');
+SQL
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205155500_register_verified_blender_open_movie_rights.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $catalogue_rights$
+DECLARE
+  verified_count integer;
+BEGIN
+  SELECT count(*) INTO verified_count
+  FROM public.movies
+  WHERE upper(title) IN ('BIG BUCK BUNNY', 'SINTEL', 'SPRING', 'SPRITE FRIGHT')
+    AND content_metadata->>'commercial_reuse_permitted' = 'true'
+    AND NULLIF(BTRIM(content_metadata->>'commercial_reuse_basis'), '') IS NOT NULL
+    AND NULLIF(BTRIM(content_metadata->>'license_basis'), '') IS NOT NULL
+    AND content_metadata->>'license_url' LIKE 'https://creativecommons.org/licenses/%/legalcode'
+    AND content_metadata->>'source_page_url' LIKE 'https://%';
+
+  IF verified_count <> 4 THEN
+    RAISE EXCEPTION 'Expected 4 officially documented Blender Open Movies, received %', verified_count;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE upper(title) = 'TEARS OF STEEL'
+      AND content_metadata->>'commercial_reuse_permitted' = 'true'
+  ) THEN
+    RAISE EXCEPTION 'Tears of Steel must remain under rights review until soundtrack and image rights are resolved';
+  END IF;
+END;
+$catalogue_rights$;
+SQL
+
 echo "Complete repository migration-chain, forward repair and RLS behavior tests passed."
