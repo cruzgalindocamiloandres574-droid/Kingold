@@ -1124,6 +1124,8 @@ SQL
 # Commons thumbnail from the same source record; no available card is blank.
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261205161000_fill_verified_open_movie_posters.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205163000_use_sintel_commons_video_thumbnail.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $poster_artwork$
 DECLARE
@@ -1141,6 +1143,11 @@ BEGIN
 
   IF poster_count <> 6 THEN
     RAISE EXCEPTION 'Expected poster artwork for all six verified open movies, received %', poster_count;
+  END IF;
+
+  IF (SELECT poster_url FROM public.movies WHERE upper(title) = 'SINTEL')
+      <> 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Sintel_movie_4K.webm/1280px-Sintel_movie_4K.webm.jpg' THEN
+    RAISE EXCEPTION 'Sintel poster must be a thumbnail generated from the licensed Commons video file';
   END IF;
 END;
 $poster_artwork$;
@@ -1176,4 +1183,4 @@ END;
 $availability_metadata$;
 SQL
 
-echo "Complete repository migration-chain, forward repair, licence evidence and RLS behavior tests passed."
+echo "Complete migration chain, service-role least privilege, licence evidence, posters and RLS behavior tests passed."
