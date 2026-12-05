@@ -1,6 +1,6 @@
 # Plan de lanzamiento — NOIR VAULT
 
-**Actualizado:** 4 de diciembre de 2026  
+**Actualizado:** 4/5 de diciembre de 2026  
 **Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
 
 ## Auditoría adicional de autenticación y administración — 4/5 de diciembre de 2026
