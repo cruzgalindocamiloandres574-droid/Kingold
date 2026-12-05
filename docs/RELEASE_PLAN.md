@@ -1284,3 +1284,16 @@ Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS d
 
 **Resultado:** la diferencia de inventario quedó resuelta en staging (7 → 6 reproducibles públicamente); Tears of Steel no puede aparecer como disponible ni reproducirse desde la plataforma hasta completar la revisión de todos sus derechos. El servicio sigue en pruebas y no está listo para ventas públicas.
 
+
+
+## Bloqueo administrativo de Premium con derechos pendientes — 5 de diciembre de 2026
+
+- **Corrección:** el panel de administración ahora reutiliza `hasSafePremiumPlayback()` al evaluar si un registro puede marcarse como NOIR PREMIUM. La acción queda bloqueada si existen `rights_review_note` o `commercial_reuse_review_note` sin resolver, además de exigir publicación, estado disponible, fuente multimedia compatible, permiso comercial, fundamento de derechos, licencia y evidencia HTTPS.
+- **Mensajes:** el bloqueo explica que hacen falta una fuente multimedia segura, evidencia completa y ausencia de revisiones pendientes.
+- **Commit:** `ace35fbd68ca394045e2bc361f3a26d0276b5784` — `fix(admin): block premium while rights review is unresolved`.
+- **CI:** GitHub Actions #1068, run `47567299394`, terminó **SUCCESS**. Compilación, TypeScript, lint y todas las pruebas del workflow pasaron, incluida la suite `Test Premium playback readiness allowlist`. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47567299394
+- **Preview:** deployment `dpl_7uUNifzC1U6bRqBoSQ4rB49XFUCo`, estado **READY**, URL https://noir-vault-b8lcqunio-cruzgalindocamiloandres574-8998.vercel.app. El alias estable de staging `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` quedó asociado a este deployment. El build completó la compilación Next.js, lint y tipos, generó 29/29 páginas estáticas y creó las funciones serverless.
+- **Smoke HTTP sobre el alias estable de staging:** `/`, `/registro`, `/login` y `/recuperar` responden 200. El HTML de registro contiene el aviso de pruebas y el límite de 2 correos por hora del SMTP Free. `/api/catalog?page=1` responde 200 con 10 registros: 6 disponibles y 4 pendientes; `playback=pending` responde 200 con los cuatro registros pendientes (Agent 327, Cosmos Laundromat, Caminandes y Elephants Dream). Ninguna respuesta contiene Tears of Steel. `/api/checkout` responde 503 de forma deliberada porque no existe biblioteca Premium verificada.
+- **Producción:** consulta de solo lectura confirma que `noir-vault-psi.vercel.app` sigue asociado al deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` (commit `731e51c96796c1b05ff767847d18f33543789b79`). No se promovió el Preview, ni se modificó DNS, variables, secretos, Supabase Production o Stripe Live.
+
+**Resultado:** el panel ya no puede habilitar Premium para fichas con notas de derechos pendientes. Código aprobado por CI y desplegado en Preview. La verificación HTTP no sustituye la prueba real de interacción en Android, reproducción sostenida de cada archivo ni el proceso contractual de licencias; NOIR VAULT sigue sin estar listo para vender suscripciones.
