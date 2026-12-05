@@ -127,6 +127,9 @@ jobs:
       - name: Test catalog sync request method authorization
         run: npm run test:catalog-sync-method
 
+      - name: Test safe catalog sync failure diagnostics
+        run: npm run test:catalog-sync-error
+
       - name: Test same-origin browser write protection
         run: npm run test:same-origin-write
 
