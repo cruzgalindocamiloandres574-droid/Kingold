@@ -32,7 +32,8 @@
     "test:internal-site-origin": "node --experimental-strip-types --test lib/internal-site-origin.test.ts",
     "test:catalog-audio-filter": "bash scripts/test-catalog-audio-filter.sh",
     "test:postgrest-catalog-audio-filter": "bash scripts/test-postgrest-catalog-audio-filter.sh",
-    "test:initial-migration-order": "bash scripts/test-initial-migration-order.sh"
+    "test:initial-migration-order": "bash scripts/test-initial-migration-order.sh",
+    "test:player-surface": "node --experimental-strip-types --test lib/player-surface.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
