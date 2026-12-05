@@ -10,6 +10,7 @@
     "test:stripe-test-config": "node --experimental-strip-types --test lib/stripe-test-config.test.ts",
     "test:subtitle-duration": "node --experimental-strip-types --test lib/subtitle-duration.test.ts",
     "test:auth-redirect": "node --experimental-strip-types --test lib/supabase/safe-redirect.test.ts",
+    "test:auth-callback-url": "node --experimental-strip-types --test lib/supabase/auth-callback-url.test.ts",
     "test:safe-external-embed": "node --experimental-strip-types --test lib/safe-external-embed.test.ts",
     "test:safe-media-url": "node --experimental-strip-types --test lib/safe-media-url.test.ts",
     "test:safe-audio-chapters": "node --experimental-strip-types --test lib/safe-audio-chapters.test.ts",
