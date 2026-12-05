@@ -124,5 +124,8 @@ jobs:
       - name: Test same-origin browser write protection
         run: npm run test:same-origin-write
 
+      - name: Test trusted internal deployment origin
+        run: npm run test:internal-site-origin
+
       - name: Test exact Creative Commons license links
         run: npm run test:license-url
