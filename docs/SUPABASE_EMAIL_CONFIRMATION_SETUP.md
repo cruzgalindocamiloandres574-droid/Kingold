@@ -2,7 +2,7 @@
 
 ## Estado verificado del proyecto
 
-- Proyecto Supabase: creado el **23 de noviembre de 2026**.
+- Proyecto Supabase de pruebas `noir-vault-staging` (`pyytoowwcmedwepwksqp`): creado el **5 de diciembre de 2026**. No confundirlo con la base anterior/Producción.
 - Organización: plan **Free**.
 - La documentación oficial de Supabase indica que, desde el 3 de junio de 2026, los proyectos Free nuevos que usan el SMTP predeterminado no pueden modificar las plantillas de correo. Se mantienen las plantillas predeterminadas; para personalizarlas hace falta configurar un proveedor SMTP propio.
 - Referencia: https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier
