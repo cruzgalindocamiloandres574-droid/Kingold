@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
 import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
+import { getAuthEmailSendErrorMessage } from "@/lib/supabase/auth-email-error";
 
 type Notice = { kind: "error" | "success"; text: string } | null;
 
@@ -57,9 +58,7 @@ export default function Register() {
         const detail = error.message.toLowerCase();
         const friendly = detail.includes("password")
           ? "La contraseña no cumple los requisitos del proyecto. Usa al menos 8 caracteres y vuelve a intentarlo."
-          : detail.includes("too many requests")
-            ? "Se han solicitado demasiados registros. Espera un momento antes de volver a intentarlo."
-            : error.message;
+          : getAuthEmailSendErrorMessage(error, error.message);
         setMessage({ kind: "error", text: friendly });
         return;
       }
