@@ -1,7 +1,22 @@
 # Plan de lanzamiento — NOIR VAULT
 
-**Actualizado:** 4/5 de diciembre de 2026  
+**Actualizado:** 5 de diciembre de 2026  
 **Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
+
+## Endurecimiento adicional de los derechos del catálogo — 5 de diciembre de 2026
+
+- **Hallazgo:** el filtro de visibilidad de la API del catálogo consideraba suficiente que una ficha no tuviera notas de revisión pendientes. Eso podía dejar visible un archivo multimedia aun cuando no hubiese evidencia explícita de permiso comercial.
+- **Corrección:** `lib/catalog-rights-visibility.ts` ahora exige, para mostrar medios reproducibles a usuarios no administradores, permiso comercial afirmativo, fundamento específico de reutilización, fundamento/licencia, al menos una URL de evidencia HTTPS sin credenciales y ausencia de notas de revisión pendientes. Los registros que solo contienen metadatos y no tienen un medio reproducible siguen visibles; los administradores conservan acceso de revisión.
+- **Defensa adicional en la API:** `app/api/catalog/route.ts` aplica el filtro estricto tanto en la consulta PostgREST como en la respuesta de lista y de detalle. Esto complementa RLS, no la sustituye: la política restrictiva debe estar aplicada en la base compartida para proteger también el acceso directo a la Data API.
+- **Pruebas nuevas:** `lib/catalog-rights-visibility.test.ts` cubre permiso ausente, fundamentos/licencia faltantes, enlaces HTTP/no válidos/con credenciales, notas pendientes, evidencia completa, fichas solo informativas y acceso de administración.
+- **Código integrado:** commit `407ef1fd6ee920a5b933b0f9d349907678b78b70` (`fix: enforce media rights in catalog responses`), después de los commits de helper y pruebas.
+- **CI:** GitHub Actions NOIR VAULT CI, run `47463245790`, terminó **SUCCESS**. Pasaron build/TypeScript, migraciones en PostgreSQL desechable, pruebas PostgREST, lint y todas las suites; la prueba nueva de derechos comerciales también pasó. Enlace: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47463245790
+- **Staging:** Vercel deployment `dpl_9kBLrvjG5rK97ZL8MZrxmU4SmQ7f` está **READY**, destino `staging`, URL https://noir-vault-8tyjjmpuq-cruzgalindocamiloandres574-8998.vercel.app. El build completó, generó 29/29 páginas estáticas y creó las funciones serverless. Los aliases de staging se asignaron sin error.
+- **Logs:** en la ventana consultada de 30 minutos no se encontraron errores, warnings ni eventos fatales de runtime. El build sí mostró advertencias no bloqueantes de versión de ESLint y de serialización del caché webpack. No se pudo completar una comprobación HTTP/navegador desde esta sesión; el estado READY no demuestra el comportamiento visual o de usuario.
+- **Producción:** `noir-vault-psi.vercel.app` sigue asignado al deployment antiguo `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`. El nuevo deployment permanece exclusivamente en staging; no se cambió DNS, alias productivo, variables, secretos, Auth, Supabase compartido, Cron ni pagos.
+- **Pendiente crítico:** el conector Supabase sigue sin permisos para consultar o aplicar las migraciones RLS en la base compartida. Las migraciones de derechos y Premium están probadas en PostgreSQL desechable por CI, pero no se declara que estén aplicadas en producción. También faltan el recorrido real de correo/autenticación en Android, prueba real de reproducción y revisión individual de derechos territoriales.
+
+**Resultado:** la API de catálogo ahora falla cerrada ante evidencia comercial insuficiente y la revisión está validada en CI y staging. NOIR VAULT continúa en preparación; no está autorizada ni lista para publicación pública.
 
 ## Auditoría adicional de autenticación y administración — 4/5 de diciembre de 2026
 
