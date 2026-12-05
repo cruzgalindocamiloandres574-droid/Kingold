@@ -123,6 +123,11 @@ psql "$test_database_url" -v ON_ERROR_STOP=1 \
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
 
+# The simulated legacy repair above restores broad service_role grants.
+# Re-run the forward hardening migration and verify it removes that drift.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205162500_restrict_service_role_table_grants.sql
+
 # Simulate the remote project: audio columns exist but the earlier migration's
 # PostgREST computed function was never applied. Recreate it through the
 # forward-only migration, without replaying the backdated migration.
