@@ -84,7 +84,7 @@ export default function Plans() {
       )}
       <p role="status" aria-live="polite" style={{ maxWidth: 560, marginTop: 18 }}>
         {checkingPremium ? "Comprobando el catálogo y la conexión de Stripe…" : !stripeConfigured
-          ? "El pago de prueba está cerrado en Producción. Solo se habilita en una vista previa conectada a una base Supabase aislada."
+          ? "El pago de prueba no está configurado en este entorno. Requiere credenciales privadas de servidor, un catálogo Premium con derechos verificados y Stripe en modo de prueba. No se realizan cobros."
           : premiumReady
             ? "Hay contenido exclusivo con fuente y derechos comerciales verificados. La compra sigue en modo de prueba."
             : "La membresía todavía no está a la venta: primero deben publicarse títulos exclusivos con reproducción y derechos comerciales verificados."}
@@ -103,7 +103,7 @@ export default function Plans() {
         <Link href={"/login?next=" + encodeURIComponent("/planes?checkout=1")}>Iniciar sesión</Link>
       </p>
       <p className="note">
-        Stripe de prueba solo funciona en una vista previa segura con Supabase aislado. Producción permanece cerrada y no acepta cobros ni suscripciones de prueba.
+        El pago de prueba sigue cerrado en este Preview hasta completar las credenciales privadas de servidor y validar contenido Premium. Producción permanece cerrada y no acepta cobros ni suscripciones de prueba.
       </p>
     </main>
   );
