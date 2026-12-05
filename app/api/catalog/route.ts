@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
 import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
+import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,9 +42,14 @@ const DIRECT_AUDIO_FILTER = [
 ].join(",");
 const DIRECT_MEDIA_FILTER = [DIRECT_VIDEO_FILTER, DIRECT_AUDIO_FILTER].join(",");
 const PLAYABLE_MEDIA_FILTER = [DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(",");
+const METADATA_ONLY_VISIBILITY_FILTER =
+  "and(video_url.is.null,fallback_video_url.is.null,audio_url.is.null,has_playable_audio_track.eq.false,content_metadata->>external_embed_url.is.null)";
+const VERIFIED_COMMERCIAL_MEDIA_FILTERS = ["license_url", "rights_evidence_url", "source_page_url"].map((evidenceKey) =>
+  `and(content_metadata->>commercial_reuse_permitted.eq.true,content_metadata->>commercial_reuse_basis.not.is.null,content_metadata->>commercial_reuse_basis.neq.,content_metadata->>license_basis.not.is.null,content_metadata->>license_basis.neq.,content_metadata->>rights_review_note.is.null,content_metadata->>commercial_reuse_review_note.is.null,content_metadata->>${evidenceKey}.like.https://%)`,
+);
 const NON_ADMIN_RIGHTS_VISIBILITY_FILTER = [
-  "and(content_metadata->>rights_review_note.is.null,content_metadata->>commercial_reuse_review_note.is.null)",
-  "and(video_url.is.null,fallback_video_url.is.null,audio_url.is.null,has_playable_audio_track.eq.false,content_metadata->>external_embed_url.is.null)",
+  METADATA_ONLY_VISIBILITY_FILTER,
+  ...VERIFIED_COMMERCIAL_MEDIA_FILTERS,
 ].join(",");
 const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,poster_url,backdrop_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_number,episode_number,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,status,original_language,vote_average,popularity,runtime_minutes,release_date,audio_tracks,subtitle_tracks,audio_languages,has_latin_spanish,catalog_source,requires_premium";
 
@@ -120,18 +126,24 @@ export async function GET(request: NextRequest) {
       const hasDirectVideo = Boolean(getSafeVideoUrl(row?.video_url) || getSafeVideoUrl(row?.fallback_video_url));
       const hasDirectAudio = Boolean(getSafeAudioUrl(row?.audio_url) || hasSafeAudioTrack(row?.audio_tracks));
       const hasInternalMedia = Boolean(row && (hasDirectVideo || hasDirectAudio || safeEmbedUrl));
-      const hasExternalReader = Boolean(row?.reader_url && !hasInternalMedia);
+      const blockedByApplicationRights = Boolean(row && shouldHidePlayableMediaForNonAdmin({
+        metadata,
+        hasPlayableMedia: hasInternalMedia,
+        isAdmin: isCatalogAdmin,
+      }));
+      const visibleRow = blockedByApplicationRights ? null : row;
+      const hasExternalReader = Boolean(visibleRow?.reader_url && !hasInternalMedia);
       return NextResponse.json({
-        results: row ? [row] : [],
-        total: row ? 1 : 0,
-        availableTotal: row?.status === "available" ? 1 : 0,
-        internalTotal: hasInternalMedia ? 1 : 0,
+        results: visibleRow ? [visibleRow] : [],
+        total: visibleRow ? 1 : 0,
+        availableTotal: visibleRow?.status === "available" ? 1 : 0,
+        internalTotal: visibleRow && hasInternalMedia ? 1 : 0,
         externalTotal: hasExternalReader ? 1 : 0,
         upcomingTotal: 0,
         pendingTotal: 0,
         page: 1,
         pageSize: 1,
-        totalPages: row ? 1 : 0,
+        totalPages: visibleRow ? 1 : 0,
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
     let query = db.from("movies")
@@ -260,7 +272,26 @@ export async function GET(request: NextRequest) {
     if (page <= totalPages) {
       const pageResult = await query;
       if (pageResult.error) throw pageResult.error;
-      pageRows = pageResult.data || [];
+      const fetchedRows = pageResult.data || [];
+      pageRows = isCatalogAdmin
+        ? fetchedRows
+        : fetchedRows.filter((candidate) => {
+          const metadata = candidate.content_metadata && typeof candidate.content_metadata === "object" && !Array.isArray(candidate.content_metadata)
+            ? candidate.content_metadata as Record<string, unknown>
+            : null;
+          const playable = Boolean(
+            getSafeVideoUrl(candidate.video_url)
+              || getSafeVideoUrl(candidate.fallback_video_url)
+              || getSafeAudioUrl(candidate.audio_url)
+              || hasSafeAudioTrack(candidate.audio_tracks)
+              || getSafeExternalEmbedUrl(metadata?.external_embed_url),
+          );
+          return !shouldHidePlayableMediaForNonAdmin({
+            metadata,
+            hasPlayableMedia: playable,
+            isAdmin: false,
+          });
+        });
     }
     if (availableResult.error) throw availableResult.error;
     if (internalResult.error) throw internalResult.error;
