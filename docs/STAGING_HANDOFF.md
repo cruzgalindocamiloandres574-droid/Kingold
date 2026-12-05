@@ -4,7 +4,7 @@ Esta guía es para la rama de pruebas, no para Producción.
 
 - Proyecto Supabase: `noir-vault-staging` (`pyytoowwcmedwepwksqp`)
 - Alias Vercel de staging: `https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app`
-- Callback de registro: `/auth/callback`
+- Callback de registro y recuperación: `/auth/confirm` (callback OAuth/compatibilidad: `/auth/callback`)
 - Base de datos productiva y alias público: no modificados.
 
 ## 1. Permitir la redirección de Auth
@@ -18,22 +18,32 @@ Configura:
 
 No sustituyas la URL de Producción por la URL de staging. Estas instrucciones son solo para el proyecto de pruebas. El dominio propio deberá agregarse al proyecto correcto cuando se prepare el lanzamiento definitivo.
 
-## 2. Plantilla de confirmación de correo
+## 2. Correo de confirmación: no editar la plantilla predeterminada
 
-En **Authentication → Email Templates → Confirm signup**, conserva un enlace de confirmación que utilice `{{ .ConfirmationURL }}`. No codifiques a mano la URL de Producción ni una ruta antigua.
+Este proyecto de pruebas es nuevo y usa Supabase Free con el proveedor SMTP integrado. Desde el 3 de junio de 2026, Supabase bloquea la personalización de plantillas en proyectos Free nuevos que usan su SMTP predeterminado. **No intentes modificar “Confirm signup” ni reemplazar `{{ .ConfirmationURL }}`**: se debe conservar la plantilla predeterminada.
 
-La aplicación recibe el retorno en `/auth/callback` y presenta la confirmación de forma explícita en `/confirmar-correo`. El enlace debe conservar el destino de redirección que el formulario de registro envía desde el mismo origen.
+La aplicación envía `emailRedirectTo` desde el mismo hostname de staging y dirige el retorno a `/auth/confirm?next=...`. Supabase construye el enlace predeterminado con el destino de retorno permitido; no hace falta editar el HTML de la plantilla.
+
+Límites del SMTP integrado de Supabase:
+- Solo entrega correos a direcciones que pertenezcan a miembros del equipo de la organización Supabase.
+- Límite actual: 2 correos por hora para todo el proyecto.
+- Es un servicio de mejor esfuerzo para pruebas, no un servicio de producción.
+
+Para comprobar el flujo ahora, usa una dirección de correo que ya pertenezca a un miembro del equipo de la organización. No repitas solicitudes de reenvío: consume el límite compartido. Para aceptar registros de usuarios externos antes de abrir NOIR VAULT al público, habrá que configurar un SMTP propio o un Auth Send Email Hook y revisar sus condiciones/costes antes de activarlo.
+
+Guía técnica ampliada: `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md`.
 
 ## 3. Prueba manual desde Android
 
 Después de guardar la configuración anterior:
 
 1. Abre el alias de staging en el mismo navegador del teléfono.
-2. Registra una cuenta real del operador con una dirección a la que tengas acceso.
-3. Abre el correo de confirmación y sigue el enlace en el mismo navegador.
-4. Verifica que vuelve al sitio, termina la confirmación y permite iniciar sesión.
-5. Reproduce las seis películas disponibles y comprueba que la ficha muestre crédito, licencia y fuente.
-6. Cierra sesión y confirma que `/admin` no permite entrar a un usuario normal.
+2. Usa una dirección que ya pertenezca a un miembro del equipo de la organización Supabase; otras direcciones serán rechazadas por el SMTP integrado.
+3. Registra una cuenta de prueba una sola vez. Ten presente el límite compartido de 2 correos por hora.
+4. Abre el correo predeterminado de Supabase y sigue el enlace en el mismo navegador.
+5. Verifica que vuelve a `/auth/confirm`, termina la confirmación y permite iniciar sesión.
+6. Reproduce las seis películas disponibles y comprueba que la ficha muestre crédito, licencia y fuente.
+7. Cierra sesión y confirma que `/admin` no permite entrar a un usuario normal.
 
 No se ha creado una cuenta ficticia ni se ha enviado correo de prueba automáticamente.
 
