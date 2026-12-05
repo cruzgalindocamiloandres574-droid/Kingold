@@ -1111,7 +1111,7 @@ BEGIN
     AND video_url LIKE 'https://video.blender.org/%/%.mp4'
     AND content_metadata->>'commercial_reuse_permitted' = 'true'
     AND content_metadata->>'license_url' LIKE 'https://creativecommons.org/licenses/%/legalcode'
-    AND content_metadata->>'source_page_url' LIKE 'https://studio.blender.org/%';
+    AND content_metadata->>'source_page_url' LIKE 'https://commons.wikimedia.org/wiki/File:%';
 
   IF seeded_count <> 2 THEN
     RAISE EXCEPTION 'Expected two additional verified Blender Open Movies, received %', seeded_count;
