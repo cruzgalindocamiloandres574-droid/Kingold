@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
 import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
-import { getAuthEmailSendErrorMessage } from "@/lib/supabase/auth-email-error";
+import { getAuthEmailSendErrorMessage, SUPABASE_BUILT_IN_SMTP_NOTICE } from "@/lib/supabase/auth-email-error";
 
 type Notice = { kind: "error" | "success"; text: string } | null;
 
@@ -97,6 +97,7 @@ export default function Register() {
             <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="Mínimo 8 caracteres" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
           </label>
           <small style={{ color: "#8f8d85", lineHeight: 1.5 }}>Te enviaremos un correo de confirmación. Abre el enlace para activar tu cuenta y volver a NOIR VAULT.</small>
+          <p role="note" style={{ margin: 0, padding: "11px 13px", border: "1px solid #8c7248", borderRadius: 8, background: "#211d16", color: "#d8c6a4", fontSize: 12, lineHeight: 1.6 }}>{SUPABASE_BUILT_IN_SMTP_NOTICE}</p>
           {message && <p role={message.kind === "error" ? "alert" : "status"} style={{ margin: "4px 0", color: message.kind === "error" ? "#ffb0a8" : "#c7d9b2", lineHeight: 1.6 }}>{message.text}</p>}
           <button className="btn" type="submit" disabled={busy} style={{ width: "100%", minHeight: 48, opacity: busy ? .65 : 1 }}>{busy ? "CREANDO CUENTA…" : "CREAR MI CUENTA"}</button>
         </form>
