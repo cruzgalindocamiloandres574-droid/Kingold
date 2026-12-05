@@ -106,6 +106,9 @@ jobs:
       - name: Test unresolved media rights visibility
         run: npm run test:catalog-rights-visibility
 
+      - name: Test player surface availability
+        run: npm run test:player-surface
+
       - name: Test malformed Wikidata import responses
         run: npm run test:wikidata-import
 
