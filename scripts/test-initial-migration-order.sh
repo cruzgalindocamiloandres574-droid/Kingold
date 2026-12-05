@@ -1014,4 +1014,34 @@ END;
 $verified_open_movie_seed$;
 SQL
 
+# Metadata-only records created by the admin editor must be counted as
+# source-pending, while records explicitly marked upcoming must stay upcoming.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.movies (title, published, status, content_metadata)
+VALUES
+  ('CI SOURCE PENDING FIXTURE', true, 'soon', '{}'::jsonb),
+  ('CI UPCOMING FIXTURE', true, 'soon', '{"catalog_availability":"upcoming"}'::jsonb)
+ON CONFLICT (title) DO UPDATE
+SET published = EXCLUDED.published,
+    status = EXCLUDED.status,
+    content_metadata = EXCLUDED.content_metadata;
+SQL
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205160500_mark_unavailable_catalog_entries_source_pending.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $availability_metadata$
+BEGIN
+  IF (SELECT content_metadata->>'catalog_availability'
+      FROM public.movies WHERE title = 'CI SOURCE PENDING FIXTURE') <> 'source_pending' THEN
+    RAISE EXCEPTION 'A soon record without source metadata must be classified source_pending';
+  END IF;
+
+  IF (SELECT content_metadata->>'catalog_availability'
+      FROM public.movies WHERE title = 'CI UPCOMING FIXTURE') <> 'upcoming' THEN
+    RAISE EXCEPTION 'The source-pending migration must not overwrite an explicitly upcoming record';
+  END IF;
+END;
+$availability_metadata$;
+SQL
+
 echo "Complete repository migration-chain, forward repair, licence evidence and RLS behavior tests passed."
