@@ -1,3 +1,6 @@
+export const SUPABASE_BUILT_IN_SMTP_NOTICE =
+  "AVISO DE PRUEBAS: el correo integrado de Supabase solo envía a direcciones de miembros del equipo de la organización y tiene un límite compartido de 2 correos por hora. Si tu dirección no pertenece al equipo, no recibirás el enlace. El registro público se habilitará cuando exista un proveedor de correo propio.";
+
 /**
  * Turn Supabase's built-in SMTP restrictions into actionable Spanish guidance.
  * These messages are for the Free-tier, default-email-provider test setup.
