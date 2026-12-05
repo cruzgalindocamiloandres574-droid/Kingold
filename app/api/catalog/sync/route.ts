@@ -7,6 +7,7 @@ import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { parseCommonsImageResponse } from "@/lib/commons-image-response";
 import { buildWikidataImageMetadata } from "@/lib/wikidata-image-metadata";
 import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
+import { summarizeCatalogSyncError } from "@/lib/catalog-sync-error";
 import { isSameOriginWrite } from "@/lib/same-origin-write";
 import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/catalog-import-lock";
 import { isValidWikidataRecoveryTarget, parseWikidataOffsetOverride, WIKIDATA_IMPORT_BATCH_SIZE } from "@/lib/wikidata-import-offset";
@@ -155,6 +156,8 @@ async function runCatalogSync(request: NextRequest) {
   if (!cronAuthorized && (!adminAuthorized || !adminSessionClient)) {
     return NextResponse.json({ error: "La sesión administradora no está disponible. Vuelve a iniciar sesión." }, { status: 401 });
   }
+
+  let importSource: "wikidata" | "librivox" = SOURCE;
 
   try {
     // Always verify the administrator session above, then use the private server key.
@@ -496,6 +499,7 @@ async function runCatalogSync(request: NextRequest) {
       }
     };
     const requestedSource = new URL(request.url).searchParams.get("source") || SOURCE;
+    importSource = requestedSource === LIBRIVOX_SOURCE ? LIBRIVOX_SOURCE : SOURCE;
     if (requestedSource === LIBRIVOX_SOURCE) {
       return await importLibriVox();
     }
@@ -836,9 +840,13 @@ async function runCatalogSync(request: NextRequest) {
       }
     }
   } catch (error) {
-    console.error("Open catalog sync failed", error);
-    const detail = error instanceof Error ? error.message.slice(0, 280) : "Error de origen o base de datos";
-    return NextResponse.json({ error: "Falló la importación desde fuentes abiertas", detail }, { status: 502 });
+    const diagnostic = summarizeCatalogSyncError(importSource, error);
+    console.error("Open catalog sync failed", diagnostic);
+    return NextResponse.json({
+      error: "Falló la importación desde fuentes abiertas",
+      detail: diagnostic.message,
+      source: diagnostic.source,
+    }, { status: 502 });
   }
 }
 
