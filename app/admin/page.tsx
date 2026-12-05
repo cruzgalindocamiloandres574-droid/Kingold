@@ -146,6 +146,10 @@ export default function AdminPage(){
 
   const hasSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||form.reader_url||safeEmbedUrl||hasPlayableAudioTrack);
   const savedStatus=form.status==="available"&&!hasSource?"soon":form.status;
+  // Keep the catalogue's Upcoming vs Source Pending filters in sync with the
+  // editor's single "En preparación" state. An unverified source is pending,
+  // not an announced release date.
+  if(savedStatus==="soon")contentMetadata.catalog_availability="source_pending";
   const payload={
    ...base,
    status:savedStatus,
