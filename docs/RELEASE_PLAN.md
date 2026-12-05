@@ -1231,3 +1231,14 @@ Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS d
 
 **Resultado:** el cambio de diagnóstico está aprobado por CI y desplegado en Preview. La causa del aviso histórico queda pendiente de una ejecución autorizada y observación segura en su entorno; no se debe provocar una importación productiva solo para probar.
 
+## Diagnóstico y mensajes claros para el SMTP de Supabase Free — 5 de diciembre de 2026
+
+- **Hallazgo de configuración:** el proyecto de pruebas `noir-vault-staging` es un proyecto Free nuevo y usa el SMTP predeterminado de Supabase. La guía vigente de Supabase limita ese servicio a direcciones de miembros de la organización, a 2 correos por hora por proyecto y sin SLA; además, desde el 3 de junio de 2026, los proyectos Free nuevos que usan ese SMTP no pueden editar plantillas. El correo predeterminado debe permanecer sin cambios. Referencias oficiales: https://supabase.com/docs/guides/auth/auth-smtp, https://supabase.com/docs/guides/auth/testing-auth-flows y https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier.
+- **Flujo verificado en el código:** registro, reenvío y recuperación usan `emailRedirectTo` hacia `/auth/confirm?next=...`, validado en la allowlist de Supabase. `/auth/callback` queda como ruta OAuth/compatibilidad; no es el callback de registro.
+- **Corrección de UX:** se añadió `lib/supabase/auth-email-error.ts` y cuatro pruebas que distinguen `email_address_not_authorized` y `over_email_send_rate_limit`, además de respuestas antiguas basadas solo en mensaje. Registro, reenvío y recuperación muestran instrucciones en español cuando el SMTP integrado rechaza el destinatario o se alcanza el límite. Otros errores mantienen su mensaje alternativo.
+- **Guía manual corregida:** `docs/STAGING_HANDOFF.md` ya indica no editar “Confirm signup”, usar solo un correo que pertenezca a un miembro del equipo para probar, no exceder el límite de 2 correos/hora y comprobar `/auth/confirm`. `docs/SUPABASE_EMAIL_CONFIRMATION_SETUP.md` ahora identifica el proyecto staging aislado con su referencia correcta.
+- **Próxima validación:** CI #1059, run `47546624793`, valida TypeScript/build, lint y el test `test:auth-email-error`. Se desplegará solo a Preview tras obtener el resultado SUCCESS.
+- **Límite de lanzamiento:** el SMTP integrado no permite registro público con direcciones arbitrarias. Antes del lanzamiento público habrá que elegir y configurar un SMTP propio o un Auth Send Email Hook después de revisar sus términos y coste. No se añadió proveedor ni clave, no se enviaron correos y no se generó ningún gasto. Stripe Live y Producción siguen sin cambios.
+
+**Resultado:** el flujo de autenticación de staging ahora comunica las restricciones reales del plan Free y la documentación ya no pide un paso imposible de completar con el SMTP predeterminado.
+
