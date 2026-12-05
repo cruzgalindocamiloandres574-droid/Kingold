@@ -33,7 +33,8 @@
     "test:catalog-audio-filter": "bash scripts/test-catalog-audio-filter.sh",
     "test:postgrest-catalog-audio-filter": "bash scripts/test-postgrest-catalog-audio-filter.sh",
     "test:initial-migration-order": "bash scripts/test-initial-migration-order.sh",
-    "test:player-surface": "node --experimental-strip-types --test lib/player-surface.test.ts"
+    "test:player-surface": "node --experimental-strip-types --test lib/player-surface.test.ts",
+    "test:catalog-sync-error": "node --experimental-strip-types --test lib/catalog-sync-error.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
