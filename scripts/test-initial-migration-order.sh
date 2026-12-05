@@ -151,6 +151,16 @@ DECLARE
   has_subscription_service_select boolean;
   has_profile_service_table_select boolean;
   has_profile_service_id_select boolean;
+  has_profile_rls boolean;
+  has_anon_profile_select boolean;
+  has_member_profile_select boolean;
+  has_member_profile_display_name_update boolean;
+  has_member_profile_role_update boolean;
+  has_member_profile_id_update boolean;
+  has_anon_movies_truncate boolean;
+  has_member_movies_truncate boolean;
+  has_member_watch_progress_truncate boolean;
+  has_member_profile_insert boolean;
   has_checkout_attempts boolean;
   has_checkout_attempt_id boolean;
   has_checkout_rls boolean;
@@ -273,6 +283,46 @@ BEGIN
   IF has_profile_service_table_select IS DISTINCT FROM false
     OR has_profile_service_id_select IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'service_role profile access must be limited to profiles.id';
+  END IF;
+
+  -- RLS is row-based, so profile writes must additionally be column-scoped.
+  -- Members may edit only display_name; they must never promote themselves,
+  -- alter their profile id, or insert/delete profile rows.
+  SELECT c.relrowsecurity
+    INTO has_profile_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'profiles';
+  SELECT has_table_privilege('anon', 'public.profiles', 'SELECT')
+    INTO has_anon_profile_select;
+  SELECT has_table_privilege('authenticated', 'public.profiles', 'SELECT')
+    INTO has_member_profile_select;
+  SELECT has_column_privilege('authenticated', 'public.profiles', 'display_name', 'UPDATE')
+    INTO has_member_profile_display_name_update;
+  SELECT has_column_privilege('authenticated', 'public.profiles', 'role', 'UPDATE')
+    INTO has_member_profile_role_update;
+  SELECT has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE')
+    INTO has_member_profile_id_update;
+  SELECT has_table_privilege('authenticated', 'public.profiles', 'INSERT')
+    INTO has_member_profile_insert;
+  SELECT has_table_privilege('anon', 'public.movies', 'TRUNCATE')
+    INTO has_anon_movies_truncate;
+  SELECT has_table_privilege('authenticated', 'public.movies', 'TRUNCATE')
+    INTO has_member_movies_truncate;
+  SELECT has_table_privilege('authenticated', 'public.watch_progress', 'TRUNCATE')
+    INTO has_member_watch_progress_truncate;
+
+  IF has_profile_rls IS DISTINCT FROM true
+    OR has_anon_profile_select IS DISTINCT FROM false
+    OR has_member_profile_select IS DISTINCT FROM true
+    OR has_member_profile_display_name_update IS DISTINCT FROM true
+    OR has_member_profile_role_update IS DISTINCT FROM false
+    OR has_member_profile_id_update IS DISTINCT FROM false
+    OR has_member_profile_insert IS DISTINCT FROM false
+    OR has_anon_movies_truncate IS DISTINCT FROM false
+    OR has_member_movies_truncate IS DISTINCT FROM false
+    OR has_member_watch_progress_truncate IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Profile column grants or least-privilege public table grants are unsafe';
   END IF;
 
   SELECT EXISTS (
