@@ -40,6 +40,13 @@ BEGIN
 END;
 $roles$;
 
+-- Model the hosted Supabase project's broad default service_role grants so the
+-- forward security migration must remove them for current and future public tables.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT ALL ON TABLES TO service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  GRANT SELECT, UPDATE, USAGE ON SEQUENCES TO service_role;
+
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid()
@@ -145,7 +152,13 @@ DECLARE
   has_anon_select boolean;
   has_authenticated_select boolean;
   has_authenticated_update boolean;
-  has_service_all boolean;
+  has_service_catalog_sync_access boolean;
+  has_service_movie_sync_access boolean;
+  has_service_checkout_release_access boolean;
+  has_service_profile_id_read boolean;
+  has_service_subscription_sync_access boolean;
+  has_service_member_data_access boolean;
+  has_service_default_public_table_grants boolean;
   has_subscription_provider boolean;
   has_subscription_cancel_fields boolean;
   has_subscription_service_select boolean;
@@ -269,20 +282,88 @@ BEGIN
 
   SELECT has_table_privilege('service_role', 'public.subscriptions', 'SELECT,INSERT,UPDATE')
     INTO has_subscription_service_select;
+  SELECT has_table_privilege('service_role', 'public.subscriptions', 'SELECT,INSERT,UPDATE')
+    AND NOT has_table_privilege('service_role', 'public.subscriptions', 'DELETE')
+    AND NOT has_table_privilege('service_role', 'public.subscriptions', 'TRUNCATE')
+    INTO has_service_subscription_sync_access;
 
-  IF has_subscription_service_select IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'service_role needs server-side subscription access';
+  IF has_subscription_service_select IS DISTINCT FROM true
+    OR has_service_subscription_sync_access IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role subscription access must be limited to SELECT/INSERT/UPDATE';
   END IF;
 
-  -- The service payment role must only receive the profile identifier.
+  -- Catalog synchronization and Premium-readiness need SELECT/INSERT/UPDATE only.
+  SELECT has_table_privilege('service_role', 'public.movies', 'SELECT,INSERT,UPDATE')
+    AND NOT has_table_privilege('service_role', 'public.movies', 'DELETE')
+    AND NOT has_table_privilege('service_role', 'public.movies', 'TRUNCATE')
+    INTO has_service_movie_sync_access;
+
+  IF has_service_movie_sync_access IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role movie access must be limited to SELECT/INSERT/UPDATE';
+  END IF;
+
+  SELECT has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT,INSERT,UPDATE')
+    AND NOT has_table_privilege('service_role', 'public.catalog_import_state', 'DELETE')
+    AND NOT has_table_privilege('service_role', 'public.catalog_import_state', 'TRUNCATE')
+    INTO has_service_catalog_sync_access;
+
+  IF has_service_catalog_sync_access IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role importer checkpoint access must be limited to SELECT/INSERT/UPDATE';
+  END IF;
+
+  -- The signed webhook deletes one exact attempt. Filters expose only two columns.
+  SELECT NOT has_table_privilege('service_role', 'public.checkout_attempts', 'SELECT')
+    AND has_column_privilege('service_role', 'public.checkout_attempts', 'user_id', 'SELECT')
+    AND has_column_privilege('service_role', 'public.checkout_attempts', 'attempt_id', 'SELECT')
+    AND has_table_privilege('service_role', 'public.checkout_attempts', 'DELETE')
+    AND NOT has_table_privilege('service_role', 'public.checkout_attempts', 'INSERT,UPDATE,TRUNCATE')
+    INTO has_service_checkout_release_access;
+
+  IF has_service_checkout_release_access IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role checkout access must be limited to filter columns and DELETE';
+  END IF;
+
+  -- Keep the legacy server-side account-existence check limited to profiles.id.
   SELECT has_table_privilege('service_role', 'public.profiles', 'SELECT')
     INTO has_profile_service_table_select;
   SELECT has_column_privilege('service_role', 'public.profiles', 'id', 'SELECT')
     INTO has_profile_service_id_select;
+  SELECT NOT has_table_privilege('service_role', 'public.profiles', 'SELECT')
+    AND has_column_privilege('service_role', 'public.profiles', 'id', 'SELECT')
+    AND NOT has_column_privilege('service_role', 'public.profiles', 'role', 'SELECT')
+    AND NOT has_column_privilege('service_role', 'public.profiles', 'display_name', 'SELECT')
+    AND NOT has_table_privilege('service_role', 'public.profiles', 'INSERT,UPDATE,DELETE,TRUNCATE')
+    INTO has_service_profile_id_read;
 
   IF has_profile_service_table_select IS DISTINCT FROM false
-    OR has_profile_service_id_select IS DISTINCT FROM true THEN
+    OR has_profile_service_id_select IS DISTINCT FROM true
+    OR has_service_profile_id_read IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'service_role profile access must be limited to profiles.id';
+  END IF;
+
+  -- No server-side route reads or writes personal favorites or playback progress.
+  SELECT has_table_privilege('service_role', 'public.user_library', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+      OR has_table_privilege('service_role', 'public.watch_progress', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+    INTO has_service_member_data_access;
+
+  IF has_service_member_data_access IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'service_role must not access user_library or watch_progress';
+  END IF;
+
+  -- New public tables must not inherit the broad service_role default grant.
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
+    WHERE d.defaclrole = (SELECT oid FROM pg_roles WHERE rolname = 'postgres')
+      AND d.defaclnamespace = 'public'::regnamespace
+      AND d.defaclobjtype = 'r'
+      AND acl.grantee = (SELECT oid FROM pg_roles WHERE rolname = 'service_role')
+  )
+    INTO has_service_default_public_table_grants;
+
+  IF has_service_default_public_table_grants IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'New public tables must not inherit broad service_role privileges';
   END IF;
 
   -- RLS is row-based, so profile writes must additionally be column-scoped.
@@ -451,8 +532,8 @@ BEGIN
     has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT')
     AND has_table_privilege('service_role', 'public.catalog_import_state', 'INSERT')
     AND has_table_privilege('service_role', 'public.catalog_import_state', 'UPDATE')
-    AND has_table_privilege('service_role', 'public.catalog_import_state', 'DELETE')
-    INTO has_service_all;
+    AND NOT has_table_privilege('service_role', 'public.catalog_import_state', 'DELETE')
+    INTO has_service_catalog_sync_access;
 
   IF has_anon_select IS DISTINCT FROM false
     OR has_table_privilege('anon', 'public.catalog_import_state', 'INSERT,UPDATE,DELETE') IS DISTINCT FROM false THEN
@@ -463,11 +544,11 @@ BEGIN
     OR has_table_privilege('authenticated', 'public.catalog_import_state', 'INSERT,DELETE') IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'authenticated must have only SELECT/UPDATE grants for admin RLS';
   END IF;
-  IF has_service_all IS DISTINCT FROM true
+  IF has_service_catalog_sync_access IS DISTINCT FROM true
     OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRUNCATE') IS DISTINCT FROM false
     OR has_table_privilege('service_role', 'public.catalog_import_state', 'REFERENCES') IS DISTINCT FROM false
     OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRIGGER') IS DISTINCT FROM false THEN
-    RAISE EXCEPTION 'service_role must have only SELECT/INSERT/UPDATE/DELETE on importer checkpoints';
+    RAISE EXCEPTION 'service_role must have only SELECT/INSERT/UPDATE on importer checkpoints';
   END IF;
 
   -- User library and per-user checkout-lock data are protected by RLS.
@@ -910,6 +991,26 @@ BEGIN
 END;
 $admin$;
 COMMIT;
+
+-- Run the core server operations as service_role inside a rollback-only
+-- transaction, including filtered checkout deletion with column-scoped SELECT.
+BEGIN;
+SET LOCAL ROLE service_role;
+INSERT INTO public.movies (title, status, published)
+VALUES ('CI SERVICE ROLE MOVIE PROBE', 'soon', false);
+UPDATE public.movies
+SET synopsis = 'transactional privilege probe'
+WHERE title = 'CI SERVICE ROLE MOVIE PROBE';
+INSERT INTO public.catalog_import_state (source)
+VALUES ('ci-service-role-privilege-probe');
+UPDATE public.catalog_import_state
+SET total_imported = total_imported
+WHERE source = 'ci-service-role-privilege-probe';
+DELETE FROM public.checkout_attempts
+WHERE user_id = '00000000-0000-0000-0000-000000000001'
+  AND attempt_id = '00000000-0000-0000-0000-000000000001';
+SELECT id FROM public.profiles LIMIT 1;
+ROLLBACK;
 
 BEGIN;
 SET LOCAL ROLE service_role;
