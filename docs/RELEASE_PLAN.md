@@ -1245,3 +1245,15 @@ Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS d
 
 **Resultado:** el flujo de autenticación de staging ahora comunica las restricciones reales del plan Free y la documentación ya no pide un paso imposible de completar con el SMTP predeterminado.
 
+## Auditoría de solo lectura de RLS, políticas y funciones — staging — 5 de diciembre de 2026
+
+- Proyecto comprobado: `noir-vault-staging` (`pyytoowwcmedwepwksqp`), estado `ACTIVE_HEALTHY`, Postgres 17.12, región `sa-east-1`.
+- **RLS:** las siete tablas del esquema `public` tienen RLS habilitado: `catalog_import_state` (2 políticas), `checkout_attempts` (3), `movies` (9), `profiles` (2), `subscriptions` (1), `user_library` (3) y `watch_progress` (4). Ninguna tabla aparece sin política; no se activó `FORCE ROW LEVEL SECURITY`.
+- **Permisos de navegador:** `anon` tiene solo SELECT a nivel de tabla en `movies`; `authenticated` dispone de los permisos usados por la aplicación, sujetos a las políticas RLS. Las políticas observadas limitan perfiles, biblioteca, progreso y suscripciones a su propietario; las operaciones administrativas de catálogo e importación requieren `private.is_admin()`. Las políticas restrictivas del catálogo exigen evidencia de reutilización comercial para medios reproducibles y membresía activa para medios Premium.
+- **Permisos de servidor:** `service_role` no tiene grants a nivel de tabla en `user_library` ni `watch_progress`. Sus permisos a nivel de tabla quedan acotados a lectura/escritura necesaria de catálogo, checkpoints y suscripciones, y eliminación de intentos de checkout; la lectura de esos intentos y de perfiles continúa limitada por columnas como estaba validado en las pruebas de la migración de mínimo privilegio.
+- **Funciones privilegiadas:** las únicas funciones SECURITY DEFINER identificadas en `public`/`private` fueron `private.is_admin()` y `public.handle_new_user()`. Ambas fijan `search_path` vacío y usan nombres cualificados; `anon` no puede ejecutarlas. `authenticated` puede consultar el helper booleano `private.is_admin()`, pero no ejecutar el trigger `public.handle_new_user()`. `public.acquire_checkout_attempt()` es SECURITY INVOKER y también fija `search_path` vacío.
+- **Advisors:** Supabase Issues devolvió cero findings de seguridad y cero de salud. Performance Advisor informó ocho índices sin uso en la base pequeña de staging (solo severidad informativa); no se eliminaron porque el tráfico de prueba no permite concluir que sobren.
+- **Alcance:** todas las consultas fueron SELECT de solo lectura en la base de staging. No se cambió esquema, grants, políticas, datos, proyecto compartido ni Producción. Esta auditoría no certifica la base productiva original, cuyo acceso sigue pendiente de permisos.
+
+**Resultado:** el estado real de staging coincide con las protecciones validadas en CI: RLS en 7/7 tablas, separación de propietarios, helper administrativo con search_path fijado y privilegios limitados de servidor. Los ocho índices informativos quedan para revisión después de obtener uso real.
+
