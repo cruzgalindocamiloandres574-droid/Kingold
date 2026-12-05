@@ -331,3 +331,16 @@ Las pruebas automatizadas incluyen la regla de fecha/estado y la ejecución de l
 **No asumir que la migración ya está activa en Supabase:** el conector continúa denegando permisos incluso para leer el proyecto. Las dos migraciones de derechos y Premium están en Git y probadas en base temporal de CI, pero no se aplicaron ni verificaron contra el proyecto compartido. La aplicación puede ocultar contenido, pero solo la RLS live protege la Data API directa.
 
 El staging aún no contiene títulos Premium públicos para hacer una prueba real de suscripción y reproducción. No realizar cobros ni promover a Production hasta recuperar permisos Supabase, aplicar y comprobar las dos migraciones y probar el flujo con un título Premium autorizado.
+
+
+## Revisión de Premium y staging actualizado — 4 de diciembre de 2026
+
+- GitHub Actions CI #1005 (run 47443008037), commit 5533445042af929c110b2df3008472c438762926: **SUCCESS**.
+- Vercel staging `dpl_8NJtGgnAX2NJWNBj5HEVUDEbCV3L` está **READY** con el código de revalidación de entitlement Premium antes de iniciar la reproducción. Build Next.js, lint, tipos, 29/29 páginas estáticas y funciones serverless terminaron correctamente.
+- Los dos aliases de staging se asignaron a este deployment. El alias canónico `noir-vault-psi.vercel.app` permanece asignado al deployment anterior de Production; no hubo promoción ni cambio productivo.
+- Los logs warning/error/fatal del staging en la ventana de 30 minutos consultada no devolvieron registros.
+- El SQL final conserva la política `Subscriptions select own` para que cada usuario lea solo sus propias suscripciones; la limpieza de una política heredada usa otro nombre. La cadena de pruebas automatizadas confirma la política canónica y los casos de acceso activo, trialing, vencido y past_due.
+- La migración de derechos `20261204194000_require_resolved_media_rights_notes_for_playback.sql` y la migración Premium `20261204220000_require_active_subscription_for_premium_media.sql` siguen pendientes de confirmación live porque el conector Supabase deniega lectura y migración. No inferir que las políticas están activas solo porque CI las probó en una base desechable.
+- El catálogo público de staging previamente auditado no contiene títulos `requires_premium=true`; queda pendiente la prueba real de membresía Premium y reproducción con un título autorizado. Las pruebas reales de Android y confirmación de correo también continúan pendientes.
+
+**Conclusión:** la barrera de aplicación y la revalidación Premium están integradas y CI está verde; la protección de base de datos compartida sigue sin verificación. No publicar Production ni habilitar cobros hasta aplicar y comprobar las dos migraciones RLS, terminar las pruebas de extremo a extremo y revisar derechos.
