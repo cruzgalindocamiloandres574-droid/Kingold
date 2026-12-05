@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
+import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 
 type Notice = { kind: "error" | "info"; text: string } | null;
 
@@ -50,9 +51,7 @@ export default function Login() {
     setResending(true);
     setMessage(null);
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/confirm", siteUrl);
-      callbackUrl.searchParams.set("next", nextPath);
+      const callbackUrl = buildAuthCallbackUrl(window.location.origin, nextPath);
       const supabase = createBrowserClient(url, key);
       const { error } = await supabase.auth.resend({
         type: "signup",
