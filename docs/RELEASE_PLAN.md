@@ -1080,3 +1080,17 @@ Cambios versionados en `main`:
 - El conector Supabase sigue rechazando incluso `get_project` con `You do not have permission to perform this action`. La nueva migración `20261204220000_require_active_subscription_for_premium_media.sql` y la migración previa de derechos `20261204194000_require_resolved_media_rights_notes_for_playback.sql` siguen versionadas en Git, pero **no hay confirmación de que estén aplicadas en la base compartida**.
 - La protección de aplicación no reemplaza RLS. No publicar Production ni activar pagos mientras no se restablezca el acceso de migración, se aplique y verifique la política live con roles reales, y haya contenido Premium autorizado de prueba.
 - No se creó un deployment nuevo de Vercel para estos commits; Production y su alias siguen sin cambios. No se activaron cobros, llaves Live, DNS, SMTP, importaciones ni tareas programadas.
+
+
+## Revalidación de membresía Premium y staging — 4 de diciembre de 2026 (última revisión)
+
+- CI **NOIR VAULT CI #1005**, run `47443008037`, commit `5533445042af929c110b2df3008472c438762926`: **SUCCESS**. El job `validate` terminó correctamente. La ejecución incluye el entitlement Premium, la revalidación del reproductor y el filtro final de readiness de Checkout.
+- Vercel staging deployment `dpl_8NJtGgnAX2NJWNBj5HEVUDEbCV3L` está **READY**: https://noir-vault-4dns4j0r2-cruzgalindocamiloandres574-8998.vercel.app. Se compiló el commit exacto `5533445`; Next.js compiló, ejecutó lint y comprobación de tipos, generó 29/29 páginas estáticas y preparó las funciones serverless. El build terminó correctamente en 45 segundos.
+- Los aliases de staging `noir-vault-cruzgalindocamiloandres574-8998.vercel.app` y `noir-vault-git-main-cruzgalindocamiloandres574-8998.vercel.app` están asignados al deployment nuevo `dpl_8NJ...`.
+- Verificación explícita del alias productivo: `https://noir-vault-psi.vercel.app` continúa asignado a `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`; no fue promovido ni reasignado. La nueva versión continúa solamente en staging.
+- Logs de runtime de staging, últimos 30 minutos, filtrados a warning/error/fatal: sin registros.
+- Revisión de la cadena SQL de suscripciones: la política propia `Subscriptions select own` permanece creada por el esquema inicial y se conserva al final de la cadena; una limpieza posterior retira una política heredada de nombre diferente. La prueba de migraciones comprueba expresamente la existencia de la política canónica. No hace falta una migración adicional para restaurarla.
+- El conector Supabase sigue devolviendo `You do not have permission to perform this action` al consultar el proyecto o las migraciones. Las migraciones RLS de derechos y Premium están versionadas y probadas en PostgreSQL desechable por CI, pero **no se confirma su aplicación en el proyecto compartido**.
+- El catálogo público revisado anteriormente no contiene filas `requires_premium=true`; todavía falta validar el flujo real de un usuario Premium con un título autorizado. También siguen pendientes las pruebas de navegador Android y el registro/confirmación con un correo de prueba real.
+
+**Estado:** el build más reciente de staging ya está READY y CI está verde. Producción sigue bloqueada hasta aplicar y comprobar RLS en Supabase, completar las pruebas reales de autenticación y reproducción, revisar los derechos por título y aprobar el release. No hubo cambios de DNS, alias productivo, pagos, secretos, Cron ni planes contratados; presupuesto adicional: $0.
