@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getTrustedInternalSiteOrigin } from "@/lib/internal-site-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -24,7 +25,18 @@ async function handleLibriVoxCron(request: NextRequest) {
     at: new Date().toISOString(),
   });
   try {
-    const destination = new URL("/api/catalog/sync?source=librivox", request.url);
+    const trustedOrigin = getTrustedInternalSiteOrigin(
+      process.env.VERCEL_URL,
+      process.env.NEXT_PUBLIC_SITE_URL,
+    );
+    if (!trustedOrigin) {
+      console.error("[librivox-cron] no trusted internal deployment origin is configured");
+      return NextResponse.json(
+        { error: "The LibriVox catalog sync has no trusted deployment origin." },
+        { status: 503 },
+      );
+    }
+    const destination = new URL("/api/catalog/sync?source=librivox", trustedOrigin);
     const upstream = await fetch(destination, {
       method: "GET",
       headers: {
