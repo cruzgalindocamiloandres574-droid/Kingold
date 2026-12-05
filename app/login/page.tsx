@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
 import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
+import { getAuthEmailSendErrorMessage } from "@/lib/supabase/auth-email-error";
 
 type Notice = { kind: "error" | "info"; text: string } | null;
 
@@ -60,12 +61,9 @@ export default function Login() {
       });
 
       if (error) {
-        const detail = error.message.toLowerCase();
         setMessage({
           kind: "error",
-          text: detail.includes("too many requests")
-            ? "Se solicitaron demasiados correos. Espera un momento antes de volver a intentarlo."
-            : "No pudimos reenviar el correo. Comprueba la dirección e inténtalo de nuevo.",
+          text: getAuthEmailSendErrorMessage(error, "No pudimos reenviar el correo. Comprueba la dirección e inténtalo de nuevo."),
         });
         return;
       }
