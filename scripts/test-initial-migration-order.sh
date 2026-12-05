@@ -1014,6 +1014,32 @@ END;
 $verified_open_movie_seed$;
 SQL
 
+# Every public, commercially cleared Blender Open Movie gets its
+# Commons thumbnail from the same source record; no available card is blank.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205161000_fill_verified_open_movie_posters.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $poster_artwork$
+DECLARE
+  poster_count integer;
+BEGIN
+  SELECT count(*) INTO poster_count
+  FROM public.movies
+  WHERE upper(title) IN (
+    'BIG BUCK BUNNY', 'SINTEL', 'SPRING', 'SPRITE FRIGHT', 'COFFEE RUN', 'GLASS HALF'
+  )
+    AND published = true
+    AND status = 'available'
+    AND content_metadata->>'commercial_reuse_permitted' = 'true'
+    AND NULLIF(BTRIM(poster_url), '') IS NOT NULL;
+
+  IF poster_count <> 6 THEN
+    RAISE EXCEPTION 'Expected poster artwork for all six verified open movies, received %', poster_count;
+  END IF;
+END;
+$poster_artwork$;
+SQL
+
 # Metadata-only records created by the admin editor must be counted as
 # source-pending, while records explicitly marked upcoming must stay upcoming.
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
