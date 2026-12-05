@@ -1257,3 +1257,16 @@ Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS d
 
 **Resultado:** el estado real de staging coincide con las protecciones validadas en CI: RLS en 7/7 tablas, separación de propietarios, helper administrativo con search_path fijado y privilegios limitados de servidor. Los ocho índices informativos quedan para revisión después de obtener uso real.
 
+## Aviso previo de autenticación en registro y despliegue staging — 5 de diciembre de 2026
+
+- **UI de registro:** el formulario muestra antes de enviar el alta un aviso visible sobre las restricciones reales del SMTP predeterminado: solo direcciones de miembros del equipo de Supabase y 2 correos por hora por proyecto. Indica que el registro público se habilitará cuando exista un proveedor de correo propio.
+- **Prueba adicional:** `lib/supabase/auth-email-error.test.ts` ahora valida también la existencia del aviso preventivo; total cinco pruebas sobre restricciones y mensajes de SMTP. `app/registro/page.tsx` consume el aviso desde el helper compartido.
+- **CI:** ejecución #1062, run `47547111041`, commit `66ddd5d016ed3d5839b1da0a8500bbef3759cbd8`, terminó **SUCCESS**. Build/TypeScript, lint, PostgreSQL/PostgREST y todas las suites finalizaron correctamente. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47547111041.
+- **Deployment final de staging:** `dpl_C6fkC7Zea7S83i9enkbKnKxT3bXt`, estado **READY**, commit `66ddd5d016ed3d5839b1da0a8500bbef3759cbd8`; alias `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` reasignado a este deployment. URL: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app. El build terminó correctamente y generó 29/29 páginas y las funciones serverless.
+- **Comprobación real del aviso:** `/registro` devuelve HTTP 200 y el HTML servido contiene “AVISO DE PRUEBAS” y “2 correos por hora”. `/login` y `/recuperar` también responden HTTP 200. `/api/catalog?page=1` devuelve 10 fichas: 6 disponibles y 4 pendientes; `playback=pending` devuelve cuatro pendientes.
+- **Estado de seguridad observado:** Advisors de Supabase staging reportan cero hallazgos de seguridad y cero de salud. La auditoría SQL de solo lectura confirma RLS activo en las siete tablas públicas, políticas por propietario y ausencia de ejecución anónima de funciones privilegiadas. Ocho índices sin uso son solo informativos; no se eliminaron.
+- **Producción:** alias `noir-vault-psi.vercel.app` continúa apuntando a `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`; no se movió el alias, no hubo promoción, cambios DNS, variables o secretos. Stripe Live continúa apagado y no se generaron cargos.
+- **Pendiente fuera de automatización:** no se envió ningún correo real ni se creó cuenta. Site URL/Redirect URLs de Supabase y una prueba real con correo de miembro del equipo siguen pendientes. La reproducción completa en Android aún requiere una sesión real en el dispositivo. Checkout permanece cerrado porque no existe aún catálogo Premium con derechos contractuales.
+
+**Resultado:** aviso de registro desplegado y comprobado desde el HTML real de Preview, CI #1062 verde, staging READY. No equivale a habilitar registros públicos ni a declarar el servicio listo para lanzamiento comercial.
+
