@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getAuthEmailSendErrorMessage } from "./auth-email-error.ts";
+import { getAuthEmailSendErrorMessage, SUPABASE_BUILT_IN_SMTP_NOTICE } from "./auth-email-error.ts";
 
 test("explains that the built-in SMTP only accepts organization team addresses", () => {
   const message = getAuthEmailSendErrorMessage({
@@ -34,4 +34,10 @@ test("preserves other provider messages or a safe fallback", () => {
     getAuthEmailSendErrorMessage(null),
     "No se pudo enviar el correo de autenticación.",
   );
+});
+
+test("publishes a clear pre-submit notice for restricted staging SMTP", () => {
+  assert.match(SUPABASE_BUILT_IN_SMTP_NOTICE, /miembros del equipo/);
+  assert.match(SUPABASE_BUILT_IN_SMTP_NOTICE, /2 correos por hora/);
+  assert.match(SUPABASE_BUILT_IN_SMTP_NOTICE, /registro público se habilitará/);
 });
