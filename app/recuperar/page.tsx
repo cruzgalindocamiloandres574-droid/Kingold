@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { createBrowserClient } from "@supabase/ssr";
 import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
+import { getAuthEmailSendErrorMessage } from "@/lib/supabase/auth-email-error";
 
 export default function RecoverAccount() {
   const [email, setEmail] = useState("");
@@ -33,7 +34,7 @@ export default function RecoverAccount() {
       });
       if (resetError) {
         setError(true);
-        setMessage(resetError.message);
+        setMessage(getAuthEmailSendErrorMessage(resetError, resetError.message));
         return;
       }
       setError(false);
