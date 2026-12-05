@@ -1094,3 +1094,22 @@ Cambios versionados en `main`:
 - El catálogo público revisado anteriormente no contiene filas `requires_premium=true`; todavía falta validar el flujo real de un usuario Premium con un título autorizado. También siguen pendientes las pruebas de navegador Android y el registro/confirmación con un correo de prueba real.
 
 **Estado:** el build más reciente de staging ya está READY y CI está verde. Producción sigue bloqueada hasta aplicar y comprobar RLS en Supabase, completar las pruebas reales de autenticación y reproducción, revisar los derechos por título y aprobar el release. No hubo cambios de DNS, alias productivo, pagos, secretos, Cron ni planes contratados; presupuesto adicional: $0.
+
+
+## Diagnóstico de permisos del conector Supabase — 4 de diciembre de 2026
+
+La conexión permite `list_projects`, `list_organizations` y `get_organization`, pero las operaciones del proyecto/base de datos/migraciones (`get_project`, `list_tables`, `list_extensions`, `list_migrations`, `execute_sql` y `apply_migration`) devuelven `MCP error -32600: You do not have permission to perform this action`. El listado de proyectos confirma que el proyecto `ptnmewlckvgbzfrlvdow` está en estado `ACTIVE_HEALTHY` y pertenece a la organización Free `tldroxjapohphctnnmoy`; no hay indicación de proyecto pausado.
+
+La matriz oficial de permisos para tokens Supabase confirma que:
+- `get_project` necesita **Project settings — Read only**.
+- `list_tables`, `list_extensions` y `execute_sql` necesitan **Database — Read only**.
+- `list_migrations` necesita **Migrations — Read only**.
+- `apply_migration` necesita **Migrations — Read and write**.
+
+Referencia oficial: https://supabase.com/docs/guides/platform/personal-access-tokens (sección “MCP tools”). La documentación también aclara que los permisos del token solo reducen lo que ya permite el rol del usuario; no conceden permisos que el usuario no tenga.
+
+**Acción requerida en la cuenta conectada:** desde Supabase → Account → Access Tokens, revisar/crear un token limitado a este proyecto con Project settings Read, Database Read y Migrations Read and write; luego volver a autorizar/reconectar Supabase en ChatGPT con esos permisos. No copiar el token, claves, contraseña de base de datos ni secretos al chat. Si el rol del miembro no admite esos permisos, un propietario de la organización debe conceder el acceso apropiado. No es necesario habilitar Billing ni contratar un plan.
+
+Tras reconectar, orden de verificación: `get_project` → `list_migrations` → `list_tables` / consulta de solo lectura → revisar qué migraciones ya están aplicadas → aplicar únicamente las pendientes, una por una → comprobar RLS con los roles anon/authenticated/admin y ejecutar Advisors. No aplicar a ciegas ni duplicar migraciones.
+
+Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS de derechos y Premium siguen sin confirmación live. Staging permanece READY en `dpl_8NJtGgnAX2NJWNBj5HEVUDEbCV3L`, commit `5533445042af929c110b2df3008472c438762926`. Producción y su alias no se modificaron; Stripe Live sigue apagado y el presupuesto permanece en $0.
