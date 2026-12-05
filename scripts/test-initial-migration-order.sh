@@ -954,7 +954,12 @@ VALUES
   ('SINTEL', true, 'available', 'Legacy CC BY 3.0', 'https://video.blender.org/sintel.mp4'),
   ('SPRING', true, 'available', 'Legacy CC BY 4.0', 'https://video.blender.org/spring.mp4'),
   ('SPRITE FRIGHT', true, 'available', 'Legacy CC BY 1.0', 'https://video.blender.org/sprite-fright.mp4'),
-  ('TEARS OF STEEL', true, 'available', 'Legacy CC BY 3.0', 'https://video.blender.org/tears-of-steel.mp4');
+  ('TEARS OF STEEL', true, 'available', 'Legacy CC BY 3.0', 'https://video.blender.org/tears-of-steel.mp4')
+ON CONFLICT (title) DO UPDATE
+SET published = EXCLUDED.published,
+    status = EXCLUDED.status,
+    license = EXCLUDED.license,
+    video_url = EXCLUDED.video_url;
 SQL
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261205155500_register_verified_blender_open_movie_rights.sql
