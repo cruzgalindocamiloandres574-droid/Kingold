@@ -100,6 +100,9 @@ jobs:
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
 
+      - name: Test admin Premium eligibility and rights evidence
+        run: npm run test:admin-premium-eligibility
+
       - name: Test LibriVox import response validation
         run: npm run test:librivox-import
 
