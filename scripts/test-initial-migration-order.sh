@@ -1098,6 +1098,53 @@ END;
 $catalogue_rights$;
 SQL
 
+# The source page's open licence does not alone clear the soundtrack or
+# performer/portrait rights of Tears of Steel. Hold its record unavailable.
+# Apply twice to prove the forward data correction is idempotent and preserves
+# the original source URL only as private review evidence.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205173500_hold_tears_of_steel_for_rights_review.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261205173500_hold_tears_of_steel_for_rights_review.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $tears_of_steel_hold$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM public.movies
+    WHERE upper(title) = 'TEARS OF STEEL'
+      AND (
+        published IS TRUE
+        OR status <> 'soon'
+        OR requires_premium IS TRUE
+        OR license <> 'Pendiente de verificación'
+        OR video_url IS NOT NULL
+        OR fallback_video_url IS NOT NULL
+        OR audio_url IS NOT NULL
+        OR audio_tracks <> '[]'::jsonb
+        OR content_metadata->>'commercial_reuse_permitted' = 'true'
+      )
+  ) THEN
+    RAISE EXCEPTION 'Tears of Steel must stay unpublished, non-Premium and non-playable pending all rights reviews';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.movies
+    WHERE upper(title) = 'TEARS OF STEEL'
+      AND (
+        content_metadata->>'catalog_availability' <> 'source_pending'
+        OR COALESCE(content_metadata->>'rights_review_video_source_url', '') NOT LIKE 'https://%'
+        OR NULLIF(BTRIM(content_metadata->>'rights_review_note'), '') IS NULL
+        OR NULLIF(BTRIM(content_metadata->>'commercial_reuse_review_note'), '') IS NULL
+      )
+  ) THEN
+    RAISE EXCEPTION 'Tears of Steel must preserve private review evidence and explicit rights-review notes';
+  END IF;
+END;
+$tears_of_steel_hold$;
+SQL
+
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $verified_open_movie_seed$
 DECLARE
