@@ -1149,6 +1149,18 @@ BEGIN
       <> 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Sintel_movie_4K.webm/1280px-Sintel_movie_4K.webm.jpg' THEN
     RAISE EXCEPTION 'Sintel poster must be a thumbnail generated from the licensed Commons video file';
   END IF;
+
+  IF (SELECT license FROM public.movies WHERE upper(title) = 'COFFEE RUN') <> 'CC BY 4.0'
+    OR (SELECT catalog_source FROM public.movies WHERE upper(title) = 'COFFEE RUN')
+      <> 'https://commons.wikimedia.org/wiki/File:Coffee_Run_-_Blender_Open_Movie-full_movie.webm' THEN
+    RAISE EXCEPTION 'Coffee Run must use the CC BY 4.0 evidence for the full Commons movie file';
+  END IF;
+
+  IF (SELECT license FROM public.movies WHERE upper(title) = 'GLASS HALF') <> 'CC BY 4.0'
+    OR (SELECT catalog_source FROM public.movies WHERE upper(title) = 'GLASS HALF')
+      <> 'https://commons.wikimedia.org/wiki/File:Glass_Half_-_Blender_Open_Movie-full_movie.webm' THEN
+    RAISE EXCEPTION 'Glass Half must use the CC BY 4.0 evidence for the full Commons movie file';
+  END IF;
 END;
 $poster_artwork$;
 SQL
