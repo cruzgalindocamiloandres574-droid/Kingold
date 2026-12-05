@@ -4,21 +4,14 @@ import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
-import { hasSafePremiumPlayback } from "@/lib/premium-playback-readiness";
+import { canMarkAdminContentPremium } from "@/lib/admin-premium-eligibility";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
 function isHttpsUrl(value:unknown):boolean{
  if(typeof value!=="string"||!value.trim())return false;
  try{return new URL(value).protocol==="https:";}catch{return false;}
 }
 function canMarkPremium(movie:Movie):boolean{
- const metadata=movie.content_metadata||{};
- const permission=metadata.commercial_reuse_permitted===true||metadata.commercial_reuse_permitted==="true";
- const rightsBasis=typeof metadata.commercial_reuse_basis==="string"&&metadata.commercial_reuse_basis.trim().length>0;
- const licenseBasis=typeof metadata.license_basis==="string"&&metadata.license_basis.trim().length>0;
- const evidenceUrls=[metadata.license_url,metadata.rights_evidence_url,metadata.source_page_url];
- const audioTrackSource=hasSafeAudioTrack(movie.audio_tracks);
- const mediaSource=Boolean(getSafeVideoUrl(movie.video_url)||getSafeVideoUrl(movie.fallback_video_url)||getSafeAudioUrl(movie.audio_url)||getSafeExternalEmbedUrl(metadata.external_embed_url)||audioTrackSource);
- return movie.published&&movie.status==="available"&&permission&&rightsBasis&&licenseBasis&&evidenceUrls.some(isHttpsUrl)&&mediaSource&&hasSafePremiumPlayback(movie);
+ return canMarkAdminContentPremium(movie);
 }
 const PAGE_SIZE=50;
 const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
