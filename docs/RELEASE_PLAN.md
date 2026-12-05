@@ -3,6 +3,19 @@
 **Actualizado:** 5 de diciembre de 2026  
 **Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
 
+## Aislamiento de datos entre Preview y Producción — 5 de diciembre de 2026
+
+- **Hallazgo de configuración Vercel (lectura sin descifrar secretos):** las variables `NEXT_PUBLIC_SUPABASE_URL` y `NEXT_PUBLIC_SUPABASE_ANON_KEY` están asignadas a `production`, `preview` y `development`. La URL pública corresponde al mismo proyecto Supabase `ptnmewlckvgbzfrlvdow`. La clave anónima se mantuvo cifrada/no revelada; no se leyó ningún secreto.
+- **Comprobación de proyectos Supabase:** `list_projects` solo devuelve un proyecto en la organización vinculada: `ptnmewlckvgbzfrlvdow`, estado `ACTIVE_HEALTHY`, región `us-west-2`, Postgres 17. No se encontró una segunda base dedicada a Preview o pruebas.
+- **Impacto:** staging no está aislado de la base de Producción para los flujos de navegador que usan el cliente público de Supabase. RLS sigue siendo la barrera para las escrituras permitidas, pero registro/confirmación de cuentas, lista personal e historial pueden interactuar con el mismo proyecto dependiendo de sus políticas. No realizar registros de prueba, cambios de favoritos, progreso, perfiles ni pruebas de escritura en el staging actual hasta disponer de un proyecto separado o una cuenta de prueba aprobada y un plan de aislamiento verificado.
+- **Límite de credenciales:** las claves administrativas `SUPABASE_SECRET_KEY` / `SUPABASE_SERVICE_ROLE_KEY` son variables de Producción según el inventario sin descifrar; no se copiaron a Preview. Las credenciales de Stripe que aparecen en Preview/Development son marcadas como sensibles y no se descifraron. Stripe Live permanece apagado.
+- **Acción recomendada sin gasto nuevo:** comprobar si el proyecto admite crear un segundo proyecto Supabase gratuito dentro de los límites vigentes de la organización; configurarlo como entorno de prueba independiente con sus propias URL, clave pública, Auth Redirect URLs y datos ficticios. No crear el proyecto ni incurrir en cargos sin verificar los límites de cuenta y confirmar que no requiere un upgrade.
+- **Conector Supabase:** `list_projects` funciona, pero `get_project`, `list_tables`, `list_migrations`, `execute_sql` y `apply_migration` siguen rechazados por `You do not have permission to perform this action`. No se pudo verificar Auth Redirect URLs ni aplicar las migraciones RLS de derechos y Premium en la base compartida.
+- **Estado operativo:** staging `dpl_62xJaVHU7VKxwrzzWTswtK1Z7v2u` permanece READY desde el commit `d0b3d4003f1aa763d4b0ea209855489db48f54af`; es adecuado para revisión de build/código y consultas no mutantes, no para pruebas de cuenta/escritura con datos reales. Producción `noir-vault-psi.vercel.app` sigue en `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`.
+- **Sin cambios:** no se modificaron variables de entorno, claves, Auth, base de datos, RLS, alias productivo o DNS. No se crearon proyectos ni se consumió presupuesto.
+
+**Decisión:** bloquear los recorridos mutantes de Preview hasta crear/validar aislamiento de datos. No declarar terminadas las pruebas reales de autenticación o biblioteca personal.
+
 ## Corrección de apertura del reproductor oficial incrustado — 5 de diciembre de 2026
 
 - **Hallazgo:** `openFilm()` ya aceptaba fichas con `externalEmbedUrl`, pero la condición de renderizado del diálogo solo consideraba vídeo directo, audio o `readerUrl`. Por eso, un título cuyo único medio era un embed oficial validado podía quedar seleccionado sin que apareciera la ventana de reproducción.
