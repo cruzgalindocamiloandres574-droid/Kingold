@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { canMarkAdminContentPremium } from "./admin-premium-eligibility.ts";
+
+const eligible = {
+  published: true,
+  status: "available",
+  video_url: "https://media.example/title.mp4",
+  fallback_video_url: null,
+  audio_url: null,
+  audio_tracks: [],
+  content_metadata: {
+    commercial_reuse_permitted: true,
+    commercial_reuse_basis: "Written permission covers commercial streaming and all embedded audiovisual components.",
+    license_basis: "CC BY 4.0",
+    license_url: "https://media.example/license",
+  },
+};
+
+test("allows Premium only when publication, playable media, and rights evidence are complete", () => {
+  assert.equal(canMarkAdminContentPremium(eligible), true);
+});
+
+test("rejects unpublished or unavailable content", () => {
+  assert.equal(canMarkAdminContentPremium({ ...eligible, published: false }), false);
+  assert.equal(canMarkAdminContentPremium({ ...eligible, status: "soon" }), false);
+});
+
+test("rejects missing commercial permission, basis, license, or HTTPS evidence", () => {
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, commercial_reuse_permitted: false },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, commercial_reuse_basis: " " },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, license_basis: "" },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, license_url: "http://media.example/license" },
+  }), false);
+});
+
+test("rejects unsafe evidence URLs with credentials or non-standard ports", () => {
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, license_url: "https://user:pass@media.example/license" },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, license_url: "https://media.example:8443/license" },
+  }), false);
+});
+
+test("rejects content with unresolved rights-review notes even when all other requirements pass", () => {
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, rights_review_note: "Confirm soundtrack rights." },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, commercial_reuse_review_note: "Verify performer releases." },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: { ...eligible.content_metadata, rights_review_note: "  " },
+  }), true);
+});
+
+test("rejects titles without a supported direct media source", () => {
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    video_url: "https://media.example/watch/title",
+  }), false);
+});
