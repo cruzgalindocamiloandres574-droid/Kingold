@@ -3,6 +3,21 @@
 **Actualizado:** 5 de diciembre de 2026  
 **Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
 
+## Corrección de apertura del reproductor oficial incrustado — 5 de diciembre de 2026
+
+- **Hallazgo:** `openFilm()` ya aceptaba fichas con `externalEmbedUrl`, pero la condición de renderizado del diálogo solo consideraba vídeo directo, audio o `readerUrl`. Por eso, un título cuyo único medio era un embed oficial validado podía quedar seleccionado sin que apareciera la ventana de reproducción.
+- **Corrección:** se añadió `lib/player-surface.ts` y la página principal utiliza `hasPlayerSurface()` para reconocer vídeo, audio, lector externo y embed oficial como superficies válidas. El cambio no modifica la allowlist de proveedores ni habilita URLs de embed no validadas.
+- **Pruebas:** `lib/player-surface.test.ts` cubre vídeo directo, audio, embed sin página de lectura, lector externo y URLs vacías. Se añadió `test:player-surface` a `package.json` y el paso “Test player surface availability” a GitHub Actions.
+- **Commit integrado:** `d0b3d4003f1aa763d4b0ea209855489db48f54af` (`ci: validate player surface regression`).
+- **CI:** GitHub Actions #1020, run `47463983271`, terminó **SUCCESS**. Pasaron build/TypeScript, cadena de migraciones de PostgreSQL desechable, pruebas de PostgREST, lint y la suite nueva de reproductor.
+- **Staging:** deployment `dpl_62xJaVHU7VKxwrzzWTswtK1Z7v2u` está **READY**, URL https://noir-vault-1fx8rxc76-cruzgalindocamiloandres574-8998.vercel.app. La compilación completó y generó 29/29 páginas estáticas, además de las funciones serverless.
+- **Alias:** `noir-vault-git-main-cruzgalindocamiloandres574-8998.vercel.app` está asignado a `dpl_62xJaVHU7VKxwrzzWTswtK1Z7v2u`. El alias productivo `noir-vault-psi.vercel.app` sigue asignado al deployment anterior `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`.
+- **Runtime:** no se encontraron errores, warnings ni eventos fatales en logs de staging para la ventana de 30 minutos revisada. El build muestra avisos no bloqueantes de la versión de ESLint y serialización de webpack.
+- **Limitación:** no se pudo completar una prueba HTTP/navegador real desde este entorno; el hostname de Vercel no es accesible desde la herramienta web. Para cerrar la regresión visual, falta probar en Android un título cuyo único medio sea un embed oficial, además de la reproducción directa ya validada por código y CI.
+- **Sin cambios externos:** no se modificaron Producción, DNS, secretos, variables, Supabase compartido, Auth, Cron ni pagos. Stripe Live sigue apagado y no hubo gastos.
+
+**Resultado:** el caso embed-only ya tiene corrección, prueba de regresión y deployment de staging READY. La publicación pública sigue bloqueada por RLS compartido sin verificar, autenticación/correo real, pruebas de dispositivo, derechos individuales y datos legales reales.
+
 ## Endurecimiento adicional de los derechos del catálogo — 5 de diciembre de 2026
 
 - **Hallazgo:** el filtro de visibilidad de la API del catálogo consideraba suficiente que una ficha no tuviera notas de revisión pendientes. Eso podía dejar visible un archivo multimedia aun cuando no hubiese evidencia explícita de permiso comercial.
