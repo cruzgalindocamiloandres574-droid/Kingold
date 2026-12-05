@@ -10,6 +10,7 @@ import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
+import { hasPlayerSurface } from "@/lib/player-surface";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -922,7 +923,7 @@ export default function Home() {
         <span>© 2026 NOIR VAULT · THE CINEMA CLUB</span>
       </footer>
 
-      {selected && (activeVideoUrl || activeAudioUrl || selected.readerUrl) && (
+      {selected && hasPlayerSurface({ videoUrl: activeVideoUrl, audioUrl: activeAudioUrl, readerUrl: selected.readerUrl, externalEmbedUrl: selected.externalEmbedUrl }) && (
         <div className="playerOverlay" onMouseDown={(event) => { if (event.target === event.currentTarget) closePlayer(); }}>
           <section className="playerDialog" role="dialog" aria-modal="true" aria-label={"Reproductor " + selected.name}>
             <div className="playerHeader"><div><span className="playerBrandDot">N</span><span>NOIR VAULT <i>/</i> OPEN CINEMA</span></div><button onClick={() => closePlayer()} aria-label="Cerrar reproductor">×</button></div>
