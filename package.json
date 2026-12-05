@@ -35,7 +35,8 @@
     "test:initial-migration-order": "bash scripts/test-initial-migration-order.sh",
     "test:player-surface": "node --experimental-strip-types --test lib/player-surface.test.ts",
     "test:catalog-sync-error": "node --experimental-strip-types --test lib/catalog-sync-error.test.ts",
-    "test:auth-email-error": "node --experimental-strip-types --test lib/supabase/auth-email-error.test.ts"
+    "test:auth-email-error": "node --experimental-strip-types --test lib/supabase/auth-email-error.test.ts",
+    "test:admin-premium-eligibility": "node --experimental-strip-types --test lib/admin-premium-eligibility.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
