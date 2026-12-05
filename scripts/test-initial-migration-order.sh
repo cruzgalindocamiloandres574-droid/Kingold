@@ -1103,9 +1103,9 @@ SQL
 # Apply twice to prove the forward data correction is idempotent and preserves
 # the original source URL only as private review evidence.
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
-  -f supabase/migrations/20261205173500_hold_tears_of_steel_for_rights_review.sql
+  -f supabase/migrations/20261205172547_hold_tears_of_steel_for_rights_review.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
-  -f supabase/migrations/20261205173500_hold_tears_of_steel_for_rights_review.sql
+  -f supabase/migrations/20261205172547_hold_tears_of_steel_for_rights_review.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 DO $tears_of_steel_hold$
 BEGIN
