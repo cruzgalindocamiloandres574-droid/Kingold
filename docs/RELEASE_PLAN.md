@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Validación completa de URLs públicas del catálogo y reproductor — 6 de diciembre de 2026
+
+- **Regla común de host público:** `lib/safe-media-url.ts` aplica `isSafePublicHttpsEvidenceUrl` a fuentes directas de vídeo, audio y pistas. `lib/safe-external-page-url.ts` reutiliza ahora la misma regla para enlaces de navegación a fuentes, licencias y lectores. Se rechazan localhost y subdominios, sufijos .local/.internal, intranet de una sola etiqueta, IP literales IPv4/IPv6, direcciones numéricas abreviadas, credenciales, puertos explícitos y destinos no HTTPS.
+- **Pruebas de regresión:** se ampliaron `lib/safe-media-url.test.ts` y `lib/safe-external-page-url.test.ts` con casos de hosts locales, IP privadas/loopback, intranet y :443. Las pruebas conservan los enlaces públicos válidos usados por el catálogo.
+- **CI oficial:** GitHub Actions #1096, run `47596380984`, commit `898676742d058cdadfcf7eeb0a67ce03470578a9`, terminó **SUCCESS**. Pasaron build/TypeScript, migraciones PostgreSQL, filtros PostgREST, lint y todas las suites; en particular las validaciones de medios directos y de enlaces externos del catálogo. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47596380984.
+- **Preview y build:** deployment `dpl_DgKT316MqCKqKqgnb564b1k5CQbK`, SHA `898676742d058cdadfcf7eeb0a67ce03470578a9`, **READY**. Next.js compiló en 15,5 segundos, completó lint y tipos y generó 29/29 páginas, además de las funciones serverless. Build de Vercel completado en 50 segundos. Persisten dos avisos no bloqueantes de webpack sobre serialización de caché y el aviso de mantenimiento de ESLint 9.39.5.
+- **Alias y smoke HTTP:** el alias estable de Staging apunta al deployment nuevo. La portada, registro, login, recuperación, confirmar correo y restablecer respondieron 200; `/api/catalog?page=1` respondió 200 con 10 fichas (6 disponibles, 4 pendientes); los dos endpoints de sincronización devolvieron 401 sin autorización; checkout mantuvo 503 deliberadamente porque no hay catálogo Premium verificado.
+- **Runtime y seguridad:** no hubo logs `error`, `warning` ni `fatal` en la ventana de runtime revisada. Supabase Staging mantiene cero hallazgos de seguridad. Este cambio no requiere migración de base de datos.
+- **Producción y costes:** el alias público de Producción sigue en `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`; no se promovió Staging, no se cambiaron DNS, variables, claves, Auth, base productiva o Stripe Live. No se activaron servicios de pago ni hubo gastos.
+
+**Resultado:** la verificación de hosts públicos para medios y navegación queda implementada en el código de Staging y aprobada por CI #1096. El Preview READY y el smoke HTTP no equivalen a una prueba de transmisión continua en un Android físico. Continúan pendientes la entrega de correo real, la configuración de Auth, la prueba física de reproducción, los derechos/licencias del catálogo Premium y los datos legales reales del operador.
+
 ## Endurecimiento de fuentes multimedia públicas — 6 de diciembre de 2026
 
 - **Validación común:** `lib/safe-media-url.ts` ahora reutiliza `isSafePublicHttpsEvidenceUrl` antes de aceptar una URL de vídeo o audio. El reproductor rechaza hosts locales o de intranet, IP literales IPv4/IPv6, accesos numéricos abreviados, puertos explícitos, credenciales, fragmentos y destinos que no usen HTTPS. Conserva los formatos multimedia soportados y hosts públicos con DNS válido.
