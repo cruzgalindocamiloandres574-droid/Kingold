@@ -1,5 +1,18 @@
 # Plan de lanzamiento — NOIR VAULT
 
+
+## Revisión documentada de derechos en las fichas pendientes — 6 de diciembre de 2026
+
+- **Big Buck Bunny y Sintel:** en Supabase Staging se completaron las URLs oficiales de evidencia de derechos que faltaban y se guardaron los requisitos de atribución. Para la exhibición o retransmisión de la obra completa se debe conservar el rollo íntegro de créditos finales.
+- **Agent 327:** la ficha conserva estado `soon`. Se registró la página oficial del proyecto y el anuncio de Blender Studio que identifica el archivo de la película como CC BY-ND (sin asumir una versión que la fuente no especifica). También se dejó constancia de que el personaje se basa en un cómic de terceros y que la música/alcance de derechos deben revisarse antes de cualquier uso comercial.
+- **Cosmos Laundromat: First Cycle:** se añadieron la página oficial del proyecto y la ficha del episodio de 12 minutos como fuente documental. Blender describe la obra como disponible bajo una licencia permisiva; aún falta confirmar la versión exacta aplicable al máster completo, sus atribuciones y la mezcla de sonido.
+- **Caminandes: Llamigos:** se añadieron la página oficial y la publicación de Blender Studio que explica el uso de Creative Commons para Caminandes y sus activos. La ficha sigue pendiente hasta confirmar la licencia exacta del largometraje corto completo, la música y el sonido.
+- **Elephants Dream:** la ficha documenta CC BY 2.5, el crédito requerido y la página oficial de Blender. La película completa requiere conservar los créditos finales; los archivos de banda sonora que se distribuyen por separado tienen CC BY-NC-ND 2.5 y no deben confundirse con la mezcla integrada del filme. El registro sigue en `soon` hasta verificar el máster audiovisual y un origen de reproducción oficial.
+- **Inventario sin cambios de publicación:** 10 fichas publicadas (6 disponibles, 4 pendientes) y una ficha retenida/no publicada. Ninguno de estos cuatro registros pendientes recibió URL de vídeo, URL de embed ni permiso comercial; no se habilitó su reproducción.
+- **Alcance:** cambios únicamente en metadatos de Supabase Staging y en este documento de la rama `staging/noir-vault`. No se tocó Producción, DNS, secretos, Stripe Live ni se generaron costes. No se requiere nuevo despliegue de aplicación por tratarse de metadatos y documentación.
+
+**Resultado:** las fichas pendientes cuentan ahora con mejor trazabilidad de sus fuentes y con las limitaciones de derechos expresamente registradas. Siguen sin estar disponibles para reproducción hasta cerrar la verificación de licencia, audio, atribución y una fuente de streaming permitida.
+
 ## Protección de afiches y verificación del Preview final — 6 de diciembre de 2026
 
 - **Imágenes externas:** la portada, fichas de título, Mi lista y la actividad de Mi cuenta validan `poster_url` mediante `getSafeExternalPageUrl` antes de renderizarlo. Esto aplica el requisito de HTTPS y host público también a los afiches; se descartan localhost, IP literales, direcciones internas y puertos explícitos. La ficha de título reutiliza el mismo filtro para enlaces de lector, licencia y fuente.
