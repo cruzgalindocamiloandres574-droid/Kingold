@@ -98,7 +98,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     year: Number(movie.release_year || 0),
     duration: movie.duration ? String(movie.duration) : movie.runtime_minutes ? String(movie.runtime_minutes) + " min" : "—",
     synopsis: String(movie.synopsis || ""),
-    posterUrl: String(movie.poster_url || ""),
+    posterUrl: getSafeExternalPageUrl(movie.poster_url) || "",
     videoUrl,
     fallbackVideoUrl,
     audioUrl,
