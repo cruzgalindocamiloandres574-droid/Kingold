@@ -47,8 +47,8 @@ BEGIN
 
   IF EXISTS (
     SELECT 1
-    FROM UNNEST(STRING_TO_ARRAY(host, '.')) AS label
-    WHERE LENGTH(label) > 63
+    FROM UNNEST(STRING_TO_ARRAY(host, '.')) AS labels(value)
+    WHERE LENGTH(value) > 63
   ) THEN
     RETURN false;
   END IF;
