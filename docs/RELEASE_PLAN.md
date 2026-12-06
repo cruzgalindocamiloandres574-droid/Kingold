@@ -3,6 +3,19 @@
 **Actualizado:** 5 de diciembre de 2026  
 **Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
 
+## Gate de derechos Premium y smoke test del Preview — 5 de diciembre de 2026
+
+- **Control adicional de administración:** la decisión para marcar contenido como Premium se extrajo a `lib/admin-premium-eligibility.ts`. La regla exige publicación y disponibilidad, permiso y fundamento de reutilización comercial, licencia documentada, evidencia HTTPS válida, una fuente multimedia segura y ausencia de notas de revisión de derechos sin resolver.
+- **Pruebas:** `lib/admin-premium-eligibility.test.ts` valida el caso permitido y los rechazos por publicación/estado, permiso, licencia, evidencia HTTP o malformada, credenciales/puerto no estándar, observaciones de derechos pendientes y medio no compatible. El comando `test:admin-premium-eligibility` se incorporó al workflow CI.
+- **CI:** ejecución #1073, run `47584595601`, commit `8b7382fe03bb38b21d53cdf36e6b98126885b690`, terminó **SUCCESS**. Completó compilación, TypeScript, lint y todas las suites del workflow, incluida la nueva prueba de elegibilidad Premium. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47584595601.
+- **Preview:** deployment `dpl_J92chxXugLyXVnyVHvFhvPzUy9zV`, estado **READY**, commit exacto `8b7382fe03bb38b21d53cdf36e6b98126885b690`, rama `staging/noir-vault`. URL: https://noir-vault-ntmsmk28n-cruzgalindocamiloandres574-8998.vercel.app. El alias estable `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` apunta a este deployment.
+- **Smoke HTTP:** portada, `/registro`, `/login`, `/recuperar`, `/planes`, `/privacidad`, `/terminos`, `/aviso-legal` y `/contacto` responden HTTP 200. El HTML de registro contiene el aviso sobre SMTP Free y el límite de 2 correos por hora. `/api/catalog?page=1` devuelve HTTP 200 con 10 fichas: 6 disponibles y 4 pendientes; `playback=pending` devuelve las cuatro pendientes. `/api/checkout` devuelve 503 de forma intencional porque no hay biblioteca Premium verificable. La petición anónima a `/auth/confirm?next=%2Fcuenta` termina mostrando el acceso de login; no demuestra confirmación real de correo.
+- **Runtime:** la consulta de logs del deployment para los últimos 30 minutos no devolvió registros `error`, `warning` ni `fatal`. Es una observación acotada a esa ventana, no una garantía de ausencia de fallos.
+- **Producción:** no se promovió el Preview, no se reasignó el alias productivo, no se modificó DNS, configuración de Auth, base de datos productiva, secretos ni Stripe Live.
+- **Límite de validación:** el smoke test HTTP no ejecuta por completo la interfaz JavaScript ni sustituye una prueba física en Android. Siguen pendientes una cuenta real, correo de confirmación entregado, reproducción continua desde el dispositivo, licencias individuales/territoriales para el catálogo comercial y configuración de SMTP externo antes de habilitar registro público.
+
+**Resultado:** el control de elegibilidad Premium pasó CI y está desplegado en Preview. Esta versión de pruebas responde en sus rutas principales; NOIR VAULT aún no está lista para ventas ni publicación comercial.
+
 ## Base de pruebas aislada y permisos mínimos — 5 de diciembre de 2026
 
 - **Proyecto de pruebas:** se creó `noir-vault-staging` en la organización Supabase ya conectada, con cotización de creación de **$0**. Proyecto `pyytoowwcmedwepwksqp`, región `sa-east-1`, estado `ACTIVE_HEALTHY`, Postgres 17.
