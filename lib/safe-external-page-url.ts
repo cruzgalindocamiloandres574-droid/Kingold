@@ -1,3 +1,5 @@
+import { isSafePublicHttpsEvidenceUrl } from "./safe-rights-evidence-url.ts";
+
 /**
  * Validate outbound catalogue links before rendering them as clickable URLs.
  * These are navigation-only links, never fetch targets or iframe sources.
@@ -12,7 +14,8 @@ export function getSafeExternalPageUrl(value: unknown): string | undefined {
   try {
     const url = new URL(candidate);
     if (
-      url.protocol !== "https:"
+      !isSafePublicHttpsEvidenceUrl(candidate)
+      || url.protocol !== "https:"
       || !url.hostname
       || url.username
       || url.password
