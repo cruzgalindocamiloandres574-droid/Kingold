@@ -74,3 +74,7 @@ Do not activate the imports on Netlify at first deploy. Netlify Scheduled Functi
 Keep Vercel Staging intact while evaluating Netlify. Do not change DNS, attach the custom domain, delete the Vercel project, or promote any new Production build until all tests pass and the account owner explicitly authorizes the hosting migration.
 
 A hosting migration alone does not clear the legal/business blockers: real operator details, Colombian privacy and consumer disclosures, rights for each audiovisual/audio component, and a commercial rights review remain necessary. The current catalog has six available open-film embeds, not a large licensed commercial library. NOIR VAULT is not ready to sell subscriptions.
+
+## Search indexing safety for Branch Deploys
+
+The application now fails closed for indexing: it only allows indexing when every configured platform context identifies itself as Production. Vercel Preview and Netlify Branch Deploy/Deploy Preview contexts receive noindex metadata, their title pages use the same noindex policy, and the generated sitemap is empty. The preview robots.txt allows crawlers to fetch public pages so they can read the noindex directive, while still disallowing account and API paths. Do not add any Preview or Branch Deploy host to a public sitemap or search-console property.
