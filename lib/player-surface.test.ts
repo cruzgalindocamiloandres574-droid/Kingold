@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasPlayerSurface } from "./player-surface.ts";
+import { hasFeaturedPlaybackSurface, hasPlayerSurface } from "./player-surface.ts";
 
 test("renders direct video and audio player surfaces", () => {
   assert.equal(hasPlayerSurface({ videoUrl: "https://media.example.org/movie.mp4" }), true);
@@ -22,4 +22,28 @@ test("does not render a player surface for empty or whitespace-only URLs", () =>
   assert.equal(hasPlayerSurface({}), false);
   assert.equal(hasPlayerSurface({ externalEmbedUrl: "   " }), false);
   assert.equal(hasPlayerSurface({ videoUrl: null, audioUrl: "" }), false);
+});
+
+test("recognizes official embeds and audio-track media as featured playback", () => {
+  assert.equal(
+    hasFeaturedPlaybackSurface({
+      externalEmbedUrl: "https://video.blender.org/videos/embed/abc123",
+    }),
+    true,
+  );
+  assert.equal(hasFeaturedPlaybackSurface({ audioUrl: "https://media.example.org/title.mp3" }), true);
+  assert.equal(hasFeaturedPlaybackSurface({ hasAudioTracks: true }), true);
+  assert.equal(
+    hasFeaturedPlaybackSurface({ fallbackVideoUrl: "https://media.example.org/title.mp4" }),
+    true,
+  );
+});
+
+test("does not feature reader-only pages or empty media values", () => {
+  assert.equal(
+    hasFeaturedPlaybackSurface({ readerUrl: "https://reader.example.org/title/1" }),
+    false,
+  );
+  assert.equal(hasFeaturedPlaybackSurface({ externalEmbedUrl: " " }), false);
+  assert.equal(hasFeaturedPlaybackSurface({}), false);
 });
