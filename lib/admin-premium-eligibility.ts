@@ -23,13 +23,19 @@ function isHttpsEvidenceUrl(value: unknown): boolean {
       || hostname.endsWith(".localhost")
       || hostname.endsWith(".local")
       || hostname.endsWith(".internal");
+    const labels = hostname.split(".");
+    const isPublicDnsHost = hostname.length <= 253
+      && labels.length >= 2
+      && labels.every((label) => label.length <= 63
+        && /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(label));
 
     return url.protocol === "https:"
       && !url.username
       && !url.password
       && !url.port
       && !isIpLiteral
-      && !isLocalHost;
+      && !isLocalHost
+      && isPublicDnsHost;
   } catch {
     return false;
   }
@@ -45,6 +51,11 @@ export function canMarkAdminContentPremium(movie: AdminPremiumCandidate): boolea
   const licenseBasis = typeof metadata.license_basis === "string"
     && metadata.license_basis.trim().length > 0;
   const evidenceUrls = [metadata.license_url, metadata.rights_evidence_url, metadata.source_page_url];
+  const providedEvidenceUrls = evidenceUrls.filter((value) =>
+    typeof value === "string" ? value.trim().length > 0 : value !== null && value !== undefined,
+  );
+  const evidenceIsSafe = providedEvidenceUrls.length > 0
+    && providedEvidenceUrls.every(isHttpsEvidenceUrl);
   const mediaSource = Boolean(
     getSafeVideoUrl(movie.video_url)
     || getSafeVideoUrl(movie.fallback_video_url)
@@ -58,7 +69,7 @@ export function canMarkAdminContentPremium(movie: AdminPremiumCandidate): boolea
     && permission
     && rightsBasis
     && licenseBasis
-    && evidenceUrls.some(isHttpsEvidenceUrl)
+    && evidenceIsSafe
     && mediaSource
     && hasSafePremiumPlayback(movie);
 }
