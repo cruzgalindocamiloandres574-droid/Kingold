@@ -144,3 +144,29 @@ test("separates a verified playable Latin-Spanish track from provider metadata",
   assert.equal(hasProviderDeclaredLatinSpanish(["es"]), false);
   assert.equal(hasProviderDeclaredLatinSpanish("es-419"), false);
 });
+
+
+test("rejects localhost, intranet and IP-literal media destinations", () => {
+  const unsafeHosts = [
+    "https://localhost/video.mp4",
+    "https://media.localhost/video.mp4",
+    "https://nas.local/video.mp4",
+    "https://service.internal/video.mp4",
+    "https://127.0.0.1/video.mp4",
+    "https://192.168.1.10/video.mp4",
+    "https://[::1]/video.mp4",
+    "https://2130706433/video.mp4",
+    "https://intranet/video.mp4",
+    "https://media.example:443/video.mp4",
+  ];
+
+  for (const url of unsafeHosts) {
+    assert.equal(getSafeVideoUrl(url), undefined, url);
+    assert.equal(getSafeAudioUrl(url.replace("video.mp4", "audio.mp3")), undefined, url);
+  }
+
+  assert.equal(hasSafeAudioTrack([
+    { url: "https://127.0.0.1/chapter.mp3" },
+    { url: "https://media.local/chapter.mp3" },
+  ]), false);
+});
