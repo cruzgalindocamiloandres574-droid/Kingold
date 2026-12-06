@@ -33,15 +33,15 @@ BEGIN
     RETURN false;
   END IF;
 
-  IF host ~ '(^|\\.)localhost$'
-    OR host ~ '(^|\\.)local$'
-    OR host ~ '(^|\\.)internal$' THEN
+  IF host ~ '(^|\.)localhost$'
+    OR host ~ '(^|\.)local$'
+    OR host ~ '(^|\.)internal$' THEN
     RETURN false;
   END IF;
 
   -- Require a fully-qualified DNS-style hostname with at least two labels.
   IF LENGTH(host) > 253
-    OR host !~ '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$' THEN
+    OR host !~ '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$' THEN
     RETURN false;
   END IF;
 
