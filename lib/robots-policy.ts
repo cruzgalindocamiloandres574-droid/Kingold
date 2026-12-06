@@ -1,7 +1,11 @@
 /**
- * Only index deployments that are explicitly identified as Production.
- * Preview, branch-deploy, deploy-preview, local, and unknown contexts fail closed.
+ * Only index deployments whose configured platform contexts all identify
+ * themselves as Production. Unknown and contradictory contexts fail closed.
  */
 export function isPublicProductionContext(vercelEnv: unknown, netlifyContext: unknown): boolean {
-  return vercelEnv === "production" || netlifyContext === "production";
+  const configuredContexts = [vercelEnv, netlifyContext]
+    .filter((value): value is string => typeof value === "string" && value.length > 0);
+
+  return configuredContexts.length > 0
+    && configuredContexts.every((value) => value === "production");
 }
