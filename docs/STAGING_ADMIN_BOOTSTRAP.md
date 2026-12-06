@@ -3,7 +3,7 @@
 Este procedimiento es exclusivamente para el proyecto de pruebas de NOIR VAULT.
 
 - Proyecto Supabase Staging: `pyytoowwcmedwepwksqp`
-- URL estable de Preview: `https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres-8998.vercel.app`
+- URL estable de Preview: `https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app`
 - Nunca lo ejecutes contra Supabase Production.
 - No compartas contraseñas, claves API ni tokens en GitHub, ChatGPT o mensajes.
 
