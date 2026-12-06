@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
+import { isSafePublicHttpsEvidenceUrl } from "@/lib/safe-rights-evidence-url";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { canMarkAdminContentPremium } from "@/lib/admin-premium-eligibility";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
@@ -39,6 +41,16 @@ export default function AdminPage(){
     setMessage("La fuente de "+label+" debe ser una URL HTTPS válida.");
     return;
    }
+  }
+
+  if(form.reader_url.trim()&&!getSafeExternalPageUrl(form.reader_url)){
+   setMessage("El enlace del lector o fuente debe usar HTTPS y un host público válido, sin IP directa, localhost, intranet ni puertos explícitos.");
+   return;
+  }
+
+  if(form.rights_evidence_url.trim()&&!isSafePublicHttpsEvidenceUrl(form.rights_evidence_url)){
+   setMessage("La evidencia de derechos debe usar HTTPS y un host DNS público válido; no se aceptan IP directas, localhost, intranet ni puertos explícitos.");
+   return;
   }
 
   if(form.video_url.trim()&&!getSafeVideoUrl(form.video_url)){
