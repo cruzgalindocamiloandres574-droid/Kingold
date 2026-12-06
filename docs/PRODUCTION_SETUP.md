@@ -1,3 +1,13 @@
+> **ARCHIVO HISTÓRICO — NO USAR COMO CONFIGURACIÓN VIGENTE.**
+>
+> Este documento conserva apuntes de una operación anterior fechada principalmente el 28 de noviembre de 2026. No debe ejecutarse ni tomarse como prueba del estado actual de Supabase Production, Vercel Production o Stripe. El acceso actual de la conexión a Supabase Production no permitió repetir la auditoría y no se ha certificado su estado. Las cifras y afirmaciones históricas que aparecen más abajo requieren nueva verificación por el propietario antes de cualquier acción.
+>
+> **Estado actual verificado el 6 de diciembre de 2026:** el entorno de trabajo es Supabase Staging (pyytoowwcmedwepwksqp) y Vercel Preview de la rama staging/noir-vault. Staging tiene cero usuarios, cero administradores y cero registros de importación. Consulta la guía vigente [STAGING_ADMIN_BOOTSTRAP.md](STAGING_ADMIN_BOOTSTRAP.md) y el registro [RELEASE_PLAN.md](RELEASE_PLAN.md). No ejecutes instrucciones de este archivo contra Staging o Production sin revisar el proyecto seleccionado.
+>
+> **Pagos:** el código actual de checkout utiliza getStripeTestConfig(), que bloquea explícitamente los entornos Production y solo habilita claves Stripe Test con un proyecto Supabase aislado. No existe autorización para activar Stripe Live, ni se debe usar este archivo para hacerlo.
+>
+> **Plan de hosting:** el equipo Vercel conectado está en Hobby, limitado por sus términos a uso personal/no comercial. No operar suscripciones comerciales desde este plan. El alias Preview/ Staging no es una URL de Producción.
+
 # Configuración final de NOIR VAULT
 
 ## Dar acceso de administrador
