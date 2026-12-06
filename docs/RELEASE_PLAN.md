@@ -2,6 +2,19 @@
 
 
 
+
+## Smoke ampliado del Preview y guía segura para el primer administrador — 6 de diciembre de 2026
+
+- **Rutas públicas:** en el deployment exacto `dpl_G5nAtKg7mKjNYNepqsQZbxp9Y99n`, las rutas `/`, `/registro`, `/login`, `/recuperar`, `/confirmar-correo`, `/restablecer`, `/cuenta`, `/mi-lista`, `/planes`, `/privacidad`, `/terminos`, `/aviso-legal`, `/contacto`, `/admin`, `/robots.txt` y `/sitemap.xml` devolvieron HTTP 200.
+- **Detalles de catálogo:** los diez endpoints consultados por ID devolvieron HTTP 200. Los seis títulos disponibles responden con `status=available` y embed oficial Blender Video. Agent 327, Cosmos Laundromat, Caminandes y Elephants Dream responden con `status=soon`, sin URL de vídeo, audio o embed; sus notas de revisión de derechos siguen visibles para administración y no se exponen al visitante como contenido reproducible.
+- **Inventario confirmado:** 10 publicados (6 disponibles, 4 pendientes), 1 no publicado y 0 registros pendientes con medio reproducible. El catálogo aún es una pequeña selección de obras abiertas, no una biblioteca comercial grande.
+- **Primera cuenta administradora:** consulta SQL confirma 0 usuarios Auth y 0 perfiles antes del primer alta. El trigger `on_auth_user_created` crea el perfil con `role='user'` por defecto. Se añadió `docs/STAGING_ADMIN_BOOTSTRAP.md` con instrucciones para que el propietario cree una cuenta en Authentication → Users → Add user → Create new user, marque Auto confirm únicamente para su propia cuenta de Staging y cambie explícitamente ese perfil a `admin` desde el SQL Editor de Staging. No se creó ni promovió ninguna cuenta.
+- **Política de correo:** para el propietario inicial se documentó la creación directa de usuario (no la invitación que envía un correo); las confirmaciones globales de correo no se desactivan. El alta pública continúa sujeta a la configuración de SMTP propia y Auth.
+- **Estado de despliegue:** la aplicación sigue en Preview READY en el deployment `dpl_G5nAtKg7mKjNYNepqsQZbxp9Y99n`; CI #1111 está en SUCCESS. Los cambios posteriores a este commit son solo documentación y no requieren reconstrucción.
+- **Producción y costes:** no se cambió alias de Producción, DNS, datos productivos ni Stripe Live. Sin servicios nuevos ni costes.
+
+**Resultado:** el Preview y sus rutas esenciales están verificados por HTTP, y existe un procedimiento documentado para crear de forma controlada el primer administrador. Siguen pendientes la ejecución del bootstrap por el propietario, la primera sincronización, la prueba real de reproducción en Android, SMTP/Auth público, la revisión completa de derechos y la auditoría de Producción.
+
 ## Sincronización manual de catálogo bajo RLS y Preview publicado — 6 de diciembre de 2026
 
 - **Cambio de acceso manual:** `app/api/catalog/sync/route.ts` usa ahora el cliente Supabase de la sesión verificada para una sincronización manual `POST` de administrador. Las lecturas, checkpoints e inserciones quedan sujetas a las políticas RLS; la solicitud sigue exigiendo sesión administradora y origen del mismo sitio. No hay fallback a una clave de servicio para peticiones manuales.
