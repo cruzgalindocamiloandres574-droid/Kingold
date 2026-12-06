@@ -1,49 +1,70 @@
-# Conectar NOIR VAULT a Netlify desde Android
+# Conectar NOIR VAULT a Netlify desde Android — Staging
 
-**Objetivo:** enlazar el repositorio existente sin comprar un plan ni crear otro dominio.
+**Objetivo:** preparar un despliegue de pruebas de la rama correcta sin mover el dominio, sustituir Vercel ni contratar un plan.
 
 ## Antes de empezar
 
-- Usa la misma cuenta GitHub que tiene el repositorio `cruzgalindocamiloandres574-droid/Kingold`.
-- Selecciona únicamente el plan Free. No añadas funciones pagas, créditos automáticos ni complementos.
-- No compartas contraseñas, códigos de GitHub ni claves de Supabase/Stripe en el chat.
+- Repositorio: `cruzgalindocamiloandres574-droid/Kingold`.
+- Rama que contiene el código revisado: `staging/noir-vault`.
+- No selecciones `main` para esta primera prueba: no es la rama de Staging que acabamos de validar.
+- Elige únicamente el plan **Free**. No agregues complementos, compra de créditos ni auto-recharge.
+- No cambies DNS ni asignes el dominio propio.
+- No compartas contraseñas, códigos de GitHub ni claves API en el chat.
 
-## Pasos desde el teléfono
+## Crear el sitio de Staging
 
-1. Abre https://app.netlify.com/signup o https://app.netlify.com/.
-2. Elige continuar con GitHub y autoriza Netlify en GitHub. Cuando GitHub muestre la lista de repositorios, concede acceso a `Kingold`. No es necesario dar acceso a todos los repositorios.
-3. En Netlify, abre **Add new site** o **Add new project** y elige **Import an existing project**.
-4. Selecciona **GitHub**, busca `Kingold` y elige la rama `main`.
-5. Conserva los ajustes que detecte Netlify desde el archivo `netlify.toml`: comando `npm run build` y Node.js 22. No cambies el comando ni añadas un plugin de Next.js antiguo.
-6. El asistente de Netlify puede mostrarte un nombre provisional `.netlify.app`. Anótalo; será la URL pública inicial y la necesitaré para terminar la configuración de redirects.
+1. Abre https://app.netlify.com/ e inicia sesión o crea una cuenta.
+2. Elige continuar con GitHub y autoriza acceso únicamente al repositorio `Kingold`.
+3. En Netlify selecciona **Add new project** → **Import an existing project** → **GitHub** y elige `cruzgalindocamiloandres574-droid/Kingold`.
+4. Crea un sitio separado para pruebas, con un nombre parecido a `noir-vault-staging`.
+5. Configura la rama `staging/noir-vault` como **Branch deploy** del sitio. Mantén `main` sin publicar y no actives el dominio propio.
+6. Conserva la configuración detectada desde `netlify.toml`: comando `npm run build` y Node.js 22. Deja que Netlify aplique su adaptador actual de Next.js; no instales el plugin antiguo manualmente.
+7. Cuando Netlify genere la URL branch-deploy `.netlify.app`, anótala. La URL exacta se necesita para las variables públicas y los Redirect URLs de Supabase.
 
-## Variables que habrá que configurar en Netlify
+Los despliegues de rama/Deploy Previews consumen 0 créditos según la tabla actual de Netlify. No cambies a un despliegue de Producción para esta prueba.
 
-Configúralas en la sección **Site configuration → Environment variables** (el nombre exacto puede variar según la interfaz):
+## Variables de entorno — solo contexto Branch Deploy
 
-| Variable | Origen / regla |
+En **Site configuration → Environment variables**, configura para el contexto Branch Deploy:
+
+| Variable | Valor |
 |---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | URL del proyecto Supabase actual |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave pública/anon de Supabase |
-| `SUPABASE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY` | Configura una sola credencial privada del servidor; nunca usar prefijo `NEXT_PUBLIC_` |
-| `NEXT_PUBLIC_SITE_URL` | La URL HTTPS `.netlify.app` que Netlify asignó |
-| `CRON_SECRET` | Solo para futuras tareas protegidas de sincronización |
+| `NEXT_PUBLIC_SUPABASE_URL` | `https://pyytoowwcmedwepwksqp.supabase.co` |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Clave publicable/anon del proyecto Supabase Staging |
+| `NEXT_PUBLIC_SITE_URL` | URL HTTPS exacta branch-deploy que Netlify acaba de asignar |
 
-**Stripe:** no configures claves Live. Checkout debe continuar cerrado hasta crear y comprobar un proyecto Supabase aislado para las pruebas de Stripe y completar la validación de derechos del catálogo. No copies claves de Producción a Preview.
+Introduce la clave publicable directamente en el panel de Netlify. No la envíes por el chat.
 
-Si la interfaz intenta iniciar el despliegue antes de que puedas configurar las variables, no cambies el plan ni los ajustes del proyecto; completa el enlace del repositorio y detente en esa pantalla. Se puede ajustar la configuración del sitio antes del despliegue definitivo.
+**No añadas en esta prueba:** `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` ni claves de Production. La portada y el catálogo público deben funcionar con la clave publicable y RLS. Checkout queda cerrado.
 
-## Después de enlazarlo
+## Supabase Auth de Staging
 
-Cuando Netlify asigne el hostname HTTPS, abre **Supabase → Authentication → URL Configuration** y configura:
+En Supabase Dashboard, selecciona el proyecto **noir-vault-staging** (ref. `pyytoowwcmedwepwksqp`) y en Authentication → URL Configuration añade a Redirect URLs:
 
-- **Site URL:** `https://HOSTNAME-NETLIFY`.
-- **Redirect URLs del hostname Netlify:** `https://HOSTNAME-NETLIFY/auth/confirm` y `https://HOSTNAME-NETLIFY/auth/callback`. Como el Site URL usa ese mismo host, Supabase puede mantener los parámetros de consulta del flujo de confirmación.
-- **Dominio propio verificado:** añade los patrones `https://CUSTOM-DOMAIN/auth/confirm**` y `https://CUSTOM-DOMAIN/auth/callback**`. El callback de confirmación lleva parámetros como `?next=/cuenta`; una entrada exacta sin comodín puede no coincidir y Supabase podría redirigir al Site URL de Netlify. No escribas el carácter `?` en el patrón: en la lista de Supabase actúa como comodín.
-- Si el dominio propio será el host canónico, establece tanto el **Site URL de Supabase** como `NEXT_PUBLIC_SITE_URL` en ese dominio verificado antes de usarlo para registro y confirmación.
+- `https://TU-SITIO-BRANCH.netlify.app/auth/confirm**`
+- `https://TU-SITIO-BRANCH.netlify.app/auth/callback**`
 
-El registro y reenvío de confirmación de NOIR VAULT generan actualmente `/auth/confirm?next=...`; `/auth/callback` se conserva para los flujos OAuth o compatibles.
+Sustituye el host por la URL exacta que asignó Netlify. No cambies la configuración de Supabase Production. Mantén la Site URL vigente hasta haber comprobado que el flujo de confirmación/redirección desde la URL branch-deploy funciona correctamente; cualquier cambio de Site URL se hace solo en Staging.
 
-Envía solo una captura de la página de Netlify donde se vea el nombre del sitio y su URL pública. Oculta cualquier variable, clave, token o dato sensible. Con el hostname podré revisar el ajuste de URL canónica, los redirects de Supabase y la lista final de pruebas.
+El primer administrador sigue siendo una acción del propietario. Crea una cuenta de tu propiedad desde Authentication → Users en Supabase Staging y sigue `docs/STAGING_ADMIN_BOOTSTRAP.md`. No concedas rol admin a otra persona ni pegues credenciales en GitHub.
 
-**Importante:** enlazar GitHub no significa que la web esté publicada. El lanzamiento se considera terminado únicamente después de que el despliegue esté correcto y pasen las pruebas de cuenta, catálogo, administración y reproducción.
+## Pruebas antes de mover el dominio
+
+- La portada y las rutas de cuenta deben responder.
+- `/api/catalog?page=1` debe mostrar las seis fichas disponibles y las cuatro pendientes.
+- `/api/catalog/sync` debe rechazar a visitantes sin sesión administrativa.
+- `/api/checkout` debe permanecer cerrado; no agregues Stripe ni claves privadas.
+- Prueba registro, confirmación y recuperación con una cuenta de Staging controlada.
+- Comprueba reproducción real de cada embed en Android; HTTP 200 no demuestra que el vídeo se reproduzca.
+- Revisa en Netlify el consumo de créditos y detente si aparece una opción que genere cargos.
+
+## Límites del plan Free
+
+Netlify confirma que Free admite proyectos comerciales, pero dispone de 300 créditos mensuales con límite rígido y sin recarga automática. Si se agotan, el proyecto puede pausarse hasta el siguiente ciclo mensual o hasta pasar a un plan de pago. El tráfico, ancho de banda, cómputo y publicaciones a Producción consumen créditos. No alojes archivos de películas en Netlify; los vídeos deben permanecer en fuentes autorizadas externas.
+
+Fuentes oficiales:
+- https://www.netlify.com/platform/
+- https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/
+- https://docs.netlify.com/manage/accounts-and-billing/billing/resume-paused-projects/
+
+**Importante:** conectar GitHub no completa la migración. Vercel y el dominio actual permanecen intactos hasta que el branch-deploy de Netlify pase las pruebas y el propietario autorice por separado el cambio.
