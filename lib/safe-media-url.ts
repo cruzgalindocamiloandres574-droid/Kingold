@@ -1,3 +1,5 @@
+import { isSafePublicHttpsEvidenceUrl } from "./safe-rights-evidence-url.ts";
+
 const VIDEO_EXTENSIONS = /\.(?:mp4|webm)$/i;
 const AUDIO_EXTENSIONS = /\.(?:mp3|m4a|m4b|ogg|opus|wav)$/i;
 
@@ -9,7 +11,8 @@ function getSecureMediaUrl(value: unknown, extensions: RegExp): string | undefin
   try {
     const url = new URL(candidate);
     if (
-      url.protocol !== "https:"
+      !isSafePublicHttpsEvidenceUrl(candidate)
+      || url.protocol !== "https:"
       || url.username
       || url.password
       || url.port
