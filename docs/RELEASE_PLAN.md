@@ -1,6 +1,21 @@
 # Plan de lanzamiento — NOIR VAULT
 
 
+
+## Sincronización manual de catálogo bajo RLS y Preview publicado — 6 de diciembre de 2026
+
+- **Cambio de acceso manual:** `app/api/catalog/sync/route.ts` usa ahora el cliente Supabase de la sesión verificada para una sincronización manual `POST` de administrador. Las lecturas, checkpoints e inserciones quedan sujetas a las políticas RLS; la solicitud sigue exigiendo sesión administradora y origen del mismo sitio. No hay fallback a una clave de servicio para peticiones manuales.
+- **Cron aislado:** las tareas programadas conservan su ruta independiente: requieren `CRON_SECRET` y una clave privada de Supabase en el servidor. No se copiaron secretos de Producción al entorno Preview ni se activaron cron jobs.
+- **Migración Staging:** `20261206180643_admin_session_catalog_import_state_insert.sql` aplicada y registrada en Supabase Staging. Concede `INSERT` en `catalog_import_state` a `authenticated`, pero la política nueva `Admins insert catalog import state` exige `private.is_admin()`. Verificación SQL: RLS activo; `authenticated` puede insertar/leer/actualizar sujeto a políticas; `anon` no puede insertar. Las políticas de lectura y actualización de checkpoints siguen restringidas a administradores.
+- **CI:** GitHub Actions #1111, run `47683297077`, commit `5c8954200c36e27c9a13d83af89b7856826faa5a`, terminó **SUCCESS**. Pasaron build/TypeScript, lint, la cadena y el orden de migraciones y todas las pruebas del workflow, incluida la nueva selección de sesión para la sincronización manual. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47683297077.
+- **Vercel Preview:** deployment `dpl_G5nAtKg7mKjNYNepqsQZbxp9Y99n`, estado **READY**, SHA `5c8954200c36e27c9a13d83af89b7856826faa5a`. URL directa: https://noir-vault-oww26irb7-cruzgalindocamiloandres574-8998.vercel.app. El alias estable `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` quedó asociado al deployment.
+- **Smoke HTTP del Preview exacto:** portada, registro y administración respondieron 200; `/api/catalog?page=1` respondió 200 con 10 fichas (6 disponibles y 4 pendientes); la ruta de sincronización GET anónima respondió 401, como se espera para una ruta reservada; `/api/checkout` respondió 503 deliberadamente porque no se ha verificado el catálogo Premium. El HTML de registro muestra el aviso de SMTP integrado, limitado a miembros del equipo y 2 correos por hora.
+- **Inventario de reproducción:** consulta de la API pública: 6 disponibles, todos con embed oficial; 4 pendientes (Agent 327, Cosmos Laundromat, Caminandes y Elephants Dream); 0 pendientes con vídeo, audio, embed o pistas reproducibles. Tears of Steel sigue sin publicar. No se habilitaron nuevas obras.
+- **Identidad administrativa aún pendiente:** la base Staging tiene 0 usuarios de Auth y 0 perfiles administradores. Por tanto, aunque la ruta manual ya no necesita una clave de servicio, no puede ejecutarse hasta crear la primera cuenta de forma legítima y asignar su rol administrador mediante el panel/control de propietario. No se creó una cuenta ficticia ni se abrió el alta de administradores.
+- **Seguridad y costes:** Supabase Staging no muestra hallazgos en el control de seguridad, rendimiento o salud. No se tocó Producción, DNS, secretos productivos ni Stripe Live; no se crearon usuarios ni se activaron servicios de pago. Sin costes nuevos.
+
+**Resultado:** la sincronización manual quedó técnicamente preparada para administradores bajo RLS y su Preview se encuentra READY con CI verde. La importación real continúa bloqueada por la ausencia de una cuenta administradora en Staging; el cron sigue sin credenciales aisladas y permanece desactivado. El registro público, la prueba real en Android, los derechos comerciales, el correo y la auditoría productiva aún impiden el lanzamiento comercial.
+
 ## Revisión documentada de derechos en las fichas pendientes — 6 de diciembre de 2026
 
 - **Big Buck Bunny y Sintel:** en Supabase Staging se completaron las URLs oficiales de evidencia de derechos que faltaban y se guardaron los requisitos de atribución. Para la exhibición o retransmisión de la obra completa se debe conservar el rollo íntegro de créditos finales.
