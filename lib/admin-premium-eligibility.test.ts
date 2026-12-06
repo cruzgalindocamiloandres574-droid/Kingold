@@ -45,15 +45,23 @@ test("rejects missing commercial permission, basis, license, or HTTPS evidence",
   }), false);
 });
 
-test("rejects unsafe evidence URLs with credentials or non-standard ports", () => {
-  assert.equal(canMarkAdminContentPremium({
-    ...eligible,
-    content_metadata: { ...eligible.content_metadata, license_url: "https://user:pass@media.example/license" },
-  }), false);
-  assert.equal(canMarkAdminContentPremium({
-    ...eligible,
-    content_metadata: { ...eligible.content_metadata, license_url: "https://media.example:8443/license" },
-  }), false);
+test("rejects unsafe evidence URLs with credentials, non-standard ports, or local destinations", () => {
+  for (const licenseUrl of [
+    "https://user:pass@media.example/license",
+    "https://media.example:8443/license",
+    "https://localhost/license",
+    "https://admin.localhost/license",
+    "https://service.local/license",
+    "https://metadata.internal/license",
+    "https://127.0.0.1/license",
+    "https://192.168.1.10/license",
+    "https://[::1]/license",
+  ]) {
+    assert.equal(canMarkAdminContentPremium({
+      ...eligible,
+      content_metadata: { ...eligible.content_metadata, license_url: licenseUrl },
+    }), false, licenseUrl);
+  }
 });
 
 test("rejects content with unresolved rights-review notes even when all other requirements pass", () => {
