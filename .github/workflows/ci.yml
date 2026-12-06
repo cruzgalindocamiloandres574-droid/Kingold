@@ -139,6 +139,9 @@ jobs:
       - name: Test safe catalog sync failure diagnostics
         run: npm run test:catalog-sync-error
 
+      - name: Test public indexing is production-only
+        run: npm run test:robots-policy
+
       - name: Test same-origin browser write protection
         run: npm run test:same-origin-write
 
