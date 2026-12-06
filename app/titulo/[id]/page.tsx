@@ -9,6 +9,7 @@ import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibil
 import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { shouldHidePremiumContent } from "@/lib/premium-entitlement";
+import { isPublicProductionContext } from "@/lib/robots-policy";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -158,7 +159,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     title: `${movie.title} — NOIR VAULT`,
     description,
     alternates: { canonical: `/titulo/${movie.id}` },
-    robots: { index: true, follow: true },
+    robots: isPublicProductionContext(process.env.VERCEL_ENV, process.env.CONTEXT)
+      ? { index: true, follow: true }
+      : { index: false, follow: false },
     openGraph: {
       url: `/titulo/${movie.id}`,
       title: `${movie.title} — NOIR VAULT`,
