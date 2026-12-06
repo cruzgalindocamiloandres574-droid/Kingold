@@ -16,14 +16,14 @@ Estado verificado el 6 de diciembre de 2026.
 ## Deployment vigente
 
 - Estado: READY (Preview)
-- Deployment ID: dpl_Fghj54WnQGsfQoEzXqmPnF2wp2Wa
-- Commit: 986b1fe649351af84e32acfa40c4bd408cc9c619
-- URL individual: https://noir-vault-cbk3rcnkl-cruzgalindocamiloandres574-8998.vercel.app
+- Deployment ID: dpl_F6fa5xAeAJojjGKxBHP7YtfRLgyq
+- Commit: 5b0d83c1f4d5138518724e91c881356d2b563ba8
+- URL individual: https://noir-vault-dgkwoaspz-cruzgalindocamiloandres574-8998.vercel.app
 - Alias estable de Staging: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app
 - Build: Next.js 15.5.29; compilación, lint y TypeScript correctos; 29 páginas estáticas generadas.
-- CI GitHub Actions: #1114, resultado SUCCESS. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47694274059
+- CI GitHub Actions: #1125, resultado SUCCESS. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47696370669
 
-El alias estable está asignado al deployment anterior indicado. Las pruebas de humo de la versión vigente verificaron HTTP 200 en la portada, páginas de cuenta y páginas legales; la API del catálogo respondió 200 con 10 fichas (6 disponibles y 4 pendientes). El runtime no mostró logs recientes error, warning o fatal.
+El alias estable está asignado al deployment indicado. La portada, /robots.txt, /sitemap.xml y una ficha individual responden HTTP 200. En este Preview la portada y las fichas incluyen meta robots noindex,nofollow, el sitemap está vacío, y robots.txt permite a los buscadores leer el noindex mientras bloquea rutas privadas. La API del catálogo responde 200 con 10 fichas (6 disponibles y 4 pendientes). El runtime no mostró logs recientes de error, warning o fatal.
 
 ## Despliegues Git y publicación manual
 
@@ -80,6 +80,7 @@ Con el presupuesto actual de 0 USD, el Preview se mantiene exclusivamente para d
 
 ## Guardas
 
+- Los Preview y Branch Deploys tienen protección de indexación por aplicación: solo los contextos explícitos y coherentes de Producción pueden aparecer en buscadores.
 - No se modificó Vercel Production, DNS ni dominio personalizado.
 - No se copiaron secretos de Production a Preview.
 - Stripe Live permanece deshabilitado; el código de checkout actual solo acepta Stripe Test en un entorno aislado y rechaza Production.
