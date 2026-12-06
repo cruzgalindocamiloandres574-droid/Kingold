@@ -3,13 +3,9 @@ import { useCallback, useEffect, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { canMarkAdminContentPremium } from "@/lib/admin-premium-eligibility";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
-function isHttpsUrl(value:unknown):boolean{
- if(typeof value!=="string"||!value.trim())return false;
- try{return new URL(value).protocol==="https:";}catch{return false;}
-}
 function canMarkPremium(movie:Movie):boolean{
  return canMarkAdminContentPremium(movie);
 }
