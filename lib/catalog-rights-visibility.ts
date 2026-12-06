@@ -1,3 +1,5 @@
+import { hasSafePublicHttpsEvidenceUrls } from "./safe-rights-evidence-url.ts";
+
 export type CatalogRightsMetadata = Record<string, unknown> | null | undefined;
 
 function normalizedMetadata(metadata: CatalogRightsMetadata): Record<string, unknown> | null {
@@ -17,20 +19,11 @@ export function hasUnresolvedRightsReview(metadata: CatalogRightsMetadata): bool
 }
 
 function hasHttpsRightsEvidence(metadata: Record<string, unknown>): boolean {
-  return ["license_url", "rights_evidence_url", "source_page_url"].some((key) => {
-    const value = metadata[key];
-    if (typeof value !== "string" || value.length > 4096) return false;
-
-    try {
-      const url = new URL(value.trim());
-      return url.protocol === "https:"
-        && Boolean(url.hostname)
-        && !url.username
-        && !url.password;
-    } catch {
-      return false;
-    }
-  });
+  return hasSafePublicHttpsEvidenceUrls([
+    metadata.license_url,
+    metadata.rights_evidence_url,
+    metadata.source_page_url,
+  ]);
 }
 
 /**
