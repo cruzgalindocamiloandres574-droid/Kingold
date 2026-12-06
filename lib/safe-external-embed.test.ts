@@ -15,12 +15,19 @@ test("allows the reviewed official embed providers used by the catalogue", () =>
     getSafeExternalEmbedUrl("https://archive.org/embed/BarceloneEtSonParc"),
     "https://archive.org/embed/BarceloneEtSonParc",
   );
+  assert.equal(
+    getSafeExternalEmbedUrl("https://video.blender.org/videos/embed/pAQiVCgv2CsLg79KKXUoMw?p2p=0"),
+    "https://video.blender.org/videos/embed/pAQiVCgv2CsLg79KKXUoMw?p2p=0",
+  );
 });
 
 test("rejects providers outside the reviewed allowlist", () => {
   assert.equal(getSafeExternalEmbedUrl("https://attacker.example/embed/video"), undefined);
   assert.equal(getSafeExternalEmbedUrl("https://www.youtube.com/embed/IN6w6GnN-Ic"), undefined);
   assert.equal(getSafeExternalEmbedUrl("https://youtube-nocookie.com/embed/IN6w6GnN-Ic"), undefined);
+  assert.equal(getSafeExternalEmbedUrl("https://video.blender.org/w/pAQiVCgv2CsLg79KKXUoMw"), undefined);
+  assert.equal(getSafeExternalEmbedUrl("https://video.blender.org/videos/watch/264ff760-803e-430e-8d81-15648e904183"), undefined);
+  assert.equal(getSafeExternalEmbedUrl("https://video.blender.org.evil.example/videos/embed/pAQiVCgv2CsLg79KKXUoMw"), undefined);
 });
 
 test("rejects insecure URLs and authority confusion", () => {
