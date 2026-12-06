@@ -1,74 +1,91 @@
-# NOIR VAULT — despliegue manual de staging en Vercel
+# NOIR VAULT — despliegue y operación de Staging en Vercel
 
-Estado verificado el 4 de diciembre de 2026.
+Estado verificado el 6 de diciembre de 2026.
 
 ## Proyecto
 
-- Proyecto Vercel: `noir-vault`
-- Project ID: `prj_ZsvMmtCGL7xnSY8cBrhpNwMXkifc`
-- Equipo: `team_uTuGWLRzqzN7FeN7MstG392L`
-- Plan: Hobby
+- Proyecto Vercel: noir-vault
+- Project ID: prj_ZsvMmtCGL7xnSY8cBrhpNwMXkifc
+- Equipo: team_uTuGWLRzqzN7FeN7MstG392L
+- Plan actual: Hobby
 - Framework: Next.js 15
-- Dominio personalizado: todavía no configurado.
+- Repositorio: cruzgalindocamiloandres574-droid/Kingold
+- Rama de pruebas: staging/noir-vault
+- Dominio personalizado: no configurado
 
-## Por qué los despliegues automáticos permanecen desactivados
+## Deployment vigente
 
-El archivo `vercel.json` contiene:
+- Estado: READY (Preview)
+- Deployment ID: dpl_Fghj54WnQGsfQoEzXqmPnF2wp2Wa
+- Commit: 986b1fe649351af84e32acfa40c4bd408cc9c619
+- URL individual: https://noir-vault-cbk3rcnkl-cruzgalindocamiloandres574-8998.vercel.app
+- Alias estable de Staging: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app
+- Build: Next.js 15.5.29; compilación, lint y TypeScript correctos; 29 páginas estáticas generadas.
+- CI GitHub Actions: #1114, resultado SUCCESS. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47694274059
 
-```json
-{
-  "git": {
-    "deploymentEnabled": false
-  },
-  "ignoreCommand": "exit 1"
-}
-```
+El alias estable está asignado al deployment anterior indicado. Las pruebas de humo de la versión vigente verificaron HTTP 200 en la portada, páginas de cuenta y páginas legales; la API del catálogo respondió 200 con 10 fichas (6 disponibles y 4 pendientes). El runtime no mostró logs recientes error, warning o fatal.
 
-`git.deploymentEnabled: false` evita que cada push cree una publicación Git automática. Se conserva deliberadamente porque NOIR VAULT requiere revisión antes de publicar.
+## Despliegues Git y publicación manual
 
-El ajuste global de Vercel **Ignored Build Step** tenía un comando que terminaba con código 0; Vercel cancela una compilación cuando ese comando devuelve 0. La propiedad `ignoreCommand` del `vercel.json` sustituye esa condición para el despliegue que contiene la configuración. `exit 1` permite que una implementación manual explícita continúe. No se cambió el ajuste global del proyecto.
+El archivo vercel.json mantiene:
 
-Documentación oficial:
-- [Git configuration — deploymentEnabled](https://vercel.com/docs/project-configuration/git-configuration)
-- [vercel.json — ignoreCommand](https://vercel.com/docs/project-configuration/vercel-json)
-- [Ignored Build Step](https://vercel.com/kb/guide/how-do-i-use-the-ignored-build-step-field-on-vercel)
+- git.deploymentEnabled = false
+- ignoreCommand = "exit 1"
 
-## Staging validado
+Esto impide que cada push publique automáticamente. Los despliegues se crean manualmente después de verificar el commit y el CI. No se cambió el ajuste global Ignored Build Step del proyecto.
 
-- Estado: **READY**
-- Deployment ID: `dpl_F2npig45zDktHPxnDAW4dMipB99Z`
-- Commit: `8295327cd9adca49b8701037a5bc3e0564ef00c3`
-- Rama: `test/harden-librivox-response`
-- URL: https://noir-vault-d36ryz3o3-cruzgalindocamiloandres574-8998.vercel.app
-- Alias de staging: `noir-vault-cruzgalindocamiloandres574-8998.vercel.app`
-- Build: Next.js 15.5.29; compilación, lint y comprobación de tipos correctas; 29 de 29 páginas estáticas generadas.
+Procedimiento:
 
-La URL no pudo inspeccionarse desde el navegador externo de validación de esta sesión. El proyecto tiene protección SSO configurada para previews; el acceso puede requerir sesión autorizada de Vercel. No desactivar protección para facilitar pruebas.
+1. Revisar el commit de staging/noir-vault y confirmar CI en verde.
+2. Crear un deployment exclusivamente Preview para el SHA aprobado.
+3. Verificar que el deployment corresponda a staging/noir-vault y que termine READY.
+4. Comprobar el alias estable, portada y API de catálogo.
+5. No promover Preview a Production ni asignar dominios de Producción desde este procedimiento.
 
-## URL de autenticación para la rama de pruebas
+## Supabase Staging y autenticación
 
-- La variable global `NEXT_PUBLIC_SITE_URL` conserva el hostname de proyecto `https://noir-vault-psi.vercel.app`, que Vercel confirma como dominio del proyecto y verificado. No es un dominio personalizado ni la URL exclusiva de esta vista previa.
-- Para no enviar los correos de pruebas a la URL canónica de producción, se creó una variable **Preview, limitada a la rama** `test/harden-librivox-response`: `NEXT_PUBLIC_SITE_URL=https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app`.
-- Esta variable no modifica el valor de Production ni los otros previews. La nueva implementación Preview debe compilarse después de crearla para incorporar el valor público en el bundle.
-- Antes de probar confirmaciones, el panel Supabase debe permitir el patrón de Redirect URL de esa rama `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm**`; si se prueba OAuth, añade también `https://noir-vault-git-test-hard-fc6ee9-cruzgalindocamiloandres574-8998.vercel.app/auth/callback**`. El callback de registro incluye parámetros de consulta como `?next=/cuenta`, por lo que una entrada exacta sin comodín puede no coincidir. En los patrones de Supabase no escribas `?`: funciona como comodín. La conexión de Supabase disponible no permite leer ni editar la lista de Redirect URLs, por lo que no se afirma que esté autorizada.
-- La protección SSO de Preview permanece activa. El correo predeterminado de Supabase Free solo sirve para miembros del equipo y no habilita registro público.
+- Proyecto Supabase Staging: noir-vault-staging
+- Project ref: pyytoowwcmedwepwksqp
+- Región: sa-east-1
+- Estado de proyecto observado: ACTIVE_HEALTHY
 
-## Límites de seguridad
+La allowlist de URLs de Auth no se pudo leer desde la conexión actual. El propietario debe comprobar en Authentication → URL Configuration del proyecto Staging:
 
-- Este despliegue es **staging**, no producción. No se asignó dominio personalizado ni se hizo alias a producción.
-- El proyecto continúa sin publicar automáticamente pushes de Git.
-- El ajuste global de Ignored Build Step no se modificó.
-- No se cambió ninguna variable de entorno, ajuste de Auth, DNS, webhook Live ni clave de Stripe.
-- Stripe sigue en modo de prueba.
-- Una compilación correcta no certifica funcionamiento de correo, pagos, streaming, derechos, reproducción en dispositivos ni que el registro público esté listo.
+- Site URL: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app
+- Redirect URL: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/**
 
-## Procedimiento para futuros despliegues manuales
+No sustituyas por estas direcciones la configuración de Supabase Production.
 
-1. Revisa el último commit y comprueba que GitHub Actions está en verde.
-2. Usa el project ID anterior y el SHA exacto aprobado al crear un despliegue manual con target `staging`.
-3. Verifica en los logs que aparezca `Running "exit 1"` seguido de `Running "vercel build"`.
-4. Comprueba el estado `READY`, el SHA y el target del despliegue.
-5. Mantén el PR abierto hasta terminar las pruebas funcionales y de derechos.
-6. No uses target `production`, no asignes el dominio personalizado ni fusiones a `main` hasta que el lanzamiento sea aprobado.
+### Primer administrador pendiente
 
-Con el presupuesto actual de $0, utiliza únicamente recursos incluidos en el plan gratuito y detente si Vercel presenta un aviso de pago, límite que exija actualización o consumo facturable.
+La consulta de solo lectura del 6 de diciembre de 2026 devolvió:
+
+- Usuarios en auth.users: 0
+- Perfiles con rol admin: 0
+- Registros en catalog_import_state: 0
+
+No hay un administrador de Staging ni se han iniciado importaciones. El propietario debe crear su propia cuenta desde el Dashboard de Supabase Staging y promover solo ese perfil, siguiendo el procedimiento de docs/STAGING_ADMIN_BOOTSTRAP.md. No se debe crear una cuenta ficticia ni conceder el rol a una identidad no verificada.
+
+## Límites del plan y uso comercial
+
+La cuenta Vercel conectada figura actualmente en el plan Hobby. Los términos oficiales de Vercel restringen el uso de Hobby a proyectos personales o no comerciales. NOIR VAULT está concebido como una plataforma de suscripción, por lo que no debe venderse, cobrar suscripciones ni explotarse comercialmente mientras siga desplegado bajo este plan.
+
+Fuentes oficiales vigentes consultadas el 6 de diciembre de 2026:
+
+- Términos de Vercel, sección Hobby Plan: https://vercel.com/legal/terms
+- Vercel Hobby Plan: https://vercel.com/docs/plans/hobby
+- Planes y precios de Vercel: https://vercel.com/pricing
+
+Con el presupuesto actual de 0 USD, el Preview se mantiene exclusivamente para desarrollo y pruebas no comerciales. No se actualizó el plan ni se contrató ningún servicio. Una migración a un proveedor alternativo requiere una evaluación separada de compatibilidad, límites, términos de uso y pruebas; no se debe asumir que cualquier plan gratuito permite uso comercial.
+
+## Guardas
+
+- No se modificó Vercel Production, DNS ni dominio personalizado.
+- No se copiaron secretos de Production a Preview.
+- Stripe Live permanece deshabilitado; el código de checkout actual solo acepta Stripe Test en un entorno aislado y rechaza Production.
+- /api/checkout permanece cerrado porque no existe biblioteca Premium con derechos y fuentes verificadas.
+- Los endpoints manuales de importación responden 401 sin administrador.
+- Una respuesta HTTP 200 no certifica confirmación de correo ni reproducción completa en un dispositivo Android.
+- No habilitar Cron en Staging sin credenciales privadas propias de Staging y una prueba controlada. No reutilizar claves de Production.
+
+**Resultado:** Staging tiene una compilación aprobada y un alias funcional para pruebas. No es una instalación comercial ni está lista para cobrar suscripciones.
