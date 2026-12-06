@@ -1,12 +1,12 @@
 # Netlify migration readiness
 
-**Status: prepared, not connected or deployed.** This file records a cost-conscious migration path for NOIR VAULT. It does not claim that a Netlify account exists, that the repository has been connected there, or that the production domain has moved.
+**Status: prepared, not connected or deployed (verified 6 December 2026).** This file records a cost-conscious migration path for NOIR VAULT. It does not claim that a Netlify account exists, that the repository has been connected there, or that the production domain has moved.
 
 ## Why Netlify is the candidate
 
-- Netlify states that its Free plan can be used for commercial projects, including products that charge customers.
+- Netlify states on its official platform FAQ that the Free plan has no restriction on commercial use, including products that charge customers. Keep hosted Checkout external (Stripe-hosted) and do not build an in-site card-data form. https://www.netlify.com/platform/
 - Its current Next.js adapter is based on OpenNext and supports Next.js 13.5+; the app's Next.js 15 App Router, server rendering, middleware, route handlers, and `next/image` are within the documented feature set.
-- The Free plan is limited to 300 credits per month with a hard stop. Current metering includes 15 credits per production deployment, 20 credits per GB of outbound bandwidth, 10 credits per GB-hour of compute, and 2 credits per 10,000 web requests. Free has no automatic credit recharge.
+- The Free plan is limited to 300 credits per month with a hard stop and no auto-recharge. Branch deploys/Deploy Previews cost 0 credits; a production deployment costs 15 credits. Current metering also includes 20 credits per GB of outbound bandwidth, 10 credits per GB-hour of compute, and 2 credits per 10,000 web requests. If credits run out, the project pauses until the next monthly reset or a paid plan is selected. https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/ https://docs.netlify.com/manage/accounts-and-billing/billing/resume-paused-projects/
 
 **Important for a streaming product:** use Netlify for the application, pages, API routes, and small web assets only. Do not upload movie or episode files to Netlify as a media CDN. Large media delivery needs an authorized media host/CDN and its own rights, cost, and bandwidth review. Images and other assets served by Netlify still count as outbound bandwidth.
 
@@ -32,7 +32,7 @@ Add values in the site's environment-variable settings. Never commit secret valu
 
 Do not copy secret values into this document. Do not set any Stripe live key. Stripe Test Checkout, portal, and webhook are deliberately disabled in Vercel/Netlify Production; test webhooks must never write to the Production Supabase database.
 
-## Required post-deploy configuration
+## Safe first deployment: branch deploy only\n\n- Connect the repo to a separate Netlify site intended for Staging.\n- Enable a branch deploy for `staging/noir-vault`; do not choose the old `main` branch as the preview source and do not attach the user's custom domain.\n- Use the Branch Deploy environment-variable context and only the Supabase Staging URL plus its publishable/anon key and the exact branch-deploy site URL.\n- Do not add `SUPABASE_SECRET_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, Stripe keys, `CRON_SECRET`, or production variables to this site. The public catalog works with the Staging anon key and RLS. Checkout must remain closed.\n- Netlify defines branch deploys as a non-production context; the code supports only Stripe Test in an isolated Preview/deploy-preview or branch-deploy context and explicitly rejects production. With no Stripe variables set, no test Checkout can be created.\n\n## Required post-deploy configuration
 
 1. Connect the GitHub repository `cruzgalindocamiloandres574-droid/Kingold` to a Netlify site on the Free plan. Confirm the account and team remain on the Free plan with no paid add-ons or auto-recharge.
 2. Configure the environment variables above before publishing the first usable deployment. The final `NEXT_PUBLIC_SITE_URL` is not known until Netlify assigns the site URL.
@@ -63,3 +63,4 @@ Do not enable migrated scheduled imports at the first Netlify deploy. Netlify Sc
 ## Rollback and launch gates
 
 Do not change DNS, delete the Vercel project, activate Stripe Live, or advertise paid access until the smoke tests pass, the legal/business disclosures are completed with the real business details, and the exact media rights are documented. Netlify Free is a low-cost starting point, not a streaming-media CDN or an availability SLA.
+\n\n## Current branch and account verification — 6 December 2026\n\n- The verified app source is `staging/noir-vault`, commit `986b1fe649351af84e32acfa40c4bd408cc9c619`. The `netlify.toml` at repository root sets `npm run build` and Node.js 22. Netlify's Next.js adapter is auto-applied for Next.js 13.5+; no legacy plugin is pinned.\n- The connected Vercel team is on Hobby, which Vercel limits to personal/non-commercial use. The Netlify Free plan is a possible commercial-compatible alternative, but it has only 300 credits/month and a hard pause at the limit. No Netlify account has been connected through this session.\n- Do not merge to `main`, change DNS, assign the custom domain, delete Vercel, or enable any paid features until the branch deployment has passed the full smoke-test checklist and the account owner approves the hosting move.\n
