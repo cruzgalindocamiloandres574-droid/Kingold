@@ -1,13 +1,16 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { isPublicProductionContext } from "@/lib/robots-policy";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://noir-vault-psi.vercel.app").replace(/\/+$/, "");
+const isPublicProduction = isPublicProductionContext(process.env.VERCEL_ENV, process.env.CONTEXT);
 
 export const metadata: Metadata = {
   title: "NOIR VAULT — The Cinema Club",
   description: "Una selección de cine independiente, animación de autor y obras abiertas para descubrir.",
   applicationName: "NOIR VAULT",
   metadataBase: new URL(siteUrl),
+  robots: isPublicProduction ? { index: true, follow: true } : { index: false, follow: false },
   alternates: { canonical: "/" },
   openGraph: {
     url: "/",
