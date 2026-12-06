@@ -6,7 +6,7 @@ import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { parseCommonsImageResponse } from "@/lib/commons-image-response";
 import { buildWikidataImageMetadata } from "@/lib/wikidata-image-metadata";
-import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
+import { isCatalogSyncMethodAllowed, usesAdminSessionForManualCatalogSync } from "@/lib/catalog-sync-method";
 import { summarizeCatalogSyncError } from "@/lib/catalog-sync-error";
 import { isSameOriginWrite } from "@/lib/same-origin-write";
 import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/catalog-import-lock";
@@ -147,22 +147,35 @@ async function runCatalogSync(request: NextRequest) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const useAdminSession = usesAdminSessionForManualCatalogSync(
+    request.method,
+    cronAuthorized,
+    adminAuthorized,
+  );
   if (!url) {
     return NextResponse.json({ error: "Falta la URL de Supabase" }, { status: 503 });
   }
-  if (!serviceKey) {
-    return NextResponse.json({ error: "La importación requiere una credencial privada del servidor (SUPABASE_SECRET_KEY o SUPABASE_SERVICE_ROLE_KEY)." }, { status: 503 });
-  }
   if (!cronAuthorized && (!adminAuthorized || !adminSessionClient)) {
     return NextResponse.json({ error: "La sesión administradora no está disponible. Vuelve a iniciar sesión." }, { status: 401 });
+  }
+  // A verified manual admin POST uses its own JWT and RLS policies; only cron
+  // needs a private server credential. Never fall back from a user session to
+  // service_role for a manual request.
+  if (!useAdminSession && !serviceKey) {
+    return NextResponse.json(
+      { error: "La sincronización programada requiere una credencial privada del servidor (SUPABASE_SECRET_KEY o SUPABASE_SERVICE_ROLE_KEY)." },
+      { status: 503 },
+    );
   }
 
   let importSource: "wikidata" | "librivox" = SOURCE;
 
   try {
-    // Always verify the administrator session above, then use the private server key.
-    // The import-state table is intentionally not exposed to anon/authenticated users.
-    const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+    // Manual writes are constrained by the administrator's RLS session.
+    // Scheduled imports use the isolated server-only service key.
+    const db = useAdminSession
+      ? adminSessionClient!
+      : createClient(url, serviceKey!, { auth: { persistSession: false } });
     const importLibriVox = async () => {
       const requestUrl = new URL(request.url);
       const isAuthorizedAdminPost = request.method === "POST" && adminAuthorized;
