@@ -7,6 +7,7 @@ import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibility";
 import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
+import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { shouldHidePremiumContent } from "@/lib/premium-entitlement";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,13 +57,7 @@ type CatalogMovie = {
 const CATALOG_SELECT = "id,title,synopsis,genre,release_year,duration,runtime_minutes,poster_url,video_url,fallback_video_url,audio_url,reader_url,content_type,season_count,episode_count,chapter_count,content_metadata,creator,license,credit,catalog_source,status,original_language,audio_languages,audio_tracks,has_latin_spanish,requires_premium";
 
 function safeHttpsUrl(value: unknown) {
-  if (typeof value !== "string" || value.length > 4096) return null;
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === "https:" && !url.username && !url.password && !url.port ? url.toString() : null;
-  } catch {
-    return null;
-  }
+  return getSafeExternalPageUrl(value) ?? null;
 }
 
 const LATIN_SPANISH_LANGUAGE = /^es-(?:419|MX|CO|AR|CL|PE|VE|EC|BO|PY|UY|CR|GT|HN|SV|NI|PA|CU|DO|PR)$/i;
@@ -229,8 +224,8 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
       </p>
       <div className="titleDetailGrid">
         <div>
-          {movie.poster_url ? (
-            <Image src={movie.poster_url} alt={`Póster de ${movie.title}`} width={360} height={540} unoptimized style={{ width: "100%", height: "auto", borderRadius: 8 }} />
+          {safeHttpsUrl(movie.poster_url) ? (
+            <Image src={safeHttpsUrl(movie.poster_url)!} alt={`Póster de ${movie.title}`} width={360} height={540} unoptimized style={{ width: "100%", height: "auto", borderRadius: 8 }} />
           ) : (
             <div aria-hidden="true" style={{ aspectRatio: "2 / 3", display: "grid", placeItems: "center", border: "1px solid #39332a", borderRadius: 8, fontSize: 42 }}>{movie.title.slice(0, 2).toUpperCase()}</div>
           )}
