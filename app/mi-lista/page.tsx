@@ -7,6 +7,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { hasPremiumEntitlement } from "@/lib/premium-entitlement";
+import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 
 type Movie = {
   id: string; title: string; genre: string | null; release_year: number | null;
@@ -75,6 +76,7 @@ export default function MyLibraryPage() {
       : { data: [], error: null };
     if (movieResult.error) throw movieResult.error;
     const movieRows = ((movieResult.data || []) as Movie[])
+      .map((movie) => ({ ...movie, poster_url: getSafeExternalPageUrl(movie.poster_url) ?? null }))
       .filter((movie) => !movie.requires_premium || hasPremiumAccess);
     const movieById = new Map(movieRows.map((movie) => [movie.id, movie]));
     setFavorites(favoriteRows.flatMap((row) => {
