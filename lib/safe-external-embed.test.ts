@@ -19,6 +19,16 @@ test("allows the reviewed official embed providers used by the catalogue", () =>
     getSafeExternalEmbedUrl("https://video.blender.org/videos/embed/pAQiVCgv2CsLg79KKXUoMw?p2p=0"),
     "https://video.blender.org/videos/embed/pAQiVCgv2CsLg79KKXUoMw?p2p=0",
   );
+  for (const id of [
+    "2PcJe5aZqozRvH7MJ8BTmC",
+    "xymLD6rkpHNug3fzzMyhmZ",
+    "dnayqfMS4PAE9pSZ3kyVUb",
+    "8B5QmoLSS3mWJ4fmZZu3Ye",
+    "mziZQzmf95pGMSqk7BPZvi",
+  ]) {
+    const embedUrl = `https://video.blender.org/videos/embed/${id}?p2p=0`;
+    assert.equal(getSafeExternalEmbedUrl(embedUrl), embedUrl);
+  }
 });
 
 test("rejects providers outside the reviewed allowlist", () => {
