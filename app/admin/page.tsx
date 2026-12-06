@@ -63,7 +63,7 @@ export default function AdminPage(){
   }
 
   if(form.external_embed_url.trim()&&!getSafeExternalEmbedUrl(form.external_embed_url)){
-   setMessage("El reproductor embebido debe usar una ruta oficial de YouTube No-Cookie, Vimeo o Archive.org.");
+   setMessage("El reproductor embebido debe usar una ruta oficial de YouTube No-Cookie, Vimeo, Archive.org o Blender Video.");
    return;
   }
 
