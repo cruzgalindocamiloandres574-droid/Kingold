@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Protección de afiches y verificación del Preview final — 6 de diciembre de 2026
+
+- **Imágenes externas:** la portada, fichas de título, Mi lista y la actividad de Mi cuenta validan `poster_url` mediante `getSafeExternalPageUrl` antes de renderizarlo. Esto aplica el requisito de HTTPS y host público también a los afiches; se descartan localhost, IP literales, direcciones internas y puertos explícitos. La ficha de título reutiliza el mismo filtro para enlaces de lector, licencia y fuente.
+- **CI:** GitHub Actions #1100, run `47596646161`, commit `89de69467d860b0636c500b929ab0d5d7068c3c9`, terminó **SUCCESS**. Pasaron build/TypeScript, migraciones PostgreSQL, filtros PostgREST, lint y todas las pruebas del workflow, incluidas URLs directas multimedia, enlaces externos, entitlements Premium, derechos, importación y reproductor. https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/47596646161.
+- **Preview final de Staging:** deployment `dpl_97JoEMwDZuLtjwxurSQ15g8ecGQM`, commit `89de69467d860b0636c500b929ab0d5d7068c3c9`, estado **READY**. Build de Next.js compilado y verificado, lint/tipos correctos, 29/29 páginas estáticas y funciones serverless creadas; build de Vercel completado en 55 segundos.
+- **Direcciones:** URL directa https://noir-vault-9rgkwqwqx-cruzgalindocamiloandres574-8998.vercel.app. El alias estable de Staging `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` resuelve al deployment final READY.
+- **Smoke HTTP:** portada, registro, login, recuperación, confirmar correo y restablecer: HTTP 200. `/api/catalog?page=1`: HTTP 200, 10 fichas (6 disponibles y 4 pendientes). `/api/catalog/sync` y `/api/catalog/sync/librivox`: HTTP 401 sin credenciales. `/api/checkout`: HTTP 503 intencional hasta verificar contenido Premium.
+- **Runtime y Supabase:** no se encontraron logs `error`, `warning` o `fatal` para el deployment en los 30 minutos revisados. La comprobación de seguridad de Supabase Staging sigue sin hallazgos. No se modificó el esquema ni se aplicaron migraciones por estos cambios de URL.
+- **Producción y costes:** `noir-vault-psi.vercel.app` sigue asignado a `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` y al commit de `main` `731e51c96796c1b05ff767847d18f33543789b79`. No se promovió Staging, no se cambiaron DNS, claves, Auth, datos productivos ni Stripe Live. Sin servicios de pago ni gastos nuevos.
+
+**Resultado:** Staging tiene la validación de hosts públicos aplicada a fuentes de vídeo/audio, enlaces externos y afiches; CI #1100 está verde y el Preview final READY. Las verificaciones HTTP no sustituyen la prueba de vídeo en un Android físico. El correo real, Auth del dashboard, derechos y catálogo Premium y datos legales del operador siguen siendo condiciones de salida antes de una publicación comercial.
+
 ## Validación completa de URLs públicas del catálogo y reproductor — 6 de diciembre de 2026
 
 - **Regla común de host público:** `lib/safe-media-url.ts` aplica `isSafePublicHttpsEvidenceUrl` a fuentes directas de vídeo, audio y pistas. `lib/safe-external-page-url.ts` reutiliza ahora la misma regla para enlaces de navegación a fuentes, licencias y lectores. Se rechazan localhost y subdominios, sufijos .local/.internal, intranet de una sola etiqueta, IP literales IPv4/IPv6, direcciones numéricas abreviadas, credenciales, puertos explícitos y destinos no HTTPS.
