@@ -56,12 +56,32 @@ test("rejects unsafe evidence URLs with credentials, non-standard ports, or loca
     "https://127.0.0.1/license",
     "https://192.168.1.10/license",
     "https://[::1]/license",
+    "https://intranet/license",
   ]) {
     assert.equal(canMarkAdminContentPremium({
       ...eligible,
       content_metadata: { ...eligible.content_metadata, license_url: licenseUrl },
     }), false, licenseUrl);
   }
+});
+
+test("rejects mixed evidence when any populated evidence URL is unsafe", () => {
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: {
+      ...eligible.content_metadata,
+      source_page_url: "https://media.example/source",
+      license_url: "https://localhost/license",
+    },
+  }), false);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    content_metadata: {
+      ...eligible.content_metadata,
+      source_page_url: "https://media.example/source",
+      rights_evidence_url: "https://media.example:8443/evidence",
+    },
+  }), false);
 });
 
 test("rejects content with unresolved rights-review notes even when all other requirements pass", () => {
