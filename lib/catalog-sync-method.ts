@@ -11,3 +11,16 @@ export function isCatalogSyncMethodAllowed(
   if (cronAuthorized) return method === "GET";
   return adminAuthorized && method === "POST";
 }
+
+
+/**
+ * Manual administrator requests use the verified user's JWT and the table's
+ * RLS policies. Scheduled cron requests remain on the private service role.
+ */
+export function usesAdminSessionForManualCatalogSync(
+  method: string,
+  cronAuthorized: boolean,
+  adminAuthorized: boolean,
+): boolean {
+  return !cronAuthorized && adminAuthorized && method === "POST";
+}
