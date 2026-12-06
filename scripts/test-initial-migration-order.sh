@@ -777,6 +777,55 @@ INSERT INTO public.movies (
     }'::jsonb
   ),
   (
+    'CI RIGHTS MEDIA LOCALHOST EVIDENCE',
+    true, 'available',
+    'https://media.example.org/localhost-evidence.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "license_url": "https://localhost/license"
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA IP EVIDENCE',
+    true, 'available',
+    'https://media.example.org/ip-evidence.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://127.0.0.1/license"
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA MIXED EVIDENCE',
+    true, 'available',
+    'https://media.example.org/mixed-evidence.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "license_url": "https://localhost/license",
+      "source_page_url": "https://media.example.org/valid-license"
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA INTERNAL HOST EVIDENCE',
+    true, 'available',
+    'https://media.example.org/internal-evidence.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://metadata.internal/license"
+    }'::jsonb
+  ),
+  (
     'CI RIGHTS READER ONLY',
     true, 'available',
     null,
@@ -828,12 +877,25 @@ BEGIN
     RAISE EXCEPTION 'anon should see only the verified media and reader-only row, saw %', visible_rows;
   END IF;
 
+  IF NOT public.is_safe_public_https_evidence_url('https://media.example.org/license')
+    OR public.is_safe_public_https_evidence_url('https://localhost/license')
+    OR public.is_safe_public_https_evidence_url('https://127.0.0.1/license')
+    OR public.is_safe_public_https_evidence_url('https://metadata.internal/license')
+    OR public.is_safe_public_https_evidence_url('https://media.example.org:8443/license')
+    OR public.is_safe_public_https_evidence_url('https://intranet/license') THEN
+    RAISE EXCEPTION 'Public HTTPS evidence URL validator accepted an unsafe host';
+  END IF;
+
   IF EXISTS (
     SELECT 1 FROM public.movies
     WHERE title IN (
       'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
       'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
-      'CI RIGHTS MEDIA MISSING EVIDENCE'
+      'CI RIGHTS MEDIA MISSING EVIDENCE',
+      'CI RIGHTS MEDIA LOCALHOST EVIDENCE',
+      'CI RIGHTS MEDIA IP EVIDENCE',
+      'CI RIGHTS MEDIA MIXED EVIDENCE',
+      'CI RIGHTS MEDIA INTERNAL HOST EVIDENCE'
     )
   ) THEN
     RAISE EXCEPTION 'anon can read media with unresolved rights or missing evidence';
@@ -876,7 +938,11 @@ BEGIN
     WHERE title IN (
       'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
       'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
-      'CI RIGHTS MEDIA MISSING EVIDENCE'
+      'CI RIGHTS MEDIA MISSING EVIDENCE',
+      'CI RIGHTS MEDIA LOCALHOST EVIDENCE',
+      'CI RIGHTS MEDIA IP EVIDENCE',
+      'CI RIGHTS MEDIA MIXED EVIDENCE',
+      'CI RIGHTS MEDIA INTERNAL HOST EVIDENCE'
     )
   ) THEN
     RAISE EXCEPTION 'Non-admin authenticated user can read media with unresolved rights or missing evidence';
@@ -982,9 +1048,40 @@ BEGIN
   FROM public.movies
   WHERE title LIKE 'CI RIGHTS %';
 
-  IF visible_rows <> 6 THEN
-    RAISE EXCEPTION 'Administrator should retain access to all 6 rights and Premium fixtures, saw %', visible_rows;
+  IF visible_rows <> 10 THEN
+    RAISE EXCEPTION 'Administrator should retain access to all 10 rights and Premium fixtures, saw %', visible_rows;
   END IF;
+
+  -- Premium writes must be rejected at the database boundary even for admins.
+  BEGIN
+    INSERT INTO public.movies (
+      title, published, status, video_url, requires_premium, content_metadata
+    ) VALUES (
+      'CI ADMIN PREMIUM LOCALHOST REJECTED',
+      true,
+      'available',
+      'https://media.example.org/admin-probe.mp4',
+      true,
+      '{
+        "commercial_reuse_permitted": true,
+        "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact Premium file.",
+        "license_basis": "CC BY 4.0",
+        "source_page_url": "https://localhost/license"
+      }'::jsonb
+    );
+    RAISE EXCEPTION 'Admin Premium insert unexpectedly accepted localhost rights evidence';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    UPDATE public.movies
+    SET content_metadata = content_metadata || '{"license_url":"https://192.168.1.10/license"}'::jsonb
+    WHERE title = 'CI RIGHTS PREMIUM MEDIA';
+    RAISE EXCEPTION 'Admin Premium update unexpectedly accepted literal IP rights evidence';
+  EXCEPTION
+    WHEN insufficient_privilege THEN NULL;
+  END;
 
   UPDATE public.catalog_import_state
   SET total_imported = 12
