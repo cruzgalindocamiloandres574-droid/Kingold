@@ -1,6 +1,7 @@
 const YOUTUBE_EMBED_PATH = /^\/embed\/[A-Za-z0-9_-]{6,20}$/;
 const VIMEO_EMBED_PATH = /^\/video\/[0-9]{6,20}$/;
 const ARCHIVE_EMBED_PATH = /^\/embed\/[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/;
+const PEERTUBE_EMBED_PATH = /^\/videos\/embed\/[A-Za-z0-9_-]{6,64}$/;
 
 /**
  * Only render embeds from the providers already reviewed in the NOIR VAULT
@@ -33,6 +34,7 @@ export function getSafeExternalEmbedUrl(value: unknown): string | undefined {
     (host === "www.youtube-nocookie.com" && YOUTUBE_EMBED_PATH.test(url.pathname))
     || (host === "player.vimeo.com" && VIMEO_EMBED_PATH.test(url.pathname))
     || (host === "archive.org" && ARCHIVE_EMBED_PATH.test(url.pathname))
+    || (host === "video.blender.org" && PEERTUBE_EMBED_PATH.test(url.pathname))
   );
 
   return validPath ? url.toString() : undefined;
