@@ -3,6 +3,16 @@
 
 
 
+
+## Comprobación final de alias y separación de entornos — 6 de diciembre de 2026
+
+- **Alias estable de Staging:** `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` resuelve al deployment Preview `dpl_G5nAtKg7mKjNYNepqsQZbxp9Y99n`, SHA `5c8954200c36e27c9a13d83af89b7856826faa5a`, estado READY. La API consultada a través del propio alias estable devuelve HTTP 200, 10 fichas, 6 disponibles y 4 pendientes; ninguna pendiente contiene vídeo, audio, embed o pista reproducible.
+- **Alias de Producción:** `noir-vault-psi.vercel.app` continúa resolviendo al deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`, SHA de `main` `731e51c96796c1b05ff767847d18f33543789b79`, estado READY. Staging no se promovió.
+- **Supabase Staging:** proyecto `noir-vault-staging`, ref `pyytoowwcmedwepwksqp`, estado `ACTIVE_HEALTHY`. La revisión conjunta de seguridad, rendimiento y salud no mostró hallazgos. En Vercel no se encontraron logs de error/warning/fatal durante la ventana de 30 minutos consultada.
+- **Costes y alcance:** no se modificaron el alias productivo, DNS, credenciales de Production ni Stripe Live. No se ejecutaron importaciones ni se crearon cuentas; no se generaron costes nuevos.
+
+**Resultado:** queda comprobada la separación de Staging y Producción, y el alias de pruebas sirve el catálogo esperado. El primer administrador, la sincronización de catálogo, la reproducción real en Android, el correo/Auth público, los derechos comerciales y la auditoría de Producción siguen pendientes.
+
 ## Smoke ampliado del Preview y guía segura para el primer administrador — 6 de diciembre de 2026
 
 - **Rutas públicas:** en el deployment exacto `dpl_G5nAtKg7mKjNYNepqsQZbxp9Y99n`, las rutas `/`, `/registro`, `/login`, `/recuperar`, `/confirmar-correo`, `/restablecer`, `/cuenta`, `/mi-lista`, `/planes`, `/privacidad`, `/terminos`, `/aviso-legal`, `/contacto`, `/admin`, `/robots.txt` y `/sitemap.xml` devolvieron HTTP 200.
