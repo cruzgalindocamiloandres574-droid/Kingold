@@ -1375,3 +1375,17 @@ Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS d
 - **Producción:** consulta de solo lectura confirma que `noir-vault-psi.vercel.app` sigue asociado al deployment `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d` (commit `731e51c96796c1b05ff767847d18f33543789b79`). No se promovió el Preview, ni se modificó DNS, variables, secretos, Supabase Production o Stripe Live.
 
 **Resultado:** el panel ya no puede habilitar Premium para fichas con notas de derechos pendientes. Código aprobado por CI y desplegado en Preview. La verificación HTTP no sustituye la prueba real de interacción en Android, reproducción sostenida de cada archivo ni el proceso contractual de licencias; NOIR VAULT sigue sin estar listo para vender suscripciones.
+
+
+## Validación de URLs externas en administración y smoke test del Preview — 6 de diciembre de 2026
+
+- **Corrección:** el formulario de administración valida los enlaces del lector/fuente y la evidencia de derechos mediante validadores HTTPS de host público. Rechaza IP directas, localhost, intranet y puertos explícitos antes de guardar. Se conserva la validación de vídeo/audio y reproductores embebidos.
+- **Commit de aplicación:** `7b2a5cc7f3bba795e5ed73a18d6e76bac8b5eb49` — `fix: validate public reader and rights evidence URLs in admin`, rama `staging/noir-vault`.
+- **CI:** GitHub Actions #1101, run `47601489503`, terminó **SUCCESS**. Pasaron build/TypeScript, lint, validación de migraciones y todas las pruebas automatizadas del workflow, incluidas URL de evidencia pública, elegibilidad Premium y protección de sincronización.
+- **Preview:** deployment `dpl_FNMUAgzYg87i6pkxUZmeYe3CuKJQ`, estado **READY**, URL https://noir-vault-mkjb676oy-cruzgalindocamiloandres574-8998.vercel.app. El alias estable de staging `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` apunta a este deployment. No se promovió a Producción.
+- **Smoke HTTP:** `/`, `/registro`, `/login`, `/recuperar`, `/confirmar-correo`, `/restablecer` y `/admin` responden HTTP 200. La respuesta 200 de `/admin` solo confirma que sirve la página cliente; la autorización real depende de sesión/rol de Supabase y RLS, y no se probó con una cuenta administradora real. `/api/catalog?page=1` responde 200 con 10 registros: 6 disponibles y 4 pendientes. `/api/catalog/sync` y `/api/catalog/sync/librivox` responden 401 sin autorización, comportamiento esperado. `/api/checkout` responde 503 deliberadamente porque no hay catálogo Premium verificado.
+- **Runtime:** no se encontraron logs de error, warning o fatal en la ventana de 30 minutos consultada para el deployment.
+- **Límites de la prueba:** el catálogo continúa siendo pequeño (6 disponibles y 4 pendientes); no se confirmó reproducción sostenida, búsqueda de posición ni compatibilidad de rangos HTTP en Android. Las páginas de autenticación responden, pero no se ejecutó una confirmación real por correo.
+- **Guardas:** Producción, Supabase Production, DNS, secretos y Stripe Live permanecen sin cambios. No se generaron costes ni cobros.
+
+**Resultado:** la corrección administrativa está aprobada por CI y desplegada en Preview; el smoke test HTTP básico es satisfactorio. NOIR VAULT continúa en staging y no está listo para comercializar suscripciones hasta completar pruebas reales de autenticación y reproducción, catálogo/licencias y revisión de Producción.
