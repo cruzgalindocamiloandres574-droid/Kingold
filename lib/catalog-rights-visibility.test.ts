@@ -43,6 +43,29 @@ test("requires an HTTPS evidence URL without embedded credentials", () => {
   assert.equal(hasVerifiedCommercialReuseRights({ ...verifiedRights, license_url: "not-a-url" }), false);
 });
 
+test("rejects local, IP and mixed safe/unsafe evidence URLs in public catalogue filtering", () => {
+  for (const unsafe of [
+    "https://localhost/license",
+    "https://service.local/license",
+    "https://metadata.internal/license",
+    "https://127.0.0.1/license",
+    "https://192.168.1.10/license",
+    "https://rights.example.org:8443/license",
+    "https://intranet/license",
+  ]) {
+    assert.equal(hasVerifiedCommercialReuseRights({
+      ...verifiedRights,
+      license_url: unsafe,
+    }), false, unsafe);
+  }
+
+  assert.equal(hasVerifiedCommercialReuseRights({
+    ...verifiedRights,
+    source_page_url: "https://rights.example.org/valid-source",
+    license_url: "https://localhost/license",
+  }), false);
+});
+
 test("hides media that still has an unresolved rights or commercial review note", () => {
   assert.equal(
     shouldHidePlayableMediaForNonAdmin({
