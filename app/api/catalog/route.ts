@@ -14,6 +14,7 @@ const SAFE_EXTERNAL_EMBED_FILTER = [
   "content_metadata->>external_embed_url.like.https://www.youtube-nocookie.com/embed/%",
   "content_metadata->>external_embed_url.like.https://player.vimeo.com/video/%",
   "content_metadata->>external_embed_url.like.https://archive.org/embed/%",
+  "content_metadata->>external_embed_url.like.https://video.blender.org/videos/embed/%",
 ].join(",");
 const DIRECT_VIDEO_FILTER = [
   "video_url.ilike.%.mp4",
