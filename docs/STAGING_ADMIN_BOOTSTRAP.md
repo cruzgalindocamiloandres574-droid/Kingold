@@ -11,9 +11,10 @@ Este procedimiento es exclusivamente para el proyecto de pruebas de NOIR VAULT.
 
 1. Abre Supabase Dashboard y selecciona el proyecto Staging `noir-vault-staging` (ref. `pyytoowwcmedwepwksqp`).
 2. Entra en **Authentication → Users → Add user**.
-3. Usa el correo que controla el propietario del proyecto y establece una contraseña fuerte y única.
-4. Para la cuenta inicial de pruebas puedes marcarla como confirmada desde el dashboard; así no dependes del SMTP integrado limitado.
-5. Guarda el UUID del usuario que muestra Supabase. No copies la contraseña a ningún documento.
+3. En **Add user**, elige **Create new user** (no **Send invitation**). Esta última opción envía un correo y depende del SMTP.
+4. Usa el correo que controla el propietario del proyecto y establece una contraseña fuerte y única, cumpliendo la política de contraseñas que muestra Supabase.
+5. Marca **Auto confirm user?** para esta cuenta inicial del propietario. Esto evita depender del SMTP integrado limitado; no desactives globalmente las confirmaciones de correo para el resto de usuarios.
+6. Guarda el UUID del usuario que muestra Supabase. No copies la contraseña a ningún documento.
 
 La base tiene el trigger `on_auth_user_created` que crea automáticamente `public.profiles`. El rol predeterminado es `user`; crear la cuenta no concede privilegios de administrador.
 
