@@ -40,3 +40,21 @@ test("rejects non-string and malformed values", () => {
   assert.equal(getSafeExternalPageUrl("not a URL"), undefined);
   assert.equal(getSafeExternalPageUrl(""), undefined);
 });
+
+
+test("rejects local, intranet and IP-literal navigation destinations", () => {
+  for (const value of [
+    "https://localhost/admin",
+    "https://portal.localhost/login",
+    "https://nas.local/file",
+    "https://service.internal/metadata",
+    "https://127.0.0.1/admin",
+    "https://192.168.1.10/file",
+    "https://[::1]/admin",
+    "https://2130706433/admin",
+    "https://intranet/help",
+    "https://example.org:443/page",
+  ]) {
+    assert.equal(getSafeExternalPageUrl(value), undefined, value);
+  }
+});
