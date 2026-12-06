@@ -4,6 +4,16 @@
 
 
 
+## Corrección final de atribución — Glass Half — 6 de diciembre de 2026
+
+- Una auditoría de consistencia detectó que dos campos internos de `content_metadata` aún describían Glass Half como CC BY 4.0 y citaban Wikimedia Commons, pese a que el campo principal, el crédito y la página oficial indicaban CC BY 3.0.
+- Se corrigieron en Supabase Staging `attribution_text` y `commercial_reuse_basis` para que coincidan con la página oficial de Blender Studio: CC BY 3.0; crédito `(CC) Blender Foundation | studio.blender.org`; quedan excluidos logos, marcas y material claramente de terceros.
+- Verificación posterior: la API pública devuelve `license: CC BY 3.0`, la URL legal CC BY 3.0, el crédito oficial y las notas de reutilización corregidas. Se revisaron las otras cinco fichas disponibles y sus campos principales de licencia/atribución coinciden.
+- No se cambió el estado de disponibilidad ni la fuente de reproducción. Solo metadatos en Staging; sin despliegue de aplicación, Producción, DNS, secretos, Stripe Live ni costes.
+- Fuente oficial: https://studio.blender.org/projects/glass-half/pages/licensing/.
+
+**Resultado:** la ficha de Glass Half ya no contiene la contradicción de versión de licencia en sus metadatos de atribución. Esto mejora la trazabilidad, pero no sustituye una revisión jurídica integral de todos los elementos audiovisuales ni confirma por sí solo los derechos de cualquier uso concreto.
+
 ## Comprobación final de alias y separación de entornos — 6 de diciembre de 2026
 
 - **Alias estable de Staging:** `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` resuelve al deployment Preview `dpl_G5nAtKg7mKjNYNepqsQZbxp9Y99n`, SHA `5c8954200c36e27c9a13d83af89b7856826faa5a`, estado READY. La API consultada a través del propio alias estable devuelve HTTP 200, 10 fichas, 6 disponibles y 4 pendientes; ninguna pendiente contiene vídeo, audio, embed o pista reproducible.
