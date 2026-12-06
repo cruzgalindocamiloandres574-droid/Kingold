@@ -10,7 +10,7 @@ import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
-import { hasPlayerSurface } from "@/lib/player-surface";
+import { hasFeaturedPlaybackSurface, hasPlayerSurface } from "@/lib/player-surface";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
@@ -476,7 +476,13 @@ export default function Home() {
   function changeCatalogFilter(value: string) { setGenre(value); setCatalogPage(1); }
   function changeContentType(value: ContentType | "all") { setContentType(value); setCatalogPage(1); setGenre("Todo"); }
   function changeCatalogSearch(value: string) { setQuery(value); setCatalogPage(1); }
-  const featured = catalogFilms.find((film) => film.status === "available" && (film.videoUrl || film.fallbackVideoUrl)) || null;
+  const featured = catalogFilms.find((film) => film.status === "available" && hasFeaturedPlaybackSurface({
+    videoUrl: film.videoUrl,
+    fallbackVideoUrl: film.fallbackVideoUrl,
+    audioUrl: film.audioUrl,
+    externalEmbedUrl: film.externalEmbedUrl,
+    hasAudioTracks: Boolean(film.audioTracks?.length),
+  })) || null;
 
   async function flushProgressQueue(db: NonNullable<typeof supabase>) {
     const activeFlush = progressFlushRef.current;
