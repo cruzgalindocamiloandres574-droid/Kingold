@@ -21,7 +21,7 @@
 6. Conserva la configuración detectada desde `netlify.toml`: comando `npm run build` y Node.js 22. Deja que Netlify aplique su adaptador actual de Next.js; no instales el plugin antiguo manualmente.
 7. Cuando Netlify genere la URL branch-deploy `.netlify.app`, anótala. La URL exacta se necesita para las variables públicas y los Redirect URLs de Supabase.
 
-Los despliegues de rama/Deploy Previews consumen 0 créditos según la tabla actual de Netlify. No cambies a un despliegue de Producción para esta prueba.
+Crear un Branch Deploy no cobra el cargo de despliegue de Producción. Sin embargo, las solicitudes web, el cómputo de funciones y el ancho de banda del Branch Deploy sí consumen créditos. El plan Free tiene 300 créditos mensuales compartidos con límite rígido y auto-recarga desactivada. Netlify limita Free a un propietario de equipo; el repositorio es público, por lo que Git contributors pueden desplegar según la tabla actual. No cambies a un despliegue de Producción para esta prueba.
 
 ## Variables de entorno — solo contexto Branch Deploy
 
@@ -56,15 +56,15 @@ El primer administrador sigue siendo una acción del propietario. Crea una cuent
 - `/api/checkout` debe permanecer cerrado; no agregues Stripe ni claves privadas.
 - Prueba registro, confirmación y recuperación con una cuenta de Staging controlada.
 - Comprueba reproducción real de cada embed en Android; HTTP 200 no demuestra que el vídeo se reproduzca.
-- Revisa en Netlify el consumo de créditos y detente si aparece una opción que genere cargos.
+- Revisa en Netlify el consumo de créditos y detén las pruebas antes de alcanzar el límite. Un Branch Deploy no es gratis en consumo de tráfico, ancho de banda o cómputo.
 
 ## Límites del plan Free
 
-Netlify confirma que Free admite proyectos comerciales, pero dispone de 300 créditos mensuales con límite rígido y sin recarga automática. Si se agotan, el proyecto puede pausarse hasta el siguiente ciclo mensual o hasta pasar a un plan de pago. El tráfico, ancho de banda, cómputo y publicaciones a Producción consumen créditos. No alojes archivos de películas en Netlify; los vídeos deben permanecer en fuentes autorizadas externas.
+Netlify confirma que Free admite proyectos comerciales, pero dispone de 300 créditos mensuales con límite rígido y sin recarga automática. Si se agotan, el proyecto puede pausarse hasta el siguiente ciclo mensual o hasta pasar a un plan de pago. El tráfico web (incluidas solicitudes a Branch Deploys), ancho de banda y cómputo consumen créditos; cada despliegue de Producción también cuesta créditos. La creación de un Branch Deploy no cobra el cargo de publicación de Producción, pero su uso sí se mide. No alojes archivos de películas en Netlify; los vídeos deben permanecer en fuentes autorizadas externas.
 
 Fuentes oficiales:
 - https://www.netlify.com/platform/
 - https://docs.netlify.com/manage/accounts-and-billing/billing/billing-for-credit-based-plans/how-credits-work/
 - https://docs.netlify.com/manage/accounts-and-billing/billing/resume-paused-projects/
 
-**Importante:** conectar GitHub no completa la migración. Vercel y el dominio actual permanecen intactos hasta que el branch-deploy de Netlify pase las pruebas y el propietario autorice por separado el cambio.
+**Importante:** los imports programados no se activan en esta primera prueba. Netlify limita Scheduled Functions a 30 segundos; las rutas actuales de importación pueden exceder ese tiempo. Las solicitudes de servidor normales disponen de hasta 60 segundos, pero deben probarse antes de confiar en ellas. Consulta el análisis técnico en docs/NETLIFY_MIGRATION.md. Conectar GitHub no completa la migración. Vercel y el dominio actual permanecen intactos hasta que el branch-deploy de Netlify pase las pruebas y el propietario autorice por separado el cambio.
