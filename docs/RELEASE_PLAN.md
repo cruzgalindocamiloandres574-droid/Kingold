@@ -1,6 +1,18 @@
 # Plan de lanzamiento — NOIR VAULT
 
-**Actualizado:** 5 de diciembre de 2026  
+## Verificación del flujo de autenticación y rutas de Staging — 6 de diciembre de 2026
+
+- **Rutas del navegador:** el alias estable de Staging devolvió HTTP 200 para `/registro`, `/login`, `/recuperar`, `/confirmar-correo` y `/restablecer`. La ruta `/auth/confirm` respondió correctamente al smoke HTTP; esta prueba no consume tokens de un solo uso ni sustituye una prueba de navegador.
+- **Revisión del código:** registro y recuperación construyen el callback desde el origen exacto visitado, evitando enviar enlaces de un Preview a Producción. El callback intercambia códigos PKCE y, para `token_hash`, presenta una pantalla intermedia: el token de confirmación solo se consume cuando el usuario pulsa el botón, evitando que escáneres automáticos de correo lo invaliden al previsualizar el enlace. La confirmación se procesa mediante POST del mismo origen; los destinos de retorno se validan como rutas locales.
+- **Recuperación:** la ruta de cambio de contraseña verifica que exista una sesión válida antes de permitir actualizar la contraseña. No se probó con un correo real porque el SMTP integrado sigue limitado.
+- **Catálogo y pagos:** `/api/catalog?page=1` devolvió HTTP 200 con 10 fichas, 6 disponibles y 4 pendientes. `/api/checkout` continúa devolviendo HTTP 503 deliberadamente porque no hay catálogo Premium con derechos comerciales verificados.
+- **Configuración pendiente en el panel de Supabase Staging:** en Authentication → URL Configuration, establecer Site URL en `https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` y añadir como Redirect URL permitida `https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/**`. La conexión de herramientas disponible no expone una operación segura para modificar estos ajustes de Auth; no se afirma que ya estén aplicados.
+- **Correo real:** no se generó ningún envío de prueba ni se creó un usuario artificial. El SMTP integrado gratuito solo entrega a direcciones de miembros de la organización y tiene un límite compartido de 2 correos por hora. El registro público sigue siendo de pruebas hasta configurar un proveedor SMTP propio; no contratar ni activar servicios con el presupuesto actual de $0.
+- **Seguridad y alcance:** no se modificaron Production, Stripe Live, DNS, secretos ni datos de usuarios. Los smoke HTTP verifican respuesta de rutas, no entrega de correo, intercambio real de tokens, persistencia de sesión ni reproducción continua en Android.
+
+**Siguiente bloqueo real:** aplicar la allowlist de Auth en el dashboard de Staging y ejecutar una prueba manual de registro/confirmación/recuperación con una dirección autorizada del equipo. La entrega pública requiere SMTP propio y presupuesto aprobado.
+ 
+**Actualizado:** 6 de diciembre de 2026  
 **Objetivo:** llevar NOIR VAULT a una primera publicación estable y verificable sin crear gastos nuevos. Este documento distingue código validado, Preview y Producción; no declara que el sitio esté listo para lanzamiento público.
 
 ## Validación compartida de evidencia de derechos Premium y Preview limpio — 6 de diciembre de 2026
