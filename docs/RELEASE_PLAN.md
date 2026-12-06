@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Endurecimiento de fuentes multimedia públicas — 6 de diciembre de 2026
+
+- **Validación común:** `lib/safe-media-url.ts` ahora reutiliza `isSafePublicHttpsEvidenceUrl` antes de aceptar una URL de vídeo o audio. El reproductor rechaza hosts locales o de intranet, IP literales IPv4/IPv6, accesos numéricos abreviados, puertos explícitos, credenciales, fragmentos y destinos que no usen HTTPS. Conserva los formatos multimedia soportados y hosts públicos con DNS válido.
+- **Pruebas añadidas:** `lib/safe-media-url.test.ts` cubre localhost, subdominios localhost, sufijos .local/.internal, loopback y LAN, IPv6, host numérico abreviado, intranet y puerto :443; también conserva los casos válidos de audio/vídeo. La suite oficial del workflow sigue pendiente de resultado: CI #1093 (run `47595906672`, SHA `74dc4ebe390a8fa44f72d8293483cab339b98801`) aparece `in_progress`, y CI #1094 (run `47595910846`, SHA `55c73ddc48cb1ee79fa20a92629ba187db1a2979`) permanece `pending`. GitHub no está devolviendo los pasos ni los logs del job; no se marca CI como aprobada.
+- **Build de Preview:** deployment `dpl_G8pNco8TLqQPs5zmiZDbTY4qSody`, commit `55c73ddc48cb1ee79fa20a92629ba187db1a2979`, estado **READY**. Next.js compiló correctamente, pasó lint y tipos y generó 29/29 páginas, además de las funciones serverless. Build completo en 52 segundos. Se observaron avisos no bloqueantes de versión de ESLint y serialización de caché webpack.
+- **URL de prueba:** https://noir-vault-c1w6xs5pt-cruzgalindocamiloandres574-8998.vercel.app. El alias de Staging `noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app` está asociado a este deployment READY.
+- **Smoke HTTP del Preview exacto:** portada, registro, login, recuperación, confirmar correo, restablecer y callback respondieron HTTP 200. La API del catálogo devolvió 200 con 10 fichas: 6 disponibles y 4 pendientes. Las dos rutas de sincronización devolvieron 401 sin credenciales. Checkout devolvió 503 intencionalmente porque el catálogo Premium no está verificado. No se enviaron correos ni se modificaron registros durante estas pruebas.
+- **Runtime y Supabase:** no se encontraron logs `error`, `warning` o `fatal` en la ventana consultada. La comprobación de seguridad de Supabase Staging sigue con cero hallazgos. No se necesitó migración de base de datos para este cambio.
+- **Producción y costes:** no se promovió el Preview ni se cambiaron Producción, DNS, claves, Auth, Stripe Live o datos. No se activaron servicios de pago ni se generaron gastos.
+
+**Resultado:** el Preview con el endurecimiento de URL multimedia está READY y sus rutas esenciales pasaron el smoke HTTP. La validación de CI #1093/#1094 sigue sin resultado visible. La reproducción continua en Android, el correo real, la configuración manual de Auth, los derechos y catálogo Premium y los datos legales continúan bloqueando el lanzamiento comercial.
+
 ## Verificación del flujo de autenticación y rutas de Staging — 6 de diciembre de 2026
 
 - **Rutas del navegador:** el alias estable de Staging devolvió HTTP 200 para `/registro`, `/login`, `/recuperar`, `/confirmar-correo` y `/restablecer`. La ruta `/auth/confirm` respondió correctamente al smoke HTTP; esta prueba no consume tokens de un solo uso ni sustituye una prueba de navegador.
