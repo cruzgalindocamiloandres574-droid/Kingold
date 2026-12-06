@@ -16,8 +16,8 @@ function isHttpsEvidenceUrl(value: unknown): boolean {
   if (typeof value !== "string" || !value.trim()) return false;
   try {
     const url = new URL(value.trim());
-    const hostname = url.hostname.toLowerCase().replace(/\\.$/, "");
-    const isIpLiteral = /^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(hostname)
+    const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
+    const isIpLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(hostname)
       || hostname.startsWith("[");
     const isLocalHost = hostname === "localhost"
       || hostname.endsWith(".localhost")
