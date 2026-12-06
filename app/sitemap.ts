@@ -1,10 +1,14 @@
 import type { MetadataRoute } from "next";
+import { isPublicProductionContext } from "@/lib/robots-policy";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://noir-vault-psi.vercel.app").replace(/\/+$/, "");
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date();
+  if (!isPublicProductionContext(process.env.VERCEL_ENV, process.env.CONTEXT)) {
+    return [];
+  }
 
+  const now = new Date();
   return [
     {
       url: `${siteUrl}/`,
