@@ -4,6 +4,7 @@ import {redirect} from "next/navigation";
 import Link from "next/link";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { hasPremiumEntitlement } from "@/lib/premium-entitlement";
+import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 
 const labels:Record<string,string> = {
   active:"Activa",
@@ -38,7 +39,7 @@ export default async function Account() {
     : {data:[]};
   const movieById = new Map((progressMovies || [])
     .filter((movie) => !movie.requires_premium || hasPremiumAccess)
-    .map((movie) => [movie.id,movie]));
+    .map((movie) => [movie.id, { ...movie, poster_url: getSafeExternalPageUrl(movie.poster_url) ?? null }]));
   const continueWatching = (progressRows || []).flatMap((item) => {
     const movie = movieById.get(item.movie_id);
     if (!movie || movie.status !== "available") return [];
