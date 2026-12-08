@@ -1375,6 +1375,7 @@ SQL
 
 # Confirm an authenticated administrator can import and update a Wikidata row
 # through the exact ON CONFLICT target used by the catalog synchronization.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
