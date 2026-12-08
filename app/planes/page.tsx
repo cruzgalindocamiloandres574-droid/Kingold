@@ -73,7 +73,7 @@ export default function Plans() {
       <small>SUSCRIPCIÓN</small>
       <h1>NOIR PREMIUM</h1>
       <p>Una membresía mensual para acompañar la biblioteca curada de NOIR VAULT.</p>
-      <div className="membershipPrice">
+      <div className="membershipPrice membershipPricePending">
         <strong>PRECIO POR DEFINIR</strong>
         <span>MONEDA, IMPUESTOS Y RENOVACIÓN SE PUBLICARÁN ANTES DE LA VENTA</span>
       </div>
