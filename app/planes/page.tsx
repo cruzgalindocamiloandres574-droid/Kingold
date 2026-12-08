@@ -74,8 +74,8 @@ export default function Plans() {
       <h1>NOIR PREMIUM</h1>
       <p>Una membresía mensual para acompañar la biblioteca curada de NOIR VAULT.</p>
       <div className="membershipPrice">
-        <strong>$20.000</strong>
-        <span>COP / MES · PRECIO PREVISTO</span>
+        <strong>PRECIO POR DEFINIR</strong>
+        <span>MONEDA, IMPUESTOS Y RENOVACIÓN SE PUBLICARÁN ANTES DE LA VENTA</span>
       </div>
       {returnedFromLogin && (
         <p role="status" aria-live="polite" style={{ maxWidth: 520, marginTop: 18 }}>
