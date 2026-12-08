@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
-import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, LIBRIVOX_PENDING_CATALOG_AVAILABILITY, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { parseCommonsImageResponse } from "@/lib/commons-image-response";
@@ -379,6 +379,7 @@ async function runCatalogSync(request: NextRequest) {
           content_type: "audiobook",
           content_metadata: {
             catalog_provider: "librivox",
+            catalog_availability: LIBRIVOX_PENDING_CATALOG_AVAILABILITY,
             provider_id: id,
             rss_url: cleanUrl(book.url_rss, "librivox.org"),
             archive_zip_url: cleanUrl(book.url_zip_file, "archive.org"),
