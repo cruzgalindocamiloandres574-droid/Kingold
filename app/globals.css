@@ -226,7 +226,7 @@ button{color:inherit}
 .section label{color:#bbb;font-size:11px}
 .section textarea{resize:vertical}
 .section .note{color:#938c7d;font-size:10px}
-@media(max-width:600px){.section{padding:34px 18px}.section>section{padding:18px!important}}
+@media(max-width:600px){.section{padding:34px 18px}.section>section{padding:18px!important}.section .membershipPrice{align-items:flex-start;flex-direction:column;gap:7px}.section .membershipPrice strong{font-size:25px;line-height:1.2;letter-spacing:-.6px}.section .membershipPrice span{max-width:100%;font-size:8px;line-height:1.6;letter-spacing:1px}}
 
 .catalogPagination{display:flex;align-items:center;justify-content:center;gap:18px;padding:30px 0 10px;color:#aaa;font-size:8px;letter-spacing:1.4px}
 .catalogPagination button{border:1px solid #756044;background:transparent;color:#e6cea9;padding:12px 15px;font-size:8px;letter-spacing:1.2px;cursor:pointer}
