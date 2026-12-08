@@ -89,7 +89,7 @@ export default async function Account() {
       <small>MI ACTIVIDAD</small>
       <h2>Seguir viendo</h2>
       {continueWatching.length ? <div style={{display:"grid",gap:14,marginTop:16}}>
-        {continueWatching.map((item) => <div key={item.movie_id} style={{display:"flex",alignItems:"center",gap:16,borderBottom:"1px solid #39332a",paddingBottom:14}}>
+        {continueWatching.map((item) => <div key={item.movie_id} style={{display:"flex",alignItems:"center",gap:16,rowGap:12,flexWrap:"wrap",borderBottom:"1px solid #39332a",paddingBottom:14}}>
           {item.movie.poster_url && <Image src={item.movie.poster_url} alt="" width={64} height={88} unoptimized style={{width:64,height:88,objectFit:"cover",borderRadius:6}}/>}
           <div style={{flex:1,minWidth:0}}>
             <strong>{item.movie.title}</strong>
