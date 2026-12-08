@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
-import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { parseCommonsImageResponse } from "@/lib/commons-image-response";
@@ -395,7 +395,8 @@ async function runCatalogSync(request: NextRequest) {
             playback_mode: "official_external_page_pending_local_rights_review",
           },
           published: true,
-          status: "available",
+          // Keep external-only records out of the playable/available catalog until local rights review is complete.
+          status: LIBRIVOX_PENDING_CATALOG_STATUS,
         }];
       });
       // Do not advance the provider offset for a non-empty page that produced
