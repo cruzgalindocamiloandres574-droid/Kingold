@@ -792,9 +792,9 @@ export default function Home() {
         <div className="sectionOverline">NOIR VAULT MEMBERSHIP</div>
         <h2>Tu próxima película<br />está <em>por comenzar.</em></h2>
         <p>Crea tu cuenta y acompaña el crecimiento de una biblioteca dedicada a las buenas historias.</p>
-        <div className="membershipPrice"><strong>$20.000</strong><span>PRECIO DE REFERENCIA · COP / MES</span></div>
+        <div className="membershipPrice membershipPricePending"><strong>PRECIO POR DEFINIR</strong><span>EL VALOR, LA MONEDA, LOS IMPUESTOS Y LA RENOVACIÓN SE PUBLICARÁN ANTES DE LA VENTA</span></div>
         <a className="buttonPrimary membershipButton" href="/planes">VER MEMBRESÍA <span>↗</span></a>
-        <small>Los pagos están desactivados y no se realizan cobros. El precio mostrado es una referencia; la membresía se habilitará solo cuando se validen el proceso de pago y los derechos de distribución del catálogo.</small>
+        <small>Los pagos están desactivados y no se realizan cobros. La membresía se habilitará únicamente cuando se validen el proceso de pago y los derechos de distribución del catálogo.</small>
       </section>
 
       <footer className="siteFooter">
