@@ -1339,4 +1339,80 @@ END;
 $availability_metadata$;
 SQL
 
+# Verify the Wikidata importer has a stable, unique conflict target.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $wikidata_schema$
+DECLARE
+  wikidata_type text;
+  has_unique_index boolean;
+BEGIN
+  SELECT data_type INTO wikidata_type
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'movies'
+    AND column_name = 'wikidata_id';
+
+  IF wikidata_type IS DISTINCT FROM 'text' THEN
+    RAISE EXCEPTION 'movies.wikidata_id must exist as text, received %', wikidata_type;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND indexname = 'movies_wikidata_id_key'
+      AND indexdef LIKE 'CREATE UNIQUE INDEX%'
+      AND indexdef LIKE '%(wikidata_id)%'
+  ) INTO has_unique_index;
+
+  IF has_unique_index IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'movies.wikidata_id must have a valid unique index for ON CONFLICT upserts';
+  END IF;
+END;
+$wikidata_schema$;
+SQL
+
+# Confirm an authenticated administrator can import and update a Wikidata row
+# through the exact ON CONFLICT target used by the catalog synchronization.
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
+INSERT INTO public.movies (wikidata_id, title, published, status, content_metadata)
+VALUES (
+  'Q999999991',
+  'CI WIKIDATA UPSERT FIRST',
+  true,
+  'soon',
+  '{"catalog_availability":"source_pending"}'::jsonb
+)
+ON CONFLICT (wikidata_id) DO UPDATE
+SET title = EXCLUDED.title,
+    content_metadata = EXCLUDED.content_metadata;
+
+INSERT INTO public.movies (wikidata_id, title, published, status, content_metadata)
+VALUES (
+  'Q999999991',
+  'CI WIKIDATA UPSERT SECOND',
+  true,
+  'soon',
+  '{"catalog_availability":"source_pending"}'::jsonb
+)
+ON CONFLICT (wikidata_id) DO UPDATE
+SET title = EXCLUDED.title,
+    content_metadata = EXCLUDED.content_metadata;
+
+DO $wikidata_upsert$
+BEGIN
+  IF (SELECT count(*) FROM public.movies WHERE wikidata_id = 'Q999999991') <> 1 THEN
+    RAISE EXCEPTION 'Wikidata upsert must keep exactly one row for a repeated entity ID';
+  END IF;
+  IF (SELECT title FROM public.movies WHERE wikidata_id = 'Q999999991')
+      <> 'CI WIKIDATA UPSERT SECOND' THEN
+    RAISE EXCEPTION 'Wikidata upsert did not update the existing entity row';
+  END IF;
+END;
+$wikidata_upsert$;
+ROLLBACK;
+
 echo "Complete migration chain, service-role least privilege, licence evidence, posters and RLS behavior tests passed."
