@@ -1,4 +1,6 @@
 export const LIBRIVOX_IMPORT_BATCH_SIZE = 100;
+// LibriVox metadata may be listed, but stays upcoming until local rights review is complete.
+export const LIBRIVOX_PENDING_CATALOG_STATUS = "soon" as const;
 
 export type LibriVoxBook = Record<string, unknown>;
 
