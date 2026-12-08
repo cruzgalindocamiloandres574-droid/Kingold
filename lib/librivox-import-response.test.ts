@@ -7,6 +7,7 @@ import {
   isValidLibriVoxRecoveryTarget,
   LIBRIVOX_IMPORT_BATCH_SIZE,
   LIBRIVOX_PENDING_CATALOG_STATUS,
+  LIBRIVOX_PENDING_CATALOG_AVAILABILITY,
   parseLibriVoxBooks,
   parseLibriVoxOffsetOverride,
 } from "./librivox-import-response.ts";
@@ -144,6 +145,7 @@ test("a LibriVox recovery target can skip only one non-empty provider page", () 
 });
 
 
-test("keeps LibriVox imports in upcoming status until local rights review is complete", () => {
+test("keeps LibriVox imports pending until local rights review is complete", () => {
   assert.equal(LIBRIVOX_PENDING_CATALOG_STATUS, "soon");
+  assert.equal(LIBRIVOX_PENDING_CATALOG_AVAILABILITY, "source_pending");
 });
