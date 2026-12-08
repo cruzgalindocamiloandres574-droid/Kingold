@@ -1415,5 +1415,6 @@ BEGIN
 END;
 $wikidata_upsert$;
 ROLLBACK;
+SQL
 
 echo "Complete migration chain, service-role least privilege, licence evidence, posters and RLS behavior tests passed."
