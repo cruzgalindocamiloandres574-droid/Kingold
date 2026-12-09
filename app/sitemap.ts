@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { createClient } from "@/lib/supabase/server";
+import { FORMATS } from "@/components/format-catalog-page";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://noir-vault-psi.vercel.app").replace(/\/+$/, "");
 
@@ -14,6 +15,11 @@ const STATIC_ENTRIES: MetadataRoute.Sitemap = [
     changeFrequency: "weekly",
     priority: 0.5,
   },
+  ...FORMATS.map((format) => ({
+    url: `${siteUrl}/${format.slug}`,
+    changeFrequency: "daily" as const,
+    priority: 0.8,
+  })),
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

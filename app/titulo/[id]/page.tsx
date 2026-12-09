@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
+import { formatByType } from "@/components/format-catalog-page";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -177,6 +178,9 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <Link href="/">← NOIR VAULT</Link>
         <span style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          {formatByType(movie.content_type || "movie") && (
+            <Link href={`/${formatByType(movie.content_type || "movie")!.slug}`}>MÁS {CONTENT_LABELS[movie.content_type || "movie"].toUpperCase()}</Link>
+          )}
           <Link href="/mi-lista">MI LISTA</Link>
           <Link href="/cuenta">MI CUENTA ↗</Link>
         </span>
