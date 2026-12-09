@@ -234,6 +234,10 @@ button{color:inherit}
 .audioFilters>span{font-size:8px;letter-spacing:1.5px;color:#9d927f;margin-right:5px}
 .audioFilters button{padding:8px 12px;border:1px solid #373832;background:transparent;color:#aaa;font-size:8px;letter-spacing:1px;cursor:pointer}
 .audioFilters button.active,.audioFilters button:hover{border-color:var(--gold);color:var(--gold2);background:#c7a67510}
+.decadeFilter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;margin-top:5px}
+.decadeFilter>span{font-size:8px;letter-spacing:1.5px;color:#9d927f;margin-right:5px}
+.decadeFilter select{height:33px;padding:0 10px;border:1px solid #373832;background:transparent;color:#aaa;font-size:9px;letter-spacing:1px;cursor:pointer}
+.decadeFilter select:focus{border-color:var(--gold);outline:none}
 .playbackFilters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%;margin-top:2px;padding-top:13px;border-top:1px solid #ffffff12}
 .playbackFilters>span{font-size:8px;letter-spacing:1.5px;color:#9d927f;margin-right:5px}
 .playbackFilters button{display:inline-flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #373832;background:transparent;color:#aaa;font-size:8px;letter-spacing:1px;cursor:pointer}
