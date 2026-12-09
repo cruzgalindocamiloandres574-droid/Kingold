@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
+import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 
 type Notice = { kind: "error" | "success"; text: string } | null;
 
@@ -40,11 +41,8 @@ export default function Register() {
       const params = new URLSearchParams(window.location.search);
       const requestedNext = params.get("next");
       const safeNext = getSafeNext(requestedNext, window.location.origin);
-      // Always send confirmation emails back to the configured canonical site.
-      // Using window.location.origin here can produce localhost links during local testing.
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/confirm", siteUrl);
-      callbackUrl.searchParams.set("next", safeNext);
+      // Keep confirmation on the deployment where the signup was initiated.
+      const callbackUrl = buildAuthCallbackUrl(window.location.origin, safeNext);
 
       const supabase = createBrowserClient(url, key);
       const { data, error } = await supabase.auth.signUp({

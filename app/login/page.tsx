@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
+import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 
 type Notice = { kind: "error" | "info"; text: string } | null;
 
@@ -27,7 +28,7 @@ export default function Login() {
       setMessage({ kind: "info", text: "Tu correo quedó confirmado correctamente. Inicia sesión con tu correo y contraseña para entrar a NOIR VAULT." });
     } else if (params.get("error") === "confirmation") {
       setCanResendConfirmation(true);
-      setMessage({ kind: "error", text: "No pudimos confirmar el correo. Puedes solicitar un enlace nuevo desde aquí." });
+      setMessage({ kind: "error", text: "El enlace no pudo verificarse o ya fue utilizado. Intenta iniciar sesión; si la cuenta sigue pendiente, solicita un enlace nuevo desde aquí." });
     } else if (params.get("error") === "auth") {
       setMessage({ kind: "error", text: "El enlace de acceso no es válido o ya venció. Inténtalo de nuevo." });
     }
@@ -50,9 +51,7 @@ export default function Login() {
     setResending(true);
     setMessage(null);
     try {
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/confirm", siteUrl);
-      callbackUrl.searchParams.set("next", nextPath);
+      const callbackUrl = buildAuthCallbackUrl(window.location.origin, nextPath);
       const supabase = createBrowserClient(url, key);
       const { error } = await supabase.auth.resend({
         type: "signup",

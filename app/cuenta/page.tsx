@@ -2,6 +2,8 @@ import Image from "next/image";
 import {createClient} from "@/lib/supabase/server";
 import {redirect} from "next/navigation";
 import Link from "next/link";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { hasPremiumEntitlement } from "@/lib/premium-entitlement";
 
 const labels:Record<string,string> = {
   active:"Activa",
@@ -22,19 +24,34 @@ export default async function Account() {
   const {data:subscription} = await supabase.from("subscriptions")
     .select("status,current_period_end,stripe_customer_id,cancel_at_period_end,cancel_at,canceled_at").eq("user_id",user.id)
     .order("created_at",{ascending:false}).limit(1).maybeSingle();
+  const {data:premiumRows,error:premiumError} = await supabase.from("subscriptions")
+    .select("status,current_period_end").eq("user_id",user.id).in("status",["active","trialing"]);
+  const hasPremiumAccess = !premiumError && hasPremiumEntitlement(premiumRows);
 
   const {data:progressRows} = await supabase.from("watch_progress")
     .select("movie_id,seconds_watched,track_index,updated_at")
     .eq("user_id",user.id).order("updated_at",{ascending:false}).limit(10);
   const movieIds = [...new Set((progressRows || []).map((item) => item.movie_id))];
   const {data:progressMovies} = movieIds.length
-    ? await supabase.from("movies").select("id,title,poster_url,status,video_url,fallback_video_url,audio_url,audio_tracks,chapter_count")
+    ? await supabase.from("movies").select("id,title,poster_url,status,video_url,fallback_video_url,audio_url,audio_tracks,chapter_count,requires_premium")
         .in("id",movieIds).eq("published",true)
     : {data:[]};
-  const movieById = new Map((progressMovies || []).map((movie) => [movie.id,movie]));
+  const movieById = new Map((progressMovies || [])
+    .filter((movie) => !movie.requires_premium || hasPremiumAccess)
+    .map((movie) => [movie.id,movie]));
   const continueWatching = (progressRows || []).flatMap((item) => {
     const movie = movieById.get(item.movie_id);
-    if (!movie || movie.status !== "available" || (!movie.video_url && !movie.fallback_video_url && !movie.audio_url && !(Array.isArray(movie.audio_tracks) && movie.audio_tracks.length))) return [];
+    if (!movie || movie.status !== "available") return [];
+    const hasSafeMedia = Boolean(
+      getSafeVideoUrl(movie.video_url)
+      || getSafeVideoUrl(movie.fallback_video_url)
+      || getSafeAudioUrl(movie.audio_url)
+      || (Array.isArray(movie.audio_tracks) && movie.audio_tracks.some((track) => {
+        if (!track || typeof track !== "object" || Array.isArray(track)) return false;
+        return Boolean(getSafeAudioUrl((track as Record<string, unknown>).url));
+      }))
+    );
+    if (!hasSafeMedia) return [];
     return [{ ...item, movie }];
   });
 

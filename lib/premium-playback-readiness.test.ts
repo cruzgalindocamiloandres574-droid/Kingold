@@ -30,6 +30,25 @@ test("rejects arbitrary HTTPS pages, insecure URLs, and unsupported file extensi
   assert.equal(hasSafePremiumPlayback({ content_metadata: { external_embed_url: "https://attacker.example" } }), false);
 });
 
+test("rejects Premium media with unresolved rights review notes", () => {
+  const video = "https://media.example/title.mp4";
+  assert.equal(hasSafePremiumPlayback({
+    video_url: video,
+    content_metadata: { rights_review_note: "Confirm ownership before commercial use." },
+  }), false);
+  assert.equal(hasSafePremiumPlayback({
+    video_url: video,
+    content_metadata: { commercial_reuse_review_note: "Check music rights." },
+  }), false);
+  assert.equal(hasSafePremiumPlayback({
+    video_url: video,
+    content_metadata: { rights_review_note: "   ", commercial_reuse_review_note: "" },
+  }), true);
+  assert.equal(hasSafePremiumPlayback({
+    video_url: video,
+    content_metadata: { rights_review_note: { pending: true } },
+  }), false);
+});
 test("rejects malformed media metadata", () => {
   assert.equal(hasSafePremiumPlayback({ audio_tracks: "https://media.example/audio.mp3" }), false);
   assert.equal(hasSafePremiumPlayback({ content_metadata: ["https://media.example"] }), false);

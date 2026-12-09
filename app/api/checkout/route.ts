@@ -4,6 +4,7 @@ import {createClient as createSupabaseClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
 import { getStripeTestConfig } from "@/lib/stripe-test-config";
 import { hasSafePremiumPlayback } from "@/lib/premium-playback-readiness";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
 
 export const runtime = "nodejs";
 
@@ -27,6 +28,8 @@ async function getPremiumCatalogReadiness() {
       .neq("content_metadata->>commercial_reuse_basis", "")
       .not("content_metadata->>license_basis", "is", null)
       .neq("content_metadata->>license_basis", "")
+      .is("content_metadata->>rights_review_note", null)
+      .is("content_metadata->>commercial_reuse_review_note", null)
       .or("content_metadata->>license_url.imatch.^https://[a-z0-9],content_metadata->>rights_evidence_url.imatch.^https://[a-z0-9],content_metadata->>source_page_url.imatch.^https://[a-z0-9]")
       .or("video_url.not.is.null,fallback_video_url.not.is.null,audio_url.not.is.null,audio_tracks.not.is.null,content_metadata->>external_embed_url.not.is.null")
       .range(offset, offset + pageSize - 1);
@@ -49,7 +52,6 @@ export async function GET() {
   return NextResponse.json({
     ready: readiness.count > 0,
     stripeConfigured: Boolean(getStripeTestConfig()),
-    premiumContentCount: readiness.count,
     message: readiness.count > 0 ? "El catálogo Premium tiene contenido listo." : "No hay contenido Premium con fuente y derechos comerciales verificados.",
   }, { headers: { "Cache-Control": "no-store" } });
 }
@@ -63,7 +65,10 @@ const BILLING_IN_PROGRESS = new Set([
   "incomplete",
 ]);
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (!isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json({ error: "La solicitud de pago debe proceder de NOIR VAULT." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const stripeConfig = getStripeTestConfig();
     if (!stripeConfig) {

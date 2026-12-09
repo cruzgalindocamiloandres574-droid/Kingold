@@ -5,12 +5,15 @@ import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
+import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
+import { getLicenseUrl } from "@/lib/license-url";
+import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
+import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
+import { hasPlayerSurface } from "@/lib/player-surface";
 
 
 type ContentType = "movie" | "series" | "anime" | "manga" | "podcast" | "documentary" | "audiobook" | "concert" | "short";
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type AudioChapter = { title: string; startSeconds: number; endSeconds: number };
 
 type Film = {
@@ -171,26 +174,6 @@ const initialFilms: Film[] = [
   },
 ];
 
-function licenseUrl(license: string) {
-  // Public Domain Mark is a status label, not the CC0 dedication.
-  const primaryLicense = license.split(/[;|]/)[0].trim();
-  if (/public\s+domain\s+mark|pdm\s*1\.0/i.test(primaryLicense)) {
-    return "https://creativecommons.org/publicdomain/mark/1.0/";
-  }
-  if (/\bCC0\b/i.test(primaryLicense)) {
-    return "https://creativecommons.org/publicdomain/zero/1.0/";
-  }
-  if (/public domain|dominio público/i.test(primaryLicense)) {
-    return "https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_0023_1982.htm";
-  }
-  const versionMatch = primaryLicense.match(/\b(1\.0|2\.0|2\.5|3\.0|4\.0)\b/);
-  if (!versionMatch) return "https://creativecommons.org/share-your-work/cclicenses/";
-  const version = versionMatch[1];
-  const licenseFamily = /BY-SA|Attribution-ShareAlike/i.test(primaryLicense) ? "by-sa" : "by";
-  const jurisdiction = version === "3.0" && /\bUnited States\b|\bUS\b/i.test(primaryLicense) ? "us/" : "";
-  return "https://creativecommons.org/licenses/" + licenseFamily + "/" + version + "/" + jurisdiction;
-}
-
 function videoMimeType(url: string) {
   // Some Commons mobile fallbacks use an MPEG-4 QuickTime (.mov) wrapper.
   // Do not pre-declare video/quicktime: Chromium on Android may reject that
@@ -213,18 +196,8 @@ function audioMimeType(url: string) {
 }
 
 function parseAudioChapters(metadata: unknown): AudioChapter[] {
-  if (!metadata || typeof metadata !== "object") return [];
-  const raw = (metadata as Record<string, unknown>).audio_chapters;
-  if (!Array.isArray(raw)) return [];
-  return raw.flatMap((item) => {
-    if (!item || typeof item !== "object") return [];
-    const chapter = item as Record<string, unknown>;
-    const title = typeof chapter.title === "string" ? chapter.title.trim() : "";
-    const startSeconds = Number(chapter.start_seconds);
-    const endSeconds = Number(chapter.end_seconds);
-    if (!title || !Number.isFinite(startSeconds) || !Number.isFinite(endSeconds) || startSeconds < 0 || endSeconds <= startSeconds) return [];
-    return [{ title, startSeconds, endSeconds }];
-  });
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return [];
+  return normalizeSafeAudioChapters((metadata as Record<string, unknown>).audio_chapters);
 }
 
 function mapCatalogMovie(movie: Record<string, unknown>): Film {
@@ -234,23 +207,8 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
   const videoUrl = getSafeVideoUrl(movie.video_url);
   const fallbackVideoUrl = getSafeVideoUrl(movie.fallback_video_url);
   const audioUrl = getSafeAudioUrl(movie.audio_url);
-  const audioTracks = Array.isArray(movie.audio_tracks)
-    ? movie.audio_tracks.flatMap((value) => {
-        if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-        const track = value as Record<string, unknown>;
-        const url = getSafeAudioUrl(track.url);
-        if (!url) return [];
-        return [{
-          label: typeof track.label === "string" ? track.label : "Pista de audio",
-          language: typeof track.language === "string" ? track.language : "und",
-          url,
-          verified: track.verified === true,
-        }];
-      })
-    : [];
-  const safeReaderUrl = typeof movie.reader_url === "string" && /^https:\/\//i.test(movie.reader_url.trim())
-    ? movie.reader_url.trim()
-    : undefined;
+  const audioTracks = normalizeSafeAudioTracks(movie.audio_tracks);
+  const safeReaderUrl = getSafeExternalPageUrl(movie.reader_url);
   const externalEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
   const hasPlayableMedia = Boolean(
     videoUrl || fallbackVideoUrl || audioUrl || safeReaderUrl || externalEmbedUrl || audioTracks.length
@@ -269,9 +227,9 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     audioUrl,
     readerUrl: safeReaderUrl,
     externalEmbedUrl,
-    licensePageUrl: metadata && typeof metadata.license_url === "string" ? metadata.license_url : undefined,
+    licensePageUrl: getSafeExternalPageUrl(metadata?.license_url),
     silentFilm: Boolean(metadata?.silent_film),
-    subtitleDownloadUrl: metadata && typeof metadata.spanish_subtitles_download === "string" ? metadata.spanish_subtitles_download : undefined,
+    subtitleDownloadUrl: getSafeExternalPageUrl(metadata?.spanish_subtitles_download),
     subtitleNote: metadata && typeof metadata.subtitle_note === "string" ? metadata.subtitle_note : undefined,
     subtitleCredit: metadata && typeof metadata.subtitle_credit === "string" ? metadata.subtitle_credit : undefined,
     contentAdvisory: metadata && typeof metadata.content_advisory === "string" ? metadata.content_advisory : undefined,
@@ -285,10 +243,10 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     creator: String(movie.creator || "Autoría por confirmar"),
     license: String(movie.license || "Licencia por confirmar"),
     credit: String(movie.credit || ""),
-    sourcePageUrl: movie.catalog_source ? String(movie.catalog_source) : undefined,
+    sourcePageUrl: getSafeExternalPageUrl(movie.catalog_source),
     audioTracks,
-    subtitleTracks: Array.isArray(movie.subtitle_tracks) ? movie.subtitle_tracks as Film["subtitleTracks"] : [],
-    audioLanguages: Array.isArray(movie.audio_languages) ? movie.audio_languages as string[] : [],
+    subtitleTracks: normalizeSafeSubtitleTracks(movie.subtitle_tracks),
+    audioLanguages: normalizeSafeAudioLanguages(movie.audio_languages),
     audioChapters: parseAudioChapters(metadata),
     hasLatinSpanish: Boolean(movie.has_latin_spanish),
     status: movie.status === "available" && hasPlayableMedia ? "available" : "soon",
@@ -381,10 +339,32 @@ export default function Home() {
   const [catalogLoading, setCatalogLoading] = useState(true);
 
   const openFilm = useCallback(async (film: Film, requestedTrackIndex = 0) => {
+    // Re-check Premium entitlement at the moment of playback. A catalogue row
+    // may have been loaded before a subscription expired or was canceled.
+    const requestId = ++openFilmRequestRef.current;
+    if (film.requiresPremium) {
+      try {
+        const response = await fetch("/api/catalog?id=" + encodeURIComponent(film.id), { cache: "no-store" });
+        const result = await response.json().catch(() => ({}));
+        const currentMovie = Array.isArray(result.results)
+          ? result.results[0] as Record<string, unknown> | undefined
+          : undefined;
+        if (requestId !== openFilmRequestRef.current) return;
+        if (!response.ok || !currentMovie) {
+          setFavoriteNotice("Tu acceso Premium no está activo o no se pudo verificar. Revisa tu membresía antes de reproducir.");
+          return;
+        }
+        film = mapCatalogMovie(currentMovie);
+      } catch {
+        if (requestId === openFilmRequestRef.current) {
+          setFavoriteNotice("No pudimos comprobar tu membresía. Por seguridad, no se inició la reproducción Premium.");
+        }
+        return;
+      }
+    }
     if ((film.status !== "available" && !film.readerUrl) || (!film.videoUrl && !film.fallbackVideoUrl && !film.audioUrl && !film.audioTracks?.length && !film.readerUrl && !film.externalEmbedUrl)) return;
     // A late progress response must never seek a different title after the
     // viewer has opened another item or closed the player.
-    const requestId = ++openFilmRequestRef.current;
     const hasMultipleAudioTracks = !film.videoUrl && !film.fallbackVideoUrl && (film.audioTracks?.length ?? 0) > 1;
     const initialTrackIndex = hasMultipleAudioTracks
       ? Math.max(0, Math.min(film.audioTracks!.length - 1, Math.floor(requestedTrackIndex) || 0))
@@ -475,7 +455,7 @@ export default function Home() {
       setPendingWatchTrackIndex(Number.isInteger(requestedTrackIndex) && requestedTrackIndex >= 0 ? requestedTrackIndex : 0);
     }
     // Deep-linkable catalog views: restore filters from a shared URL so any
-    // filtered page of the movie catalogue can be opened, bookmarked or shared.
+    // filtered page of the catalogue can be opened, bookmarked or shared.
     const typeParam = searchParams.get("type");
     if (typeParam && CONTENT_TYPES.some((item) => item.value === typeParam)) setContentType(typeParam as ContentType);
     const decadeParam = searchParams.get("decade");
@@ -499,10 +479,10 @@ export default function Home() {
     if (contentType !== "all") params.set("type", contentType);
     if (query.trim()) params.set("q", query.trim());
     if (genre !== "Todo") params.set("genre", genre);
-    if (decade) params.set("decade", decade);
     if (audioFilter !== "all") params.set("audio", audioFilter);
     if (playbackFilter !== "all") params.set("playback", playbackFilter);
     if (featureOnly && contentType === "movie") params.set("feature", "1");
+    if (decade) params.set("decade", decade);
     setCatalogLoading(true);
     setCatalogError(null);
     void fetch("/api/catalog?" + params.toString(), { cache: "no-store" })
@@ -972,9 +952,9 @@ export default function Home() {
         <div className="sectionOverline">NOIR VAULT MEMBERSHIP</div>
         <h2>Tu próxima película<br />está <em>por comenzar.</em></h2>
         <p>Crea tu cuenta y acompaña el crecimiento de una biblioteca dedicada a las buenas historias.</p>
-        <div className="membershipPrice"><strong>$20.000</strong><span>COP / MES</span></div>
+        <div className="membershipPrice"><strong>$20.000</strong><span>PRECIO DE REFERENCIA · COP / MES</span></div>
         <a className="buttonPrimary membershipButton" href="/planes">VER MEMBRESÍA <span>↗</span></a>
-        <small>Stripe está conectado en modo de prueba. NOIR VAULT aún no realiza cobros reales; el lanzamiento comercial está pendiente de validar el recorrido de pago y la biblioteca con licencias de distribución.</small>
+        <small>Los pagos están desactivados y no se realizan cobros. El precio mostrado es una referencia; la membresía se habilitará solo cuando se validen el proceso de pago y los derechos de distribución del catálogo.</small>
       </section>
 
       <footer className="siteFooter">
@@ -990,7 +970,7 @@ export default function Home() {
         <span>© 2026 NOIR VAULT · THE CINEMA CLUB</span>
       </footer>
 
-      {selected && (activeVideoUrl || activeAudioUrl || selected.readerUrl || selected.externalEmbedUrl) && (
+      {selected && hasPlayerSurface({ videoUrl: activeVideoUrl, audioUrl: activeAudioUrl, readerUrl: selected.readerUrl, externalEmbedUrl: selected.externalEmbedUrl }) && (
         <div className="playerOverlay" onMouseDown={(event) => { if (event.target === event.currentTarget) closePlayer(); }}>
           <section className="playerDialog" role="dialog" aria-modal="true" aria-label={"Reproductor " + selected.name}>
             <div className="playerHeader"><div><span className="playerBrandDot">N</span><span>NOIR VAULT <i>/</i> OPEN CINEMA</span></div><button onClick={() => closePlayer()} aria-label="Cerrar reproductor">×</button></div>
@@ -1131,6 +1111,7 @@ export default function Home() {
             <div className="playerInfo">
               <div className="playerMeta"><span>{selected.year || "—"}</span><i>·</i><span>{selected.genre}</span><i>·</i><span>{selected.duration}</span>{selected.seasonNumber && selected.episodeNumber ? <><i>·</i><span>T{selected.seasonNumber} · E{selected.episodeNumber}</span></> : null}<span className="licenseTag">{selected.license || "DERECHOS POR VERIFICAR"}</span></div>
               <h2>{selected.name}</h2><p>{selected.synopsis}</p>
+              <p className="playerLanguageNote"><Link href={`/titulo/${selected.id}`}>VER FICHA COMPLETA ↗</Link></p>
               {selected.contentType === "audiobook" && (selected.audioChapters || []).length > 0 && (
                 <section className="audioChapterNavigation" aria-label="Navegación por capítulos">
                   <div className="audioChapterNavigationHeader">
@@ -1225,7 +1206,7 @@ export default function Home() {
               )}
               {selected.audioUrl && <p className="playerLanguageNote">Audio disponible · {(selected.audioLanguages || []).join(", ") || "idioma por confirmar"}</p>}
               {selected.readerUrl && <p className="playerLanguageNote"><a href={selected.readerUrl} target="_blank" rel="noreferrer">{selected.contentType === "manga" ? "ABRIR LECTOR OFICIAL ↗" : selected.contentType === "podcast" ? "ABRIR PÁGINA DEL PODCAST ↗" : selected.contentType === "audiobook" ? "VER FICHA DEL AUDIOLIBRO ↗" : "VER PÁGINA OFICIAL ↗"}</a>{selected.chapterCount ? " · " + selected.chapterCount + " capítulos registrados" : ""}</p>}
-              <div className="attributionBlock"><strong>CRÉDITOS Y LICENCIA</strong><span>{selected.creator} · {selected.credit}</span><span>{selected.license} · Consulta las condiciones de atribución.</span><a href={selected.licensePageUrl || licenseUrl(selected.license)} target="_blank" rel="noreferrer">LEER LICENCIA ↗</a>{selected.sourcePageUrl && <a href={selected.sourcePageUrl} target="_blank" rel="noreferrer">ARCHIVO Y FUENTE ↗</a>}{UUID_PATTERN.test(selected.id) && <Link href={`/titulo/${selected.id}`}>VER FICHA COMPLETA</Link>}</div>
+              <div className="attributionBlock"><strong>CRÉDITOS Y LICENCIA</strong><span>{selected.creator} · {selected.credit}</span><span>{selected.license} · Consulta las condiciones de atribución.</span><a href={selected.licensePageUrl || getLicenseUrl(selected.license)} target="_blank" rel="noreferrer">LEER LICENCIA ↗</a>{selected.sourcePageUrl && <a href={selected.sourcePageUrl} target="_blank" rel="noreferrer">ARCHIVO Y FUENTE ↗</a>}</div>
             </div>
           </section>
         </div>

@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { createBrowserClient } from "@supabase/ssr";
+import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 
 export default function RecoverAccount() {
   const [email, setEmail] = useState("");
@@ -25,11 +26,8 @@ export default function RecoverAccount() {
     setMessage("");
     try {
       const supabase = createBrowserClient(url, key);
-      // Match the canonical redirect used by registration so recovery emails
-      // always return to the production site, even when opened from a preview.
-      const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || window.location.origin;
-      const callbackUrl = new URL("/auth/confirm", siteUrl);
-      callbackUrl.searchParams.set("next", "/restablecer");
+      // Keep recovery on the deployment where the request was initiated.
+      const callbackUrl = buildAuthCallbackUrl(window.location.origin, "/restablecer");
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: callbackUrl.toString(),
       });

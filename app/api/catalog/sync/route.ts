@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
+import { isCatalogSyncMethodAllowed } from "@/lib/catalog-sync-method";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -168,6 +170,24 @@ async function runCatalogSync(request: NextRequest) {
 
   if (!cronAuthorized && !adminAuthorized) {
     return NextResponse.json({ error: "Debes iniciar sesión con una cuenta administradora." }, { status: 401 });
+  }
+
+  if (!isCatalogSyncMethodAllowed(request.method, cronAuthorized, adminAuthorized)) {
+    return NextResponse.json(
+      {
+        error: cronAuthorized
+          ? "El cron solo puede ejecutar la sincronización mediante GET."
+          : "Las sincronizaciones manuales requieren POST con sesión administradora.",
+      },
+      { status: 405, headers: { Allow: cronAuthorized ? "GET" : "POST" } },
+    );
+  }
+
+  if (adminAuthorized && request.method === "POST" && !isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json(
+      { error: "La sincronización manual solo acepta solicitudes del mismo origen." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
   }
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

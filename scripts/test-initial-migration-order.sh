@@ -1,0 +1,898 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${DATABASE_URL:?DATABASE_URL must point to a disposable PostgreSQL server}"
+command -v createdb >/dev/null 2>&1 || { echo "createdb is required" >&2; exit 1; }
+command -v dropdb >/dev/null 2>&1 || { echo "dropdb is required" >&2; exit 1; }
+command -v psql >/dev/null 2>&1 || { echo "psql is required" >&2; exit 1; }
+command -v node >/dev/null 2>&1 || { echo "node is required" >&2; exit 1; }
+command -v find >/dev/null 2>&1 || { echo "find is required" >&2; exit 1; }
+
+test_database="noir_vault_migration_order_test"
+test_database_url="$(node -e '
+  const url = new URL(process.env.DATABASE_URL);
+  url.pathname = "/" + process.argv[1];
+  process.stdout.write(url.toString());
+' "$test_database")"
+
+cleanup() {
+  dropdb --if-exists --force --maintenance-db="$DATABASE_URL" "$test_database" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+cleanup
+createdb --maintenance-db="$DATABASE_URL" "$test_database"
+
+# Supabase provides these roles/schema objects. Recreate only the minimal
+# contracts needed to execute the repository's complete SQL migration chain.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $roles$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    CREATE ROLE anon NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    CREATE ROLE authenticated NOLOGIN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  END IF;
+END;
+$roles$;
+
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $function$
+  SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
+$function$;
+SQL
+
+# This matches the lexical order used by the Supabase migration runner,
+# including the legacy 002_subscriptions.sql file.
+while IFS= read -r migration; do
+  echo "Applying disposable migration: $migration"
+  psql "$test_database_url" -v ON_ERROR_STOP=1 -f "$migration"
+done < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | LC_ALL=C sort)
+
+# Recreate the legacy duplicate index and verify the forward cleanup preserves
+# the primary-key constraint while removing only the redundant index.
+psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
+  'CREATE UNIQUE INDEX IF NOT EXISTS catalog_import_state_source_uidx ON public.catalog_import_state(source);'
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261204025301_remove_duplicate_catalog_import_state_source_index.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $index_cleanup$
+BEGIN
+  IF to_regclass('public.catalog_import_state_source_uidx') IS NOT NULL THEN
+    RAISE EXCEPTION 'Redundant importer unique index was not removed';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.catalog_import_state'::regclass
+      AND conname = 'catalog_import_state_pkey'
+      AND contype = 'p'
+  ) THEN
+    RAISE EXCEPTION 'Importer checkpoint primary key must remain intact';
+  END IF;
+END;
+$index_cleanup$;
+SQL
+
+# Simulate a deployment whose historical policy migration is already recorded
+# but whose checkpoint table is absent. The forward-only repair must recreate it.
+psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
+  'DROP TABLE public.catalog_import_state;'
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+
+# Simulate an older/partial table with real checkpoint data but missing safety
+# constraints, RLS and policies. The repair must preserve the cursor values.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DROP TABLE public.catalog_import_state;
+CREATE TABLE public.catalog_import_state (
+  source text PRIMARY KEY,
+  next_offset integer NOT NULL DEFAULT 0 CHECK (next_offset >= 0),
+  completed boolean NOT NULL DEFAULT false,
+  total_imported integer NOT NULL DEFAULT 0 CHECK (total_imported >= 0),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO public.catalog_import_state (
+  source, next_offset, completed, total_imported, updated_at
+) VALUES (
+  'legacy-provider', 42, false, 7, '2026-12-03T15:00:00Z'
+);
+-- Simulate a previous schema that granted every table privilege to service_role.
+GRANT ALL ON TABLE public.catalog_import_state TO service_role;
+SQL
+
+# Run twice to ensure the forward migration is safely repeatable.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203160000_reconcile_catalog_import_state.sql
+
+# Simulate the remote project: audio columns exist but the earlier migration's
+# PostgREST computed function was never applied. Recreate it through the
+# forward-only migration, without replaying the backdated migration.
+psql "$test_database_url" -v ON_ERROR_STOP=1 -c \
+  'DROP FUNCTION public.has_playable_audio_track(public.movies);'
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261203161000_reconcile_audio_playable_computed_field.sql
+# Apply the follow-up hardening migration after recreating the historical function.
+psql "$test_database_url" -v ON_ERROR_STOP=1 \
+  -f supabase/migrations/20261204025111_pin_audio_function_search_path.sql
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO public.movies (title, published, status, audio_tracks)
+VALUES
+  ('CI FORWARD AUDIO VALID', true, 'available', '[{"url":"https://example.org/audio.mp3"}]'::jsonb),
+  ('CI FORWARD AUDIO INVALID', true, 'available', '[{"url":"https://example.org/player"}]'::jsonb);
+SQL
+
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $assertions$
+DECLARE
+  column_count integer;
+  policy_count integer;
+  has_rls boolean;
+  has_updated_at boolean;
+  has_old_index boolean;
+  has_watch_progress_index boolean;
+  has_anon_select boolean;
+  has_authenticated_select boolean;
+  has_authenticated_update boolean;
+  has_service_all boolean;
+  has_subscription_provider boolean;
+  has_subscription_cancel_fields boolean;
+  has_subscription_service_select boolean;
+  has_profile_service_table_select boolean;
+  has_profile_service_id_select boolean;
+  has_checkout_attempts boolean;
+  has_checkout_attempt_id boolean;
+  has_checkout_rls boolean;
+  has_user_library boolean;
+  has_user_library_rls boolean;
+  has_audio_tracks boolean;
+  has_computed_audio_field boolean;
+  has_fixed_audio_search_path boolean;
+  has_premium_rights_policy boolean;
+  has_premium_entitlement_anon_policy boolean;
+  has_premium_entitlement_member_policy boolean;
+  media_rights_policy_definition text;
+  premium_entitlement_policy_definition text;
+  has_import_state boolean;
+  has_import_state_rls boolean;
+  has_import_state_user_trigger boolean;
+BEGIN
+  -- Subscription schema survives all three overlapping table migrations.
+  SELECT count(*)
+    INTO column_count
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'subscriptions'
+    AND column_name IN (
+      'id', 'user_id', 'stripe_customer_id', 'stripe_subscription_id',
+      'status', 'current_period_end', 'created_at', 'updated_at',
+      'payment_provider', 'mercadopago_preapproval_id', 'mercadopago_payer_id',
+      'mercadopago_external_reference', 'cancel_at_period_end', 'cancel_at', 'canceled_at'
+    );
+
+  IF column_count <> 15 THEN
+    RAISE EXCEPTION 'Expected 15 subscription columns, received %', column_count;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'subscriptions'
+      AND column_name = 'updated_at'
+      AND is_nullable = 'NO'
+      AND column_default IS NOT NULL
+  )
+  INTO has_updated_at;
+
+  IF has_updated_at IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'subscriptions.updated_at must be NOT NULL with a default';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'subscriptions'
+      AND column_name = 'payment_provider'
+  )
+  INTO has_subscription_provider;
+
+  SELECT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'subscriptions'
+      AND column_name IN ('cancel_at_period_end', 'cancel_at', 'canceled_at')
+    GROUP BY table_schema, table_name
+    HAVING count(*) = 3
+  )
+  INTO has_subscription_cancel_fields;
+
+  IF has_subscription_provider IS DISTINCT FROM true
+    OR has_subscription_cancel_fields IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Subscription provider/cancellation columns are missing';
+  END IF;
+
+  SELECT c.relrowsecurity
+    INTO has_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'subscriptions';
+
+  IF has_rls IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Subscriptions RLS must remain enabled after migrations';
+  END IF;
+
+  SELECT count(*)
+    INTO policy_count
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'subscriptions'
+    AND policyname = 'Subscriptions select own';
+
+  IF policy_count <> 1 THEN
+    RAISE EXCEPTION 'Expected the canonical own-subscription policy, received %', policy_count;
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'subscriptions_user_id_created_at_idx'
+  )
+  INTO has_old_index;
+
+  IF has_old_index IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'The superseded subscription index should be removed';
+  END IF;
+
+  SELECT has_table_privilege('service_role', 'public.subscriptions', 'SELECT,INSERT,UPDATE')
+    INTO has_subscription_service_select;
+
+  IF has_subscription_service_select IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role needs server-side subscription access';
+  END IF;
+
+  -- The service payment role must only receive the profile identifier.
+  SELECT has_table_privilege('service_role', 'public.profiles', 'SELECT')
+    INTO has_profile_service_table_select;
+  SELECT has_column_privilege('service_role', 'public.profiles', 'id', 'SELECT')
+    INTO has_profile_service_id_select;
+
+  IF has_profile_service_table_select IS DISTINCT FROM false
+    OR has_profile_service_id_select IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'service_role profile access must be limited to profiles.id';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND indexname = 'watch_progress_movie_id_idx'
+  )
+  INTO has_watch_progress_index;
+
+  IF has_watch_progress_index IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'The watch-progress movie index should exist';
+  END IF;
+
+  -- The importer checkpoint table must exist before its grants/policies run.
+  SELECT c.relrowsecurity
+    INTO has_import_state_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'catalog_import_state';
+
+  IF has_import_state_rls IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'catalog_import_state is missing or RLS is disabled';
+  END IF;
+
+  -- The application uses updated_at as a future lease deadline. A row trigger
+  -- that rewrites updated_at on UPDATE would erase the lease and permit overlap.
+  SELECT EXISTS (
+    SELECT 1
+    FROM pg_trigger AS t
+    WHERE t.tgrelid = 'public.catalog_import_state'::regclass
+      AND NOT t.tgisinternal
+  )
+  INTO has_import_state_user_trigger;
+
+  IF has_import_state_user_trigger IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'catalog_import_state must not have row triggers that can rewrite the importer lease';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.catalog_import_state
+    WHERE source = 'legacy-provider'
+      AND next_offset = 42
+      AND completed = false
+      AND total_imported = 7
+      AND updated_at = '2026-12-03T15:00:00Z'::timestamptz
+  ) THEN
+    RAISE EXCEPTION 'Forward reconciliation must preserve existing importer checkpoint data';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'catalog_import_state'
+      AND column_name = 'next_offset'
+      AND is_nullable = 'NO'
+      AND column_default IS NOT NULL
+      AND udt_name = 'int8'
+  ) OR NOT EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'catalog_import_state'
+      AND column_name = 'total_imported'
+      AND is_nullable = 'NO'
+      AND column_default IS NOT NULL
+      AND udt_name = 'int8'
+  ) THEN
+    RAISE EXCEPTION 'catalog_import_state offsets and counters must be bigint NOT NULL with defaults';
+  END IF;
+
+  IF (SELECT count(*) FROM pg_constraint
+      WHERE conrelid = 'public.catalog_import_state'::regclass
+        AND conname IN ('catalog_import_state_next_offset_check','catalog_import_state_total_imported_check')) <> 2 THEN
+    RAISE EXCEPTION 'Importer checkpoint range constraints are missing or duplicated';
+  END IF;
+
+  IF NOT (SELECT public.has_playable_audio_track(m)
+          FROM public.movies AS m
+          WHERE m.title = 'CI FORWARD AUDIO VALID') THEN
+    RAISE EXCEPTION 'Forward audio repair did not recognize a valid playable track';
+  END IF;
+
+  IF (SELECT public.has_playable_audio_track(m)
+      FROM public.movies AS m
+      WHERE m.title = 'CI FORWARD AUDIO INVALID') THEN
+    RAISE EXCEPTION 'Forward audio repair accepted a non-media page URL';
+  END IF;
+
+  IF NOT has_function_privilege('anon', 'public.has_playable_audio_track(public.movies)', 'EXECUTE')
+    OR NOT has_function_privilege('authenticated', 'public.has_playable_audio_track(public.movies)', 'EXECUTE')
+    OR NOT has_function_privilege('service_role', 'public.has_playable_audio_track(public.movies)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'API roles are missing execute permission on the computed audio function';
+  END IF;
+
+  SELECT count(*)
+    INTO column_count
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'catalog_import_state'
+    AND column_name IN ('source', 'next_offset', 'completed', 'total_imported', 'updated_at');
+
+  IF column_count <> 5 THEN
+    RAISE EXCEPTION 'Expected 5 catalog_import_state columns, received %', column_count;
+  END IF;
+
+  SELECT count(*)
+    INTO policy_count
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'catalog_import_state'
+    AND policyname IN ('Admins read catalog import state', 'Admins update catalog import state');
+
+  IF policy_count <> 2 THEN
+    RAISE EXCEPTION 'Expected both administrator policies, received %', policy_count;
+  END IF;
+
+  SELECT has_table_privilege('anon', 'public.catalog_import_state', 'SELECT')
+    INTO has_anon_select;
+  SELECT has_table_privilege('authenticated', 'public.catalog_import_state', 'SELECT')
+    INTO has_authenticated_select;
+  SELECT has_table_privilege('authenticated', 'public.catalog_import_state', 'UPDATE')
+    INTO has_authenticated_update;
+  SELECT
+    has_table_privilege('service_role', 'public.catalog_import_state', 'SELECT')
+    AND has_table_privilege('service_role', 'public.catalog_import_state', 'INSERT')
+    AND has_table_privilege('service_role', 'public.catalog_import_state', 'UPDATE')
+    AND has_table_privilege('service_role', 'public.catalog_import_state', 'DELETE')
+    INTO has_service_all;
+
+  IF has_anon_select IS DISTINCT FROM false
+    OR has_table_privilege('anon', 'public.catalog_import_state', 'INSERT,UPDATE,DELETE') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'anon must not have direct catalog_import_state privileges';
+  END IF;
+  IF has_authenticated_select IS DISTINCT FROM true
+    OR has_authenticated_update IS DISTINCT FROM true
+    OR has_table_privilege('authenticated', 'public.catalog_import_state', 'INSERT,DELETE') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'authenticated must have only SELECT/UPDATE grants for admin RLS';
+  END IF;
+  IF has_service_all IS DISTINCT FROM true
+    OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRUNCATE') IS DISTINCT FROM false
+    OR has_table_privilege('service_role', 'public.catalog_import_state', 'REFERENCES') IS DISTINCT FROM false
+    OR has_table_privilege('service_role', 'public.catalog_import_state', 'TRIGGER') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'service_role must have only SELECT/INSERT/UPDATE/DELETE on importer checkpoints';
+  END IF;
+
+  -- User library and per-user checkout-lock data are protected by RLS.
+  SELECT c.relrowsecurity
+    INTO has_checkout_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'checkout_attempts';
+
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'checkout_attempts'
+      AND column_name = 'attempt_id'
+  )
+  INTO has_checkout_attempt_id;
+
+  IF has_checkout_rls IS DISTINCT FROM true OR has_checkout_attempt_id IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Checkout attempt table, attempt_id or RLS is missing';
+  END IF;
+
+  SELECT c.relrowsecurity
+    INTO has_user_library_rls
+  FROM pg_class AS c
+  JOIN pg_namespace AS n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'public' AND c.relname = 'user_library';
+
+  IF has_user_library_rls IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'user_library is missing or RLS is disabled';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'movies'
+      AND column_name = 'audio_tracks'
+  )
+  INTO has_audio_tracks;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_proc p
+    JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname = 'has_playable_audio_track'
+  )
+  INTO has_computed_audio_field;
+
+  IF has_audio_tracks IS DISTINCT FROM true OR has_computed_audio_field IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Audio-track columns or PostgREST computed field are missing';
+  END IF;
+
+  SELECT COALESCE('search_path=""' = ANY(p.proconfig), false)
+    INTO has_fixed_audio_search_path
+  FROM pg_proc AS p
+  JOIN pg_namespace AS n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public'
+    AND p.proname = 'has_playable_audio_track';
+
+  IF has_fixed_audio_search_path IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Computed audio function must pin an empty search_path';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND policyname = 'Playable media requires explicit commercial rights for anon'
+      AND permissive = 'RESTRICTIVE'
+  )
+  INTO has_premium_rights_policy;
+
+  IF has_premium_rights_policy IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Final anonymous commercial-rights policy is missing';
+  END IF;
+
+  SELECT qual
+    INTO media_rights_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Playable media requires explicit commercial rights for anon';
+
+  IF position('rights_review_note' IN media_rights_policy_definition) = 0
+    OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0
+    OR position('license_basis' IN media_rights_policy_definition) = 0
+    OR position('source_page_url' IN media_rights_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Anonymous media policy must block unresolved review notes and require copy-specific license evidence';
+  END IF;
+
+  SELECT qual
+    INTO media_rights_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Playable media requires explicit commercial rights for members';
+
+  IF position('rights_review_note' IN media_rights_policy_definition) = 0
+    OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Authenticated media policy must block unresolved review notes';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND policyname = 'Premium media requires active membership for anon'
+      AND permissive = 'RESTRICTIVE'
+  )
+  INTO has_premium_entitlement_anon_policy;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public'
+      AND tablename = 'movies'
+      AND policyname = 'Premium media requires active membership for members'
+      AND permissive = 'RESTRICTIVE'
+  )
+  INTO has_premium_entitlement_member_policy;
+
+  IF has_premium_entitlement_anon_policy IS DISTINCT FROM true
+    OR has_premium_entitlement_member_policy IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Both restrictive Premium entitlement policies must exist';
+  END IF;
+
+  SELECT qual
+    INTO premium_entitlement_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Premium media requires active membership for anon';
+
+  IF position('requires_premium' IN premium_entitlement_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Anonymous Premium policy must hide Premium inventory';
+  END IF;
+
+  SELECT qual
+    INTO premium_entitlement_policy_definition
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Premium media requires active membership for members';
+
+  IF position('requires_premium' IN premium_entitlement_policy_definition) = 0
+    OR position('subscriptions' IN premium_entitlement_policy_definition) = 0
+    OR position('current_period_end' IN premium_entitlement_policy_definition) = 0
+    OR position('trialing' IN premium_entitlement_policy_definition) = 0
+    OR position('active' IN premium_entitlement_policy_definition) = 0 THEN
+    RAISE EXCEPTION 'Authenticated Premium policy must require a current active/trialing subscription';
+  END IF;
+END;
+$assertions$;
+SQL
+
+# Verify actual RLS behavior, not only policy definitions and grants.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO auth.users (id)
+VALUES
+  ('00000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-000000000002'),
+  ('00000000-0000-0000-0000-000000000003'),
+  ('00000000-0000-0000-0000-000000000004'),
+  ('00000000-0000-0000-0000-000000000005'),
+  ('00000000-0000-0000-0000-000000000006')
+ON CONFLICT (id) DO NOTHING;
+
+UPDATE public.profiles
+SET role = 'admin'
+WHERE id = '00000000-0000-0000-0000-000000000002';
+
+-- Seed media rows to exercise the actual restrictive policy as anon,
+-- authenticated non-admin, and administrator (not just inspect policy SQL).
+INSERT INTO public.movies (
+  title, published, status, video_url, reader_url, content_metadata
+) VALUES
+  (
+    'CI RIGHTS MEDIA VALID',
+    true, 'available',
+    'https://media.example.org/valid.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://media.example.org/valid-license",
+      "rights_evidence_url": "https://media.example.org/valid-license"
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
+    true, 'available',
+    'https://media.example.org/unresolved-rights.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://media.example.org/unresolved-rights-license",
+      "rights_review_note": "Confirm the restoration rights before commercial exploitation."
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
+    true, 'available',
+    'https://media.example.org/unresolved-commercial.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator.",
+      "source_page_url": "https://media.example.org/unresolved-commercial-license",
+      "commercial_reuse_review_note": "Confirm the music rights before commercial exploitation."
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS MEDIA MISSING EVIDENCE',
+    true, 'available',
+    'https://media.example.org/missing-evidence.mp4',
+    null,
+    '{
+      "commercial_reuse_permitted": true,
+      "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact file.",
+      "license_basis": "The exact media file is declared CC BY 4.0 by its creator."
+    }'::jsonb
+  ),
+  (
+    'CI RIGHTS READER ONLY',
+    true, 'available',
+    null,
+    'https://provider.example.org/title/reader-only',
+    '{}'::jsonb
+  );
+
+INSERT INTO public.movies (
+  title, published, status, video_url, requires_premium, content_metadata
+) VALUES (
+  'CI RIGHTS PREMIUM MEDIA',
+  true,
+  'available',
+  'https://media.example.org/premium.mp4',
+  true,
+  '{
+    "commercial_reuse_permitted": true,
+    "commercial_reuse_basis": "The identified rights holder expressly permits commercial streaming of this exact Premium file.",
+    "license_basis": "The exact Premium media file is declared CC BY 4.0 by its creator.",
+    "source_page_url": "https://media.example.org/premium-license"
+  }'::jsonb
+);
+
+INSERT INTO public.subscriptions (
+  user_id, stripe_subscription_id, status, current_period_end
+) VALUES
+  ('00000000-0000-0000-0000-000000000003', 'ci-active-subscription', 'active', now() + interval '30 days'),
+  ('00000000-0000-0000-0000-000000000004', 'ci-trialing-subscription', 'trialing', now() + interval '7 days'),
+  ('00000000-0000-0000-0000-000000000005', 'ci-expired-subscription', 'active', now() - interval '1 day'),
+  ('00000000-0000-0000-0000-000000000006', 'ci-past-due-subscription', 'past_due', now() + interval '30 days');
+
+INSERT INTO public.catalog_import_state (source, next_offset, completed, total_imported)
+VALUES
+  ('wikidata-rls-test', 10, false, 2),
+  ('librivox-rls-test', 20, false, 3)
+ON CONFLICT (source) DO NOTHING;
+
+BEGIN;
+SET LOCAL ROLE anon;
+DO $anon_media$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 THEN
+    RAISE EXCEPTION 'anon should see only the verified media and reader-only row, saw %', visible_rows;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE title IN (
+      'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
+      'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
+      'CI RIGHTS MEDIA MISSING EVIDENCE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'anon can read media with unresolved rights or missing evidence';
+  END IF;
+END;
+$anon_media$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
+DO $non_admin$
+DECLARE
+  visible_rows integer;
+  changed_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
+  IF visible_rows <> 0 THEN
+    RAISE EXCEPTION 'A non-admin authenticated user can see % importer checkpoints', visible_rows;
+  END IF;
+
+  UPDATE public.catalog_import_state
+  SET total_imported = 999
+  WHERE source = 'wikidata-rls-test';
+  GET DIAGNOSTICS changed_rows = ROW_COUNT;
+  IF changed_rows <> 0 THEN
+    RAISE EXCEPTION 'A non-admin authenticated user changed % importer checkpoints', changed_rows;
+  END IF;
+
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 THEN
+    RAISE EXCEPTION 'Non-admin authenticated user should see only verified media and reader-only row, saw %', visible_rows;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE title IN (
+      'CI RIGHTS MEDIA OPEN RIGHTS NOTE',
+      'CI RIGHTS MEDIA COMMERCIAL REVIEW NOTE',
+      'CI RIGHTS MEDIA MISSING EVIDENCE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Non-admin authenticated user can read media with unresolved rights or missing evidence';
+  END IF;
+END;
+$non_admin$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', true);
+DO $active_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 3 OR NOT EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Active subscriber should see the verified Premium fixture; saw % rows', visible_rows;
+  END IF;
+END;
+$active_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000004', true);
+DO $trialing_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 3 OR NOT EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Trialing subscriber should see the verified Premium fixture; saw % rows', visible_rows;
+  END IF;
+END;
+$trialing_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000005', true);
+DO $expired_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 OR EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Expired subscription must not grant Premium access; saw % rows', visible_rows;
+  END IF;
+END;
+$expired_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000006', true);
+DO $past_due_premium_member$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 2 OR EXISTS (
+    SELECT 1 FROM public.movies WHERE title = 'CI RIGHTS PREMIUM MEDIA'
+  ) THEN
+    RAISE EXCEPTION 'Past-due subscription must not grant Premium access; saw % rows', visible_rows;
+  END IF;
+END;
+$past_due_premium_member$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
+DO $admin$
+DECLARE
+  visible_rows integer;
+  changed_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
+  IF visible_rows <> 3 THEN
+    RAISE EXCEPTION 'Admin expected to see 3 importer checkpoints, saw %', visible_rows;
+  END IF;
+
+  SELECT count(*) INTO visible_rows
+  FROM public.movies
+  WHERE title LIKE 'CI RIGHTS %';
+
+  IF visible_rows <> 6 THEN
+    RAISE EXCEPTION 'Administrator should retain access to all 6 rights and Premium fixtures, saw %', visible_rows;
+  END IF;
+
+  UPDATE public.catalog_import_state
+  SET total_imported = 12
+  WHERE source = 'wikidata-rls-test';
+  GET DIAGNOSTICS changed_rows = ROW_COUNT;
+  IF changed_rows <> 1 THEN
+    RAISE EXCEPTION 'Admin expected to update one importer checkpoint, updated %', changed_rows;
+  END IF;
+END;
+$admin$;
+COMMIT;
+
+BEGIN;
+SET LOCAL ROLE service_role;
+DO $service_role$
+DECLARE
+  visible_rows integer;
+BEGIN
+  SELECT count(*) INTO visible_rows FROM public.catalog_import_state;
+  IF visible_rows <> 3 THEN
+    RAISE EXCEPTION 'service_role expected to see 3 importer checkpoints, saw %', visible_rows;
+  END IF;
+
+  UPDATE public.catalog_import_state
+  SET total_imported = 13
+  WHERE source = 'librivox-rls-test';
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'service_role could not update its importer checkpoint';
+  END IF;
+END;
+$service_role$;
+COMMIT;
+
+DO $final_state$
+BEGIN
+  IF (SELECT total_imported FROM public.catalog_import_state WHERE source = 'wikidata-rls-test') <> 12 THEN
+    RAISE EXCEPTION 'Admin checkpoint update was not persisted';
+  END IF;
+  IF (SELECT total_imported FROM public.catalog_import_state WHERE source = 'librivox-rls-test') <> 13 THEN
+    RAISE EXCEPTION 'service_role checkpoint update was not persisted';
+  END IF;
+END;
+$final_state$;
+SQL
+
+echo "Complete repository migration-chain, forward repair and RLS behavior tests passed."

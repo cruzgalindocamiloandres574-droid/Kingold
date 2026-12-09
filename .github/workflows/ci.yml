@@ -6,13 +6,11 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "supabase/**"
   pull_request:
     branches: [main]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "supabase/**"
 
 # Keep only the newest validation run for the same branch.
 concurrency:
@@ -25,6 +23,19 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: noir_vault_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d noir_vault_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -37,6 +48,22 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Check TypeScript and build
         run: npm run build
+
+      - name: Test initial migration order
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
+        run: npm run test:initial-migration-order
+
+      - name: Test PostgreSQL audio-track computed filter
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
+        run: npm run test:catalog-audio-filter
+
+      - name: Test PostgREST HTTP audio-track filter
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
+        run: npm run test:postgrest-catalog-audio-filter
+
       - name: Lint
         run: npm run lint
       - name: Test Stripe test-environment guard
@@ -46,14 +73,68 @@ jobs:
       - name: Test auth redirect validation
         run: npm run test:auth-redirect
 
+      - name: Test auth callback deployment origin
+        run: npm run test:auth-callback-url
+
       - name: Test external media embed allowlist
         run: npm run test:safe-external-embed
 
-      - name: Test direct media URL validation
+      - name: Test direct media URLs and normalized audio metadata
         run: npm run test:safe-media-url
+
+      - name: Test bounded audiobook chapter metadata
+        run: npm run test:safe-audio-chapters
+
+      - name: Test same-origin subtitle track validation
+        run: npm run test:safe-subtitle-track
+
+      - name: Test outbound catalogue page URL validation
+        run: npm run test:safe-external-page-url
+
+      - name: Test active Premium subscription entitlement
+        run: npm run test:premium-entitlement
 
       - name: Test Premium playback readiness allowlist
         run: npm run test:premium-playback-readiness
+
+      - name: Test LibriVox import response validation
+        run: npm run test:librivox-import
+
+      - name: Test cross-source catalog title deduplication
+        run: npm run test:catalog-import-dedupe
+
+      - name: Test unresolved media rights visibility
+        run: npm run test:catalog-rights-visibility
+
+      - name: Test player surface availability
+        run: npm run test:player-surface
+
+      - name: Test malformed Wikidata import responses
+        run: npm run test:wikidata-import
+
+      - name: Test Wikimedia Commons image response validation
+        run: npm run test:commons-image-response
+
+      - name: Test Wikidata image metadata preservation
+        run: npm run test:wikidata-image-metadata
+
+      - name: Test bounded Wikidata recovery offsets
+        run: npm run test:wikidata-import-offset
+
+      - name: Test catalog import lease
+        run: npm run test:catalog-import-lock
+
+      - name: Test catalog sync request method authorization
+        run: npm run test:catalog-sync-method
+
+      - name: Test same-origin browser write protection
+        run: npm run test:same-origin-write
+
+      - name: Test trusted internal deployment origin
+        run: npm run test:internal-site-origin
+
+      - name: Test exact Creative Commons license links
+        run: npm run test:license-url
 
       - name: Test agent desktop gateway
         run: npm run test:agent-desktop

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSafeAudioUrl, getSafeVideoUrl, isLatinSpanishLanguage, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "./safe-media-url.ts";
+import { normalizeSafeAudioLanguages, normalizeSafeAudioTracks, getSafeAudioUrl, getSafeVideoUrl, getSafeAudioTrackUrl, hasSafeAudioTrack, isLatinSpanishLanguage, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "./safe-media-url.ts";
 
 test("allows the video formats present in the current catalogue", () => {
   assert.equal(getSafeVideoUrl("https://upload.wikimedia.org/video.webm"), "https://upload.wikimedia.org/video.webm");
@@ -61,7 +61,71 @@ test("requires the supported media extension in the URL path, not only the query
 });
 
 
-test("separates verified Latin Spanish tracks from provider language metadata", () => {
+test("checks every audio track and ignores malformed or unsafe entries", () => {
+  const tracks = [
+    null,
+    "not-an-object",
+    { url: "https://media.example/watch?file=chapter.mp3" },
+    { url: "http://media.example/chapter.mp3" },
+    { url: "https://media.example/chapter.mp3#fragment" },
+    { url: "https://media.example/chapter.mp3", language: "en" },
+    { url: "https://media.example/CHAPTER.M4B?download=1", language: "es-419" },
+  ];
+
+  assert.equal(getSafeAudioTrackUrl(tracks[0]), undefined);
+  assert.equal(getSafeAudioTrackUrl(tracks[1]), undefined);
+  assert.equal(getSafeAudioTrackUrl(tracks[2]), undefined);
+  assert.equal(getSafeAudioTrackUrl(tracks[5]), "https://media.example/chapter.mp3");
+  assert.equal(hasSafeAudioTrack(tracks), true);
+  assert.equal(hasSafeAudioTrack(tracks.slice(0, 5)), false);
+  assert.equal(hasSafeAudioTrack(null), false);
+  assert.equal(hasSafeAudioTrack({ url: "https://media.example/chapter.mp3" }), false);
+});
+
+
+test("normalizes audio track metadata and bounds the number of player choices", () => {
+  const tracks = normalizeSafeAudioTracks([
+    null,
+    "invalid",
+    { url: "javascript:alert(1)", label: "Unsafe" },
+    { url: "https://cdn.example/audio.mp3", label: "  Español latino  ", language: "es-419", verified: true },
+    { url: "https://cdn.example/audio.mp3", label: "Duplicate", language: "es" },
+    { url: "https://cdn.example/second.m4a", label: "x".repeat(121), language: "not a language", verified: "true" },
+  ]);
+
+  assert.deepEqual(tracks, [
+    { url: "https://cdn.example/audio.mp3", label: "Español latino", language: "es-419", verified: true },
+    { url: "https://cdn.example/second.m4a", label: "Pista de audio", language: "und" },
+  ]);
+
+  const many = Array.from({ length: 20 }, (_, index) => ({
+    url: `https://cdn.example/track-${index}.mp3`,
+    label: `Track ${index}`,
+    language: "en",
+  }));
+  assert.equal(normalizeSafeAudioTracks(many).length, 12);
+  assert.deepEqual(normalizeSafeAudioTracks(null), []);
+});
+
+test("normalizes audio language arrays without allowing malformed runtime values", () => {
+  assert.deepEqual(normalizeSafeAudioLanguages([
+    "es-419",
+    "ES-419",
+    "en",
+    "not a language",
+    "",
+    null,
+    { code: "fr" },
+    "x".repeat(36),
+    "pt-BR",
+  ]), ["es-419", "en", "pt-BR"]);
+
+  assert.equal(normalizeSafeAudioLanguages(Array.from({ length: 40 }, (_, i) => "es-" + String(i).padStart(2, "0"))).length, 24);
+  assert.deepEqual(normalizeSafeAudioLanguages(null), []);
+});
+
+
+test("separates a verified playable Latin-Spanish track from provider metadata", () => {
   assert.equal(isLatinSpanishLanguage("es-419"), true);
   assert.equal(isLatinSpanishLanguage("es-MX"), true);
   assert.equal(isLatinSpanishLanguage("es-CO"), true);

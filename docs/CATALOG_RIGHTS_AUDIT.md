@@ -197,3 +197,182 @@ La base de datos también valida las altas y actualizaciones administrativas con
 ## Rendimiento de biblioteca
 
 Se añade un índice B-tree sobre `public.user_library(movie_id)` para cubrir la clave foránea hacia `movies(id)` y evitar búsquedas secuenciales al borrar o actualizar títulos referenciados. No se eliminan índices anteriores basándose únicamente en métricas de uso recientes.
+
+
+## Revisión transversal de medios, derechos y afirmaciones de idioma — 2026-12-04
+
+Esta medición amplía el alcance de la auditoría de 2026-11-28: en lugar de contar solo `video_url IS NOT NULL`, toma las filas publicadas con `status = 'available'` y busca URLs cuyo formato coincide con los validadores actuales del reproductor (vídeo MP4/WebM, audio admitido, pistas directas o embeds de proveedores aprobados). Es una comprobación estructural de URL, **no** una prueba de disponibilidad de red, decodificación real, autorización contractual ni alcance territorial.
+
+| Indicador | Resultado |
+| --- | ---: |
+| Fichas totales | 385 |
+| Fichas publicadas | 381 |
+| Fichas publicadas y marcadas `available` | 254 |
+| Fichas marcadas `available` con una fuente de formato compatible | 192 |
+| Filas con `audio_url` directo | 0 |
+| Filas con `audio_tracks` directas no vacías | 0 |
+| Marcas históricas `has_latin_spanish = true` | 47 |
+| Marcas históricas de Audio Latino con pista directa registrada | 0 |
+
+Los 192 registros con formato compatible se distribuyen así: conciertos 2, documentales 45, películas 4, series 12 y cortometrajes 129. Anime, manga, podcasts y audiolibros tienen páginas externas registradas, pero no una URL de reproductor interno compatible en esta medición.
+
+### Declaraciones de reutilización y revisión
+
+Entre las 192 filas con fuente de formato compatible:
+
+| Campo de metadatos | Filas |
+| --- | ---: |
+| `commercial_reuse_permitted = true` | 175 |
+| `commercial_reuse_permitted = false` | 0 |
+| Indicador de reutilización comercial ausente | 17 |
+| `commercial_reuse_basis` no vacío | 179 |
+| `rights_checked_on` presente | 188 |
+| `audiovisual_rights_status` presente | 0 |
+
+Estos campos recogen lo que el catálogo declara; no certifican que la copia, el doblaje, la banda sonora, los subtítulos, los intérpretes y las restauraciones estén despejados para streaming comercial en Colombia. No se cambió ningún permiso ni dato de derechos durante esta revisión.
+
+### Rectificación de Audio Latino en la interfaz
+
+Las 47 marcas históricas de `has_latin_spanish` no bastan para demostrar una pista de audio reproducible. La UI ahora separa:
+
+- **AUDIO LATINO VERIFICADO:** exige una pista directa de audio aceptada por el validador, un código regional latinoamericano explícito (por ejemplo, `es-419`, `es-MX` o `es-CO`) y `verified = true` en la pista.
+- **ESPAÑOL LATINO INDICADO POR FUENTE:** el código regional aparece en metadatos del proveedor, pero NOIR VAULT no tiene una pista directa verificada.
+- **AUDIO EN ESPAÑOL · VARIANTE POR CONFIRMAR:** la fuente declara únicamente `es` genérico, sin confirmar variante regional.
+
+El idioma `es-ES` no se cuenta como español latinoamericano y la etiqueta genérica `es` tampoco. La interfaz no transforma una página externa en una pista de audio interna. La base de datos permanece sin cambios: 0 URLs de audio y 0 pistas directas no vacías.
+
+### Regla operativa
+
+No habilitar el reproductor interno ni activar una suscripción de pago basándose únicamente en `status = 'available'`, `reader_url`, `audio_languages`, `has_latin_spanish` o una declaración de reutilización. Revisar la fuente exacta, que la URL responda y se decodifique en los dispositivos soportados, la cadena de derechos aplicable en Colombia y la pista regional de audio, antes de cambiar cualquier permiso. Mantener las fichas externas como enlaces de consulta mientras no exista una pista interna compatible y autorización demostrable.
+
+
+## Hallazgo adicional de notas de revisión pendientes — 2026-12-04
+
+La lectura completa de las nueve páginas del filtro público `/api/catalog?playback=internal` del staging integrado devolvió 175 medios internos. En los 175 se observan los campos `commercial_reuse_permitted = true`, `commercial_reuse_basis`, `license_basis` y al menos una URL HTTPS de evidencia.
+
+Sin embargo, **70** de esas fichas declaran Public Domain Mark 1.0 en el campo `license`. En **68** de las 70 también existe `content_metadata.rights_review_note` con una advertencia sustantiva: revisión documental preliminar, no dictamen jurídico; confirmar titular, primera comunicación pública y ausencia de derechos independientes de restauración o música añadida **antes de explotación comercial**. Son 68 cortometrajes históricos. Los 68 tienen simultáneamente `commercial_reuse_permitted = true` y una base comercial escrita. Esto deja una contradicción entre el permiso booleano y una nota que aún condiciona expresamente la explotación comercial.
+
+El PDM por sí solo no concede una licencia ni garantiza que no existan otros derechos; Creative Commons indica que puede haber otros derechos o restricciones por jurisdicción, privacidad, imagen y derechos morales. La Ley 23 de 1982 debe analizarse en su versión vigente: el artículo 26 remite al 27 cuando el titular cinematográfico sea una persona jurídica; el artículo 27 vigente establece, en general, 70 años desde el final del año calendario de la primera publicación autorizada y prevé un cómputo desde la creación si no hubo publicación autorizada durante los 50 años siguientes. No basta con una fecha de rodaje o con el PDM de Commons para despejar todos los elementos de la copia concreta. Fuentes: [Creative Commons PDM 1.0](https://creativecommons.org/publicdomain/mark/1.0/), [Ley 23 de 1982 — Cancillería, arts. 26–27](https://www.cancilleria.gov.co/normograma/compilacion/docs/ley_0023_1982.htm).
+
+### Medida preparada
+
+Se añadió a `main` la migración `supabase/migrations/20261204194000_require_resolved_media_rights_notes_for_playback.sql`. Su política restrictiva conserva los registros y el acceso de administración, pero exige para visitantes y miembros no administradores: permiso comercial explícito, fundamento comercial y de licencia, evidencia HTTPS, y ausencia de notas pendientes tanto en `rights_review_note` como en `commercial_reuse_review_note`. De esa forma, la nota de revisión no puede coexistir con acceso de reproducción no administrativa.
+
+También se extendió `scripts/test-initial-migration-order.sh` para comprobar que las políticas anon y authenticated incluyan los filtros de notas pendientes y evidencia.
+
+**Estado de aplicación:** el intento de aplicar esta migración al proyecto Supabase `ptnmewlckvgbzfrlvdow` fue rechazado por el conector con un error de permisos. Por lo tanto, la migración está versionada en GitHub, pero **todavía no está aplicada en la base de datos**. Mientras no se aplique, los 68 registros pueden seguir apareciendo en la API pública. No se modificaron filas, banderas comerciales, licencias, URLs ni créditos. La medida debe considerarse pendiente hasta que la aplicación y el comportamiento RLS se verifiquen.
+
+
+## Filtro temporal en la API de catálogo por notas de revisión — 2026-12-04
+
+Se añadieron condiciones en `app/api/catalog/route.ts` para que visitantes y miembros no administradores no reciban fichas que tengan simultáneamente notas pendientes (`rights_review_note` o `commercial_reuse_review_note`) y medios reproducibles (vídeo, vídeo alternativo, audio, pista validada o embed). Se conserva la visibilidad de las fichas de metadatos sin medios, incluidas las 122 importadas desde Wikidata, y la ficha por ID aplica la misma regla. Las cuentas administradoras quedan exentas del filtro de la aplicación al comprobar su propio perfil `role=admin`.
+
+Verificación en staging `dpl_7HRSnApknvcXyFXn1WHN9ty8Tonw`, commit `a9619364bd329fa6fe4530f2e9d103e1bf2f4d82`:
+- 107 medios internos: cero fichas con notas pendientes.
+- 51 lectores externos: cero URLs de reproducción interna.
+- 122 fichas `source_pending`: todas conservadas como metadatos sin medios.
+- 4 próximas.
+- Detalle por ID: un título con nota y medio interno queda oculto; otro con evidencia y sin nota sigue visible.
+- CI #983 exitoso, incluida prueba de políticas RLS en una base desechable.
+
+**Límite importante:** la regla de API no protege llamadas directas a Supabase Data API. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` aún no está aplicada a la base compartida porque las acciones de lectura y escritura del conector Supabase devuelven un error de permiso. La migración está probada en CI, no en producción. Hasta aplicarla y validar RLS live, las 68 filas podrían continuar siendo visibles con sus URLs desde el Data API directo y la auditoría no puede considerarse cerrada.
+
+
+## Protección de la ficha individual — staging 2026-12-04
+
+La API del catálogo y la ficha individual se protegen ahora con la misma regla de visibilidad. Se comparte `shouldHidePlayableMediaForNonAdmin`: visitantes y miembros no administradores no reciben una ficha con medio reproducible y nota de revisión pendiente; las fichas sin medios permanecen visibles como metadatos y el administrador conserva acceso de revisión. La lectura de la ficha también gobierna `generateMetadata`, por lo que el detalle bloqueado devuelve 404 y no expone el título en el HTML/SEO público.
+
+Verificación en `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
+- `LE ROMAN DE MAX (1912)` con nota pendiente: HTTP 404; sin título ni CTA de reproducción.
+- `CAMINANDES 3: LLAMIGOS` sin nota pendiente: HTTP 200; título y CTA de reproducción presentes.
+- CI #988, run `47416581300`: SUCCESS con la nueva suite `catalog-rights-visibility`.
+- API: 107 internos sin notas pendientes, 51 externos, 122 pendientes de fuente sin URL multimedia y 4 próximos.
+- Staging no registró logs warning/error/fatal durante la última ventana consultada de 30 minutos.
+
+La protección de página/API sigue siendo una barrera de aplicación, no reemplaza RLS. La migración `20261204194000_require_resolved_media_rights_notes_for_playback.sql` aún no está aplicada en Supabase debido al error de permisos del conector. El Data API directo puede seguir siendo una vía de lectura de filas afectadas hasta aplicar y verificar dicha migración.
+
+
+
+## Flujo del reproductor y verificación Premium — 2026-12-04
+
+La navegación `/?watch=<id>` fue revisada en el cliente. Los títulos visibles usan el listado servido por `/api/catalog`; las fichas fuera de la página visible se recuperan por `/api/catalog?id=<id>`, no por consulta directa del navegador a `movies`. La ruta por ID valida UUID, consulta solo filas publicadas y aplica el mismo filtro de derechos a perfiles no administradores. Las respuestas son privadas y sin caché compartida (`Cache-Control: private, no-store`, `Vary: Cookie`).
+
+Pruebas en staging `dpl_ER93pLhPvask9WEU5DLpbvtt6xr2`:
+- Recorrido de las 15 páginas: 284 fichas, HTTP 200 en todas.
+- `LE ROMAN DE MAX (1912)` por ID: HTTP 200, cero resultados.
+- `CAMINANDES 3: LLAMIGOS` por ID: HTTP 200, una ficha.
+- Fichas públicas con `requires_premium=true`: **0 de 284**.
+
+La prueba confirma el control de derechos dentro de la API usada por el reproductor. No confirma el control de membresía Premium porque no hay un título Premium público de prueba. No inferir que la etiqueta visual Premium equivale a autorización verificada ni que el acceso de pago esté listo.
+
+La política RLS de derechos sigue pendiente de aplicación a Supabase, debido a que el conector continúa rechazando tanto lectura de estado/migraciones como escritura con error de permisos. No publicar Production hasta que se aplique y verifique la política en la base compartida.
+
+
+
+## Protección de membresía Premium en aplicación y RLS — 2026-12-04
+
+Se cerraron rutas de acceso adicionales al contenido `requires_premium`:
+- API de catálogo: el listado, la consulta por ID y sus contadores excluyen títulos Premium salvo para el administrador o una cuenta cuya propia tabla `subscriptions` tenga estado `active` o `trialing` y fecha `current_period_end` futura.
+- Ficha individual: devuelve 404 cuando el título es Premium y no existe entitlement vigente.
+- Reproductor: vuelve a consultar el título mediante `/api/catalog?id=...` al iniciar la reproducción Premium; no confía en datos previamente cargados si la membresía expiró.
+- Mi lista y Mi cuenta: omiten los títulos Premium de favoritos e historial cuando el entitlement no se valida.
+- Readiness de Checkout: tanto el filtro de base como el helper `hasSafePremiumPlayback` descartan notas no vacías o malformadas en `rights_review_note` y `commercial_reuse_review_note`. Esto es importante porque el helper de Checkout usa una consulta de servidor que no debe depender de RLS para filtrar contenido con revisión pendiente.
+
+Se creó `supabase/migrations/20261204220000_require_active_subscription_for_premium_media.sql` con políticas restrictivas:
+- Visitantes anónimos no pueden leer filas Premium.
+- Usuarios autenticados solo pueden leerlas con suscripción propia `active` o `trialing` no vencida.
+- El administrador mantiene acceso para revisión.
+- Se mantiene además la migración separada de notas de derechos `20261204194000_require_resolved_media_rights_notes_for_playback.sql`.
+
+Las pruebas automatizadas incluyen la regla de fecha/estado y la ejecución de la cadena completa de migraciones en PostgreSQL desechable, con fixtures para visitante, miembro sin suscripción, miembro activo, en prueba, vencido, en mora y administrador.
+
+**CI #999:** SUCCESS para commit `f752ad3eea4d5b93539ed214a6dd889d3f82abc0`; esa ejecución incluyó la migración Premium, sus pruebas RLS y la suite de entitlement. El commit posterior `5533445042af929c110b2df3008472c438762926` añade revalidación inmediata de reproducción y filtros finales de readiness; su CI #1005 todavía figuraba pendiente sin jobs iniciados al momento de esta anotación.
+
+**No asumir que la migración ya está activa en Supabase:** el conector continúa denegando permisos incluso para leer el proyecto. Las dos migraciones de derechos y Premium están en Git y probadas en base temporal de CI, pero no se aplicaron ni verificaron contra el proyecto compartido. La aplicación puede ocultar contenido, pero solo la RLS live protege la Data API directa.
+
+El staging aún no contiene títulos Premium públicos para hacer una prueba real de suscripción y reproducción. No realizar cobros ni promover a Production hasta recuperar permisos Supabase, aplicar y comprobar las dos migraciones y probar el flujo con un título Premium autorizado.
+
+
+## Revisión de Premium y staging actualizado — 4 de diciembre de 2026
+
+- GitHub Actions CI #1005 (run 47443008037), commit 5533445042af929c110b2df3008472c438762926: **SUCCESS**.
+- Vercel staging `dpl_8NJtGgnAX2NJWNBj5HEVUDEbCV3L` está **READY** con el código de revalidación de entitlement Premium antes de iniciar la reproducción. Build Next.js, lint, tipos, 29/29 páginas estáticas y funciones serverless terminaron correctamente.
+- Los dos aliases de staging se asignaron a este deployment. El alias canónico `noir-vault-psi.vercel.app` permanece asignado al deployment anterior de Production; no hubo promoción ni cambio productivo.
+- Los logs warning/error/fatal del staging en la ventana de 30 minutos consultada no devolvieron registros.
+- El SQL final conserva la política `Subscriptions select own` para que cada usuario lea solo sus propias suscripciones; la limpieza de una política heredada usa otro nombre. La cadena de pruebas automatizadas confirma la política canónica y los casos de acceso activo, trialing, vencido y past_due.
+- La migración de derechos `20261204194000_require_resolved_media_rights_notes_for_playback.sql` y la migración Premium `20261204220000_require_active_subscription_for_premium_media.sql` siguen pendientes de confirmación live porque el conector Supabase deniega lectura y migración. No inferir que las políticas están activas solo porque CI las probó en una base desechable.
+- El catálogo público de staging previamente auditado no contiene títulos `requires_premium=true`; queda pendiente la prueba real de membresía Premium y reproducción con un título autorizado. Las pruebas reales de Android y confirmación de correo también continúan pendientes.
+
+**Conclusión:** la barrera de aplicación y la revalidación Premium están integradas y CI está verde; la protección de base de datos compartida sigue sin verificación. No publicar Production ni habilitar cobros hasta aplicar y comprobar las dos migraciones RLS, terminar las pruebas de extremo a extremo y revisar derechos.
+
+
+## Diagnóstico de permisos del conector Supabase — 4 de diciembre de 2026
+
+La conexión permite `list_projects`, `list_organizations` y `get_organization`, pero las operaciones del proyecto/base de datos/migraciones (`get_project`, `list_tables`, `list_extensions`, `list_migrations`, `execute_sql` y `apply_migration`) devuelven `MCP error -32600: You do not have permission to perform this action`. El listado de proyectos confirma que el proyecto `ptnmewlckvgbzfrlvdow` está en estado `ACTIVE_HEALTHY` y pertenece a la organización Free `tldroxjapohphctnnmoy`; no hay indicación de proyecto pausado.
+
+La matriz oficial de permisos para tokens Supabase confirma que:
+- `get_project` necesita **Project settings — Read only**.
+- `list_tables`, `list_extensions` y `execute_sql` necesitan **Database — Read only**.
+- `list_migrations` necesita **Migrations — Read only**.
+- `apply_migration` necesita **Migrations — Read and write**.
+
+Referencia oficial: https://supabase.com/docs/guides/platform/personal-access-tokens (sección “MCP tools”). La documentación también aclara que los permisos del token solo reducen lo que ya permite el rol del usuario; no conceden permisos que el usuario no tenga.
+
+**Acción requerida en la cuenta conectada:** desde Supabase → Account → Access Tokens, revisar/crear un token limitado a este proyecto con Project settings Read, Database Read y Migrations Read and write; luego volver a autorizar/reconectar Supabase en ChatGPT con esos permisos. No copiar el token, claves, contraseña de base de datos ni secretos al chat. Si el rol del miembro no admite esos permisos, un propietario de la organización debe conceder el acceso apropiado. No es necesario habilitar Billing ni contratar un plan.
+
+Tras reconectar, orden de verificación: `get_project` → `list_migrations` → `list_tables` / consulta de solo lectura → revisar qué migraciones ya están aplicadas → aplicar únicamente las pendientes, una por una → comprobar RLS con los roles anon/authenticated/admin y ejecutar Advisors. No aplicar a ciegas ni duplicar migraciones.
+
+Este diagnóstico no altera el bloqueo de Producción: las dos migraciones RLS de derechos y Premium siguen sin confirmación live. Staging permanece READY en `dpl_8NJtGgnAX2NJWNBj5HEVUDEbCV3L`, commit `5533445042af929c110b2df3008472c438762926`. Producción y su alias no se modificaron; Stripe Live sigue apagado y el presupuesto permanece en $0.
+
+
+## Protección CSRF del cierre de sesión y validación del staging — 4/5 de diciembre de 2026
+
+- Se detectó que `POST /auth/logout` dependía solo de la cookie de sesión y no verificaba el origen del navegador. Aunque el impacto era limitado a forzar un cierre de sesión, la ruta ahora exige `isSameOriginWrite` antes de llamar a `signOut()`. Las solicitudes sin origen, con origen nulo, malformado o ajeno reciben HTTP 403; los errores de cierre de sesión responden HTTP 503; todas las respuestas son `private, no-store`. El formulario de cuenta ya utiliza POST al mismo origen.
+- Commit de código: `37514e6c1a37b09de516c277105e7632013a2842` (`fix: protect logout from cross-origin requests`). Se reutiliza `lib/same-origin-write.ts`, cuya suite cubre origen exacto, orígenes externos, valores ausentes/malformados, paths/query en Origin y variaciones de esquema/puerto.
+- **GitHub Actions NOIR VAULT CI #1006**, run `47460972238`: **SUCCESS** en el commit anterior. El job `validate` terminó correctamente; build/TypeScript, cadena completa de migraciones en PostgreSQL desechable, pruebas Postgres/PostgREST, lint y todas las suites de autenticación, derechos, Premium, medios, catálogo e importadores pasaron.
+- **Vercel staging** deployment `dpl_14kzRjWLthTkNveCV1gfKCeKMTfc` está **READY**: https://noir-vault-dz90vibzy-cruzgalindocamiloandres574-8998.vercel.app. El build de Next.js compiló, pasó lint y tipos, generó 29/29 páginas estáticas y preparó las funciones serverless. La tabla de rutas del build incluye `/auth/logout`, `/auth/confirm`, `/registro`, `/confirmar-correo` y `/api/catalog`.
+- Los dos aliases de staging (`noir-vault-cruzgalindocamiloandres574-8998.vercel.app` y `noir-vault-git-main-cruzgalindocamiloandres574-8998.vercel.app`) apuntan al nuevo deployment `dpl_14kz...`. El alias productivo `noir-vault-psi.vercel.app` sigue asignado a `dpl_AxKTa8rRP9sdcAERfzXXDNRZVr1d`; no se ha movido ni promovido la Producción.
+- Logs de runtime warning/error/fatal del staging, en la ventana de 30 minutos revisada: sin registros. La comprobación HTTP directa desde el entorno de trabajo no estuvo disponible por resolución DNS; el estado READY, build y tabla de rutas se verificaron mediante Vercel. Esto no sustituye pruebas de navegador ni cierre de sesión con una cuenta real.
+- Último intento de lectura Supabase (4/5 dic.): `get_project` sigue rechazado por `MCP error -32600: You do not have permission to perform this action`. El diagnóstico documentado de scopes continúa vigente. No se aplicaron migraciones RLS al proyecto compartido.
+
+**Estado de salida:** la corrección CSRF de logout está en `main`, CI #1006 verde y staging READY. Producción continúa bloqueada por RLS live no aplicado/verificado, prueba real de correo, prueba de reproducción en Android, derechos territoriales por título y prueba Premium real. No modificar dominio, producción, claves Live ni cobros; gastos adicionales $0.

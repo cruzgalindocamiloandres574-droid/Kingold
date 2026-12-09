@@ -12,5 +12,6 @@
       "path": "/api/catalog/sync/librivox",
       "schedule": "0 5 * * *"
     }
-  ]
+  ],
+  "ignoreCommand": "exit 1"
 }
