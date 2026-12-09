@@ -79,6 +79,8 @@ export async function GET(request: NextRequest) {
     const playback = request.nextUrl.searchParams.get("playback");
     const type = request.nextUrl.searchParams.get("type");
     const featureOnly = request.nextUrl.searchParams.get("feature") === "1" && type === "movie";
+    const decadeRaw = request.nextUrl.searchParams.get("decade") || "";
+    const decade = /^(19|20)\d0$/.test(decadeRaw) ? Number(decadeRaw) : null;
     const allowedTypes = new Set(["movie","series","anime","manga","podcast","documentary","audiobook","concert","short"]);
     const db = await catalogClient();
     // Treat unresolved rights-review notes as a non-admin visibility block.
@@ -186,6 +188,7 @@ export async function GET(request: NextRequest) {
     }
     if (genre && genre !== "Todo") query = query.ilike("genre", `%${genre.replace(/[%_,]/g, " ")}%`);
     if (year && /^\d{4}$/.test(year)) query = query.eq("release_year", Number(year));
+    if (decade !== null) query = query.gte("release_year", decade).lt("release_year", decade + 10);
     if (language && /^[a-z]{2}$/.test(language)) query = query.eq("original_language", language);
     if (audio === "latin") query = query.eq("has_latin_spanish", true);
     if (audio === "spanish") query = query.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
@@ -213,6 +216,7 @@ export async function GET(request: NextRequest) {
     }
     if (genre && genre !== "Todo") totalQuery = totalQuery.ilike("genre", `%${genre.replace(/[%_,]/g, " ")}%`);
     if (year && /^\d{4}$/.test(year)) totalQuery = totalQuery.eq("release_year", Number(year));
+    if (decade !== null) totalQuery = totalQuery.gte("release_year", decade).lt("release_year", decade + 10);
     if (language && /^[a-z]{2}$/.test(language)) totalQuery = totalQuery.eq("original_language", language);
     if (audio === "latin") totalQuery = totalQuery.eq("has_latin_spanish", true);
     if (audio === "spanish") totalQuery = totalQuery.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);

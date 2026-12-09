@@ -323,6 +323,7 @@ export default function Home() {
   const [audioFilter, setAudioFilter] = useState<"all" | "latin" | "spanish">("all");
   const [playbackFilter, setPlaybackFilter] = useState<"all" | "internal" | "external" | "soon" | "pending">("all");
   const [featureOnly, setFeatureOnly] = useState(false);
+  const [decade, setDecade] = useState("");
   const [internalTotal, setInternalTotal] = useState(0);
   const [externalTotal, setExternalTotal] = useState(0);
   const [upcomingTotal, setUpcomingTotal] = useState(0);
@@ -453,6 +454,23 @@ export default function Home() {
       setPendingWatchId(watchId);
       setPendingWatchTrackIndex(Number.isInteger(requestedTrackIndex) && requestedTrackIndex >= 0 ? requestedTrackIndex : 0);
     }
+    // Deep-linkable catalog views: restore filters from a shared URL so any
+    // filtered page of the catalogue can be opened, bookmarked or shared.
+    const typeParam = searchParams.get("type");
+    if (typeParam && CONTENT_TYPES.some((item) => item.value === typeParam)) setContentType(typeParam as ContentType);
+    const decadeParam = searchParams.get("decade");
+    if (decadeParam && /^(19|20)\d0$/.test(decadeParam)) setDecade(decadeParam);
+    const genreParam = searchParams.get("genre");
+    if (genreParam) setGenre(genreParam.slice(0, 40));
+    const queryParam = searchParams.get("q");
+    if (queryParam) setQuery(queryParam.slice(0, 100));
+    const audioParam = searchParams.get("audio");
+    if (audioParam === "latin" || audioParam === "spanish") setAudioFilter(audioParam);
+    const playbackParam = searchParams.get("playback");
+    if (playbackParam === "internal" || playbackParam === "external" || playbackParam === "soon" || playbackParam === "pending") setPlaybackFilter(playbackParam);
+    if (searchParams.get("feature") === "1") setFeatureOnly(true);
+    const pageParam = Number(searchParams.get("page"));
+    if (Number.isInteger(pageParam) && pageParam >= 1 && pageParam <= 5000) setCatalogPage(pageParam);
   }, []);
 
   useEffect(() => {
@@ -464,6 +482,7 @@ export default function Home() {
     if (audioFilter !== "all") params.set("audio", audioFilter);
     if (playbackFilter !== "all") params.set("playback", playbackFilter);
     if (featureOnly && contentType === "movie") params.set("feature", "1");
+    if (decade) params.set("decade", decade);
     setCatalogLoading(true);
     setCatalogError(null);
     void fetch("/api/catalog?" + params.toString(), { cache: "no-store" })
@@ -495,7 +514,28 @@ export default function Home() {
         setPendingTotal(0);
       });
     return () => { active = false; };
-  }, [catalogPage, genre, query, audioFilter, contentType, playbackFilter, featureOnly]);
+  }, [catalogPage, genre, query, decade, audioFilter, contentType, playbackFilter, featureOnly]);
+
+  // Keep the address bar in sync with the visible catalogue view so any
+  // filtered page can be shared or reached with the browser back button.
+  useEffect(() => {
+    const current = new URLSearchParams(window.location.search);
+    const url = new URLSearchParams();
+    const watchId = current.get("watch");
+    if (watchId) url.set("watch", watchId);
+    const track = current.get("track");
+    if (track) url.set("track", track);
+    if (contentType !== "all") url.set("type", contentType);
+    if (query.trim()) url.set("q", query.trim());
+    if (genre !== "Todo") url.set("genre", genre);
+    if (decade) url.set("decade", decade);
+    if (audioFilter !== "all") url.set("audio", audioFilter);
+    if (playbackFilter !== "all") url.set("playback", playbackFilter);
+    if (featureOnly && contentType === "movie") url.set("feature", "1");
+    if (catalogPage > 1) url.set("page", String(catalogPage));
+    const queryString = url.toString();
+    window.history.replaceState({}, "", window.location.pathname + (queryString ? "?" + queryString : "") + window.location.hash);
+  }, [contentType, genre, query, decade, audioFilter, playbackFilter, featureOnly, catalogPage]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -831,6 +871,13 @@ export default function Home() {
                 <button className={featureOnly ? "active" : ""} aria-pressed={featureOnly} onClick={() => { setFeatureOnly((value) => !value); setCatalogPage(1); }}>LARGOMETRAJES · 60+ MIN</button>
               </div>
             )}
+            <label className="decadeFilter" aria-label="Filtrar por década">
+              <span>DÉCADA</span>
+              <select value={decade} onChange={(event) => { setDecade(event.target.value); setCatalogPage(1); }}>
+                <option value="">Todas</option>
+                {["2020", "2010", "2000", "1990", "1980", "1970", "1960", "1950"].map((value) => <option key={value} value={value}>{value}s</option>)}
+              </select>
+            </label>
             <div className="playbackFilters" aria-label="Filtrar por tipo de reproducción">
               <span>TIPO DE ACCESO</span>
               <button className={playbackFilter === "all" ? "active" : ""} onClick={() => { setPlaybackFilter("all"); setCatalogPage(1); }}>TODOS</button>
