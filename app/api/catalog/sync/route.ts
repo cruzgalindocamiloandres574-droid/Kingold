@@ -20,6 +20,71 @@ const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const BATCH_SIZE = WIKIDATA_IMPORT_BATCH_SIZE;
 const SOURCE = "wikidata";
 
+const LEGACY_WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql";
+
+// WDQS v2 (QLever) remains primary. Wikidata keeps v1 available through
+// June 2027, so use it only as a temporary fallback for upstream 5xx/timeouts.
+// Do not retry 429 responses; respect the provider's rate limits.
+async function fetchWikidataResponse(sparql: string): Promise<Response> {
+  const endpoints = [
+    { name: "v2", url: WIKIDATA_ENDPOINT },
+    { name: "v1-fallback", url: LEGACY_WIKIDATA_ENDPOINT },
+  ] as const;
+
+  let lastError: unknown = null;
+  for (let index = 0; index < endpoints.length; index += 1) {
+    const endpoint = endpoints[index];
+    let response: Response;
+    try {
+      response = await fetch(endpoint.url + "?timeout=14s", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Accept": "application/sparql-results+json",
+          "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)",
+        },
+        body: new URLSearchParams({ query: sparql }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(16_000),
+      });
+    } catch (error) {
+      lastError = error;
+      if (index === 0) {
+        console.warn("[catalog-sync:wikidata] primary endpoint failed; trying temporary legacy fallback", {
+          endpoint: endpoint.name,
+          errorName: error instanceof Error ? error.name : "UnknownError",
+        });
+        continue;
+      }
+      throw error;
+    }
+
+    if (response.ok) {
+      if (index > 0) {
+        console.warn("[catalog-sync:wikidata] legacy fallback succeeded", { endpoint: endpoint.name });
+      }
+      return response;
+    }
+
+    const responseDetail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
+    const failure = new Error(
+      "Wikidata " + endpoint.name + " query failed: " + response.status +
+      (responseDetail ? " · " + responseDetail : ""),
+    );
+    if (index === 0 && [500, 502, 503, 504].includes(response.status)) {
+      lastError = failure;
+      console.warn("[catalog-sync:wikidata] primary endpoint returned a temporary server error; trying legacy fallback", {
+        status: response.status,
+      });
+      continue;
+    }
+    throw failure;
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Wikidata endpoints are temporarily unavailable.");
+}
+
+
 type Binding = { value: string; "xml:lang"?: string };
 type WikidataFilm = {
   film: Binding;
@@ -677,21 +742,7 @@ async function runCatalogSync(request: NextRequest) {
       LIMIT ${BATCH_SIZE} OFFSET ${offset}
     `;
 
-    const response = await fetch(WIKIDATA_ENDPOINT, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Accept": "application/sparql-results+json",
-        "User-Agent": "NOIRVAULT/7.0 (open movie metadata importer)",
-      },
-      body: new URLSearchParams({ query: sparql }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(28000),
-    });
-    if (!response.ok) {
-      const responseDetail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
-      throw new Error(`Wikidata query failed: ${response.status}${responseDetail ? " · " + responseDetail : ""}`);
-    }
+    const response = await fetchWikidataResponse(sparql);
 
     const json: unknown = await response.json();
     const wikidataPage = parseWikidataBindings(json);
