@@ -218,10 +218,13 @@ export default function AdminPage(){
     return;
    }
    setWikidataRecoveryOffset(null);
-   setMessage(data.complete
+   const successMessage=data.complete
     ? `Importación completada: ${data.importedSoFar||0} fichas en catálogo.`
-    : `Lote procesado: ${data.importedThisBatch||0} nuevas${data.updatedThisBatch?` · ${data.updatedThisBatch} actualizadas`:""} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`);
+    : `Lote procesado: ${data.importedThisBatch||0} nuevas${data.updatedThisBatch?` · ${data.updatedThisBatch} actualizadas`:""} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`;
    await load();
+   // load() refreshes the panel status; restore the import result afterward
+   // so users can see whether records were actually stored.
+   setMessage(successMessage);
   }catch{
    setMessage("No pudimos conectar con el importador. Comprueba la conexión e inténtalo de nuevo.");
   }finally{setSyncBusy(false)}
