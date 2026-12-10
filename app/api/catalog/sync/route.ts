@@ -524,6 +524,14 @@ async function runCatalogSync(request: NextRequest) {
     if (requestedSource !== SOURCE) {
       return NextResponse.json({ error: "Fuente de importación no reconocida." }, { status: 400 });
     }
+    // Seed the Wikidata checkpoint on first use. Unlike LibriVox, this
+    // provider previously assumed a row already existed, so a fresh Staging
+    // database returned "No existe el estado inicial de la importación".
+    const seed = await db.from("catalog_import_state").upsert(
+      { source: SOURCE, next_offset: 0, completed: false, total_imported: 0 },
+      { onConflict: "source", ignoreDuplicates: true }
+    );
+    if (seed.error) throw seed.error;
     const { data: state, error: stateError } = await db
       .from("catalog_import_state")
       .select("next_offset,completed,total_imported,updated_at")
