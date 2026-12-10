@@ -696,6 +696,16 @@ async function runCatalogSync(request: NextRequest) {
     const json: unknown = await response.json();
     const wikidataPage = parseWikidataBindings(json);
     const bindings = wikidataPage.bindings as WikidataFilm[];
+    // An empty first Wikidata page is not a valid signal that the catalogue
+    // has finished. It usually means the upstream query returned no data;
+    // keep the checkpoint retryable rather than marking a 0-row import done.
+    if (offset === 0 && wikidataPage.fetchedCount === 0) {
+      console.error("[catalog-sync:wikidata] provider returned an empty initial page");
+      return NextResponse.json({
+        error: "Wikidata devolvió cero resultados en el primer lote. La importación no se marcó como terminada; intenta de nuevo más tarde.",
+        code: "empty-initial-provider-page",
+      }, { status: 502 });
+    }
     if (wikidataPage.skippedInvalidCount > 0) {
       console.warn("[catalog-sync:wikidata] skipped malformed provider rows", {
         offset,
