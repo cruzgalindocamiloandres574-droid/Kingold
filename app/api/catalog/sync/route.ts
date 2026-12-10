@@ -15,7 +15,7 @@ import { isValidWikidataRecoveryTarget, parseWikidataOffsetOverride, WIKIDATA_IM
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql"; // Stable endpoint for this aggregate query while the QLever v2 migration is validated.
+const WIKIDATA_ENDPOINT = "https://query-next.wikidata.org/sparql"; // Wikidata Query Service v2 (QLever), available to all users since 2026-11-23.
 const COMMONS_API = "https://commons.wikimedia.org/w/api.php";
 const BATCH_SIZE = WIKIDATA_IMPORT_BATCH_SIZE;
 const SOURCE = "wikidata";
