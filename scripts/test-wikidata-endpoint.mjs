@@ -55,4 +55,4 @@ for (const binding of bindings) {
 }
 
 console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`);
-console.log("NOIR_WIKIDATA_BATCH_JSON=" + JSON.stringify(bindings.map((binding) => ({ wikidata_id: new URL(binding.film.value).pathname.split("/").pop(), title: binding.filmLabel.value })));
+console.log("NOIR_WIKIDATA_BATCH_JSON=" + JSON.stringify(bindings.map((binding) => ({ wikidata_id: new URL(binding.film.value).pathname.split("/").pop(), title: binding.filmLabel.value }))));
