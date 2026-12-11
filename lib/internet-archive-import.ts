@@ -136,17 +136,19 @@ export function parseInternetArchiveRuntimeSeconds(value: unknown): number | nul
   return null;
 }
 
+/**
+ * Import catalogue metadata independently from rights clearance.
+ * Missing, non-commercial, or unknown licence declarations must not erase a
+ * useful catalogue record; they instead keep it explicitly pending review.
+ * Every imported row remains non-playable and not approved for commercial use.
+ */
 export function buildInternetArchiveCatalogRow(record: InternetArchiveRecord): InternetArchiveCatalogRow | null {
   const identifier = firstText(record.identifier);
   const title = firstText(record.title);
-  const license = getInternetArchiveCommercialLicense(record.licenseurl);
+  const rawLicenseUrl = firstText(record.licenseurl);
+  const recognizedLicense = getInternetArchiveCommercialLicense(rawLicenseUrl);
   const runtimeSeconds = parseInternetArchiveRuntimeSeconds(record.runtime);
-  if (
-    !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(identifier)
-    || !title
-    || !license
-    || runtimeSeconds === null
-  ) {
+  if (!/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(identifier) || !title) {
     return null;
   }
 
@@ -155,11 +157,14 @@ export function buildInternetArchiveCatalogRow(record: InternetArchiveRecord): I
   const releaseText = firstText(record.date) || firstText(record.year);
   const yearMatch = releaseText.match(/(?:^|\D)((?:18|19|20)\d{2})(?:\D|$)/);
   const year = yearMatch ? Number(yearMatch[1]) : null;
-  const contentType = runtimeSeconds < 30 * 60 ? "short" : "documentary";
-  const runtimeMinutes = Math.max(1, Math.round(runtimeSeconds / 60));
+  // Unknown runtime is kept in documentaries pending editorial classification.
+  const contentType = runtimeSeconds !== null && runtimeSeconds < 30 * 60 ? "short" : "documentary";
+  const runtimeMinutes = runtimeSeconds === null ? null : Math.max(1, Math.round(runtimeSeconds / 60));
   const officialPage = "https://archive.org/details/" + encodeURIComponent(identifier);
-  const duration = runtimeMinutes + " min";
+  const duration = runtimeMinutes === null ? null : runtimeMinutes + " min";
   const credit = creator ? "Internet Archive / Prelinger · " + creator : "Internet Archive / Prelinger · titular no indicado en los metadatos";
+  const licenseLabel = recognizedLicense?.label
+    || (rawLicenseUrl ? "Licencia declarada · pendiente de revisión" : "Licencia no indicada · pendiente de revisión");
 
   return {
     title,
@@ -170,7 +175,7 @@ export function buildInternetArchiveCatalogRow(record: InternetArchiveRecord): I
     runtime_minutes: runtimeMinutes,
     art: "archive",
     creator,
-    license: license.label,
+    license: licenseLabel,
     credit,
     catalog_source: officialPage,
     reader_url: officialPage,
@@ -182,15 +187,16 @@ export function buildInternetArchiveCatalogRow(record: InternetArchiveRecord): I
       catalog_provider: "internet_archive",
       provider_collection: INTERNET_ARCHIVE_COLLECTION,
       provider_id: identifier,
-      declared_license_url: license.url,
-      declared_license_label: license.label,
+      declared_license_url: rawLicenseUrl || null,
+      declared_license_label: recognizedLicense?.label || null,
       rights_review_status: "manual_review_required",
-      rights_review_note: "La licencia y los datos proceden de metadatos aportados por quien subió el elemento a Internet Archive. No constituyen una verificación independiente de titularidad ni de todos los componentes de la obra. Revisar la copia exacta, música, imágenes, voces y derechos aplicables en Colombia antes de distribuirla comercialmente.",
+      rights_review_note: "La ficha se importa solo como metadato. La licencia puede faltar o proceder de una declaración del uploader; no prueba titularidad ni derechos de música, imágenes, voces o restauraciones. Revisar la copia exacta y los derechos aplicables en Colombia antes de cualquier distribución comercial.",
       commercial_reuse_permitted: false,
       direct_playback_enabled: false,
       catalog_availability: "source_pending",
       playback_mode: "official_external_page_only_pending_rights_review",
       runtime_seconds: runtimeSeconds,
+      runtime_review_required: runtimeSeconds === null,
     },
     published: true,
     status: "soon",
