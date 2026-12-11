@@ -1,4 +1,4 @@
-export type CatalogSyncSource = "wikidata" | "librivox";
+export type CatalogSyncSource = "wikidata" | "librivox" | "librivox-tracks";
 
 export type CatalogSyncErrorSummary = {
   source: CatalogSyncSource;
