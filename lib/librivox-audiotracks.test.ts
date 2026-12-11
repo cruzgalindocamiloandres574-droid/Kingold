@@ -85,6 +85,20 @@ test("uses the source book language as fallback without marking Latin Spanish ve
   assert.equal("verified" in result.tracks[0], false);
 });
 
+test("prefers the parent book language when the API defaults an untagged Spanish section to English", () => {
+  const result = parseLibriVoxAudioTracks({
+    sections: [{
+      section_number: 1,
+      title: "Capítulo en español",
+      language: "English",
+      listen_url: "https://archive.org/download/example/01.mp3",
+    }],
+  }, "es", true);
+
+  assert.equal(result.tracks[0].language, "es");
+  assert.equal("verified" in result.tracks[0], false);
+});
+
 test("keeps audiobook chapter lists within the player limit", () => {
   const result = parseLibriVoxAudioTracks({
     sections: Array.from({ length: 125 }, (_, index) => ({
