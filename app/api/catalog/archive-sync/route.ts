@@ -108,9 +108,9 @@ export async function POST(request: NextRequest) {
     }
 
     const pageNumber = Math.floor(offset / INTERNET_ARCHIVE_IMPORT_BATCH_SIZE) + 1;
-    // Query the collection only. Internet Archive's Elasticsearch backend
-    // rejects some licenseurl wildcard clauses; apply the strict license
-    // allowlist locally in buildInternetArchiveCatalogRow instead.
+    // Query the collection page without license clauses because Elasticsearch
+    // has rejected those filters. The mapper stores metadata internally only:
+    // rows remain unpublished until commercial and metadata reuse rights clear.
     const query = "collection:prelinger AND mediatype:movies";
     const params = new URLSearchParams({
       q: query,
