@@ -9,7 +9,7 @@ const query = `
     FILTER(LANG(?filmLabel) = "es")
   }
   ORDER BY ?film
-  LIMIT 100 OFFSET 800
+  LIMIT 100 OFFSET 900
 `;
 
 const response = await fetch(endpoint, {
