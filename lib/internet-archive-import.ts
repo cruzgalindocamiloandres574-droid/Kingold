@@ -68,8 +68,20 @@ function firstText(value: unknown): string {
 }
 
 export function parseInternetArchiveSearchPage(payload: unknown): InternetArchiveSearchPage {
-  if (!isRecord(payload) || !isRecord(payload.response) || !Array.isArray(payload.response.docs)) {
-    throw new Error("Internet Archive devolvió una respuesta de búsqueda no válida.");
+  if (!isRecord(payload)) {
+    throw new Error("Internet Archive devolvió una respuesta de búsqueda no JSON.");
+  }
+  const providerError = firstText(payload.error)
+    || firstText(payload.message)
+    || (isRecord(payload.user_message)
+      ? firstText(payload.user_message.text) || firstText(payload.user_message.msg_type)
+      : firstText(payload.user_message));
+  if (providerError) {
+    throw new Error("Internet Archive rechazó la consulta: " + providerError.slice(0, 180));
+  }
+  if (!isRecord(payload.response) || !Array.isArray(payload.response.docs)) {
+    const keys = Object.keys(payload).slice(0, 8).join(", ");
+    throw new Error("Internet Archive devolvió una respuesta sin response.docs (claves: " + (keys || "ninguna") + ").");
   }
   const totalValue = Number(payload.response.numFound);
   if (!Number.isSafeInteger(totalValue) || totalValue < 0) {
