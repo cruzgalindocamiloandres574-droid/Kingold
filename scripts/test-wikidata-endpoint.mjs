@@ -9,7 +9,7 @@ const query = `
     FILTER(LANG(?filmLabel) = "es")
   }
   ORDER BY ?film
-  LIMIT 100 OFFSET 920
+  LIMIT 20 OFFSET 0
 `;
 
 const response = await fetch(endpoint, {
@@ -54,5 +54,4 @@ for (const binding of bindings) {
   );
 }
 
-console.log(`NOIR_WIKIDATA_BATCH_JSON=${JSON.stringify(bindings)}`);
 console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`);
