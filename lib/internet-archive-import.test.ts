@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildInternetArchiveCatalogRow,
+  getInternetArchiveCommercialLicense,
+  parseInternetArchiveRuntimeSeconds,
+  parseInternetArchiveSearchPage,
+} from "./internet-archive-import.ts";
+
+test("accepts only the curated commercial Creative Commons and public-domain declarations", () => {
+  assert.equal(getInternetArchiveCommercialLicense("http://creativecommons.org/licenses/by/4.0/")?.label, "Creative Commons Atribución (CC BY)");
+  assert.equal(getInternetArchiveCommercialLicense("https://creativecommons.org/licenses/by-sa/3.0/")?.url, "https://creativecommons.org/licenses/by-sa/3.0/");
+  assert.equal(getInternetArchiveCommercialLicense("https://creativecommons.org/publicdomain/zero/1.0/")?.url, "https://creativecommons.org/publicdomain/zero/1.0/");
+});
+
+test("rejects non-commercial, no-derivatives, unknown and spoofed license URLs", () => {
+  for (const license of [
+    "https://creativecommons.org/licenses/by-nc/4.0/",
+    "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+    "https://creativecommons.org/licenses/by-nd/4.0/",
+    "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+    "https://creativecommons.org/licenses/gpl/3.0/",
+    "https://creativecommons.org.evil.example/licenses/by/4.0/",
+    "javascript:alert(1)",
+    "",
+  ]) {
+    assert.equal(getInternetArchiveCommercialLicense(license), null, license);
+  }
+});
+
+test("normalizes HTTP license metadata to the canonical HTTPS license URL", () => {
+  assert.deepEqual(getInternetArchiveCommercialLicense("http://creativecommons.org/licenses/by/4.0/"), {
+    url: "https://creativecommons.org/licenses/by/4.0/",
+    label: "Creative Commons Atribución (CC BY)",
+  });
+});
+
+test("parses runtime values in seconds, MM:SS and HH:MM:SS formats", () => {
+  assert.equal(parseInternetArchiveRuntimeSeconds(125), 125);
+  assert.equal(parseInternetArchiveRuntimeSeconds("12:34"), 754);
+  assert.equal(parseInternetArchiveRuntimeSeconds("01:02:03"), 3723);
+  assert.equal(parseInternetArchiveRuntimeSeconds("not-a-runtime"), null);
+  assert.equal(parseInternetArchiveRuntimeSeconds("12:99"), null);
+});
+
+test("validates the Internet Archive advanced search response shape", () => {
+  assert.deepEqual(
+    parseInternetArchiveSearchPage({ response: { numFound: 4, docs: [{ identifier: "one" }, null, "invalid"] } }),
+    { total: 4, docs: [{ identifier: "one" }] },
+  );
+  assert.throws(() => parseInternetArchiveSearchPage({ response: { numFound: "many", docs: [] } }));
+  assert.throws(() => parseInternetArchiveSearchPage({ response: { numFound: 1 } }));
+});
+
+test("maps only eligible records into non-playable catalogue rows", () => {
+  const row = buildInternetArchiveCatalogRow({
+    identifier: "prelinger-film-01",
+    title: "An archival educational film",
+    licenseurl: "http://creativecommons.org/licenses/by/4.0/",
+    creator: "Prelinger Archives",
+    date: "1954",
+    description: "A short documentary.",
+    runtime: "00:12:00",
+  });
+
+  assert.ok(row);
+  assert.equal(row.content_type, "short");
+  assert.equal(row.release_year, 1954);
+  assert.equal(row.runtime_minutes, 12);
+  assert.equal(row.status, "soon");
+  assert.equal(row.video_url, null);
+  assert.equal(row.audio_url, null);
+  assert.equal(row.poster_url, null);
+  assert.equal(row.content_metadata.commercial_reuse_permitted, false);
+  assert.equal(row.content_metadata.direct_playback_enabled, false);
+  assert.equal(row.content_metadata.rights_review_status, "manual_review_required");
+});
+
+test("classifies features of 30 minutes or longer as documentaries", () => {
+  const row = buildInternetArchiveCatalogRow({
+    identifier: "prelinger-documentary-02",
+    title: "Long-form documentary",
+    licenseurl: "https://creativecommons.org/licenses/by-sa/4.0/",
+    runtime: "00:30:00",
+  });
+  assert.equal(row?.content_type, "documentary");
+});
+
+test("rejects records without identity, runtime or a commercially compatible declared license", () => {
+  const base = {
+    identifier: "prelinger-film-03",
+    title: "Incomplete record",
+    licenseurl: "https://creativecommons.org/licenses/by-nc/4.0/",
+    runtime: 600,
+  };
+  assert.equal(buildInternetArchiveCatalogRow(base), null);
+  assert.equal(buildInternetArchiveCatalogRow({ ...base, licenseurl: "https://creativecommons.org/licenses/by/4.0/", runtime: null }), null);
+  assert.equal(buildInternetArchiveCatalogRow({ ...base, identifier: "../other", licenseurl: "https://creativecommons.org/licenses/by/4.0/" }), null);
+});
