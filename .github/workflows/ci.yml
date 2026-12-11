@@ -109,6 +109,9 @@ jobs:
       - name: Test LibriVox import response validation
         run: npm run test:librivox-import
 
+      - name: Test safe LibriVox audio section metadata
+        run: npm run test:librivox-audiotracks
+
       - name: Test Internet Archive license filtering and metadata mapping
         run: npm run test:internet-archive-import
 
