@@ -48,6 +48,12 @@ test("handles unknown errors without leaking arbitrary object fields", () => {
   });
 });
 
+test("supports the admin-only LibriVox track sync source", () => {
+  const summary = summarizeCatalogSyncError("librivox-tracks", new Error("Track import failed"));
+  assert.equal(summary.source, "librivox-tracks");
+  assert.equal(summary.message, "Track import failed");
+});
+
 test("uses a safe fallback for non-error values", () => {
   assert.deepEqual(summarizeCatalogSyncError("librivox", null), {
     source: "librivox",
