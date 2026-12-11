@@ -1,6 +1,7 @@
 import { getSafeAudioUrl } from "./safe-media-url.ts";
 
 export const LIBRIVOX_AUDIO_TRACK_BATCH_SIZE = 5;
+export const LIBRIVOX_MAX_AUDIO_TRACKS_PER_BOOK = 120;
 
 export type LibriVoxAudioTrack = {
   label: string;
@@ -98,6 +99,10 @@ export function parseLibriVoxAudioTracks(
   let skippedInvalidCount = 0;
 
   for (let index = 0; index < payload.sections.length; index += 1) {
+    if (tracks.length >= LIBRIVOX_MAX_AUDIO_TRACKS_PER_BOOK) {
+      skippedInvalidCount += payload.sections.length - index;
+      break;
+    }
     const section = payload.sections[index];
     if (!isRecord(section)) {
       skippedInvalidCount += 1;
