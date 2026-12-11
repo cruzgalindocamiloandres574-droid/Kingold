@@ -54,4 +54,5 @@ for (const binding of bindings) {
   );
 }
 
-console.log(`NOIR_WIKIDATA_BATCH_JSON=${JSON.stringify(bindings)}`);\nconsole.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`);
+console.log(`NOIR_WIKIDATA_BATCH_JSON=${JSON.stringify(bindings)}`);
+console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`);
