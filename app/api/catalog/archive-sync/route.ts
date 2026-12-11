@@ -216,7 +216,7 @@ export async function POST(request: NextRequest) {
       nextOffset,
       providerTotal: page.total,
       complete,
-      rights: "Solo se guardan metadatos con una declaración de licencia compatible detectada. Cada elemento permanece en preparación, sin vídeo, audio ni reproducción comercial, hasta una revisión independiente de derechos en Colombia.",
+      rights: "Se guardan únicamente fichas internas de metadatos. No se publican ni se conectan archivos de vídeo/audio hasta verificar los derechos de la copia exacta, el permiso comercial y el derecho de reutilizar sus descripciones en Colombia.",
     });
   } catch (error) {
     console.error("[catalog-sync:internet-archive] import failed", {
