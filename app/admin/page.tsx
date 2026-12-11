@@ -16,7 +16,7 @@ const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_yea
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
 export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
- const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[syncBusy,setSyncBusy]=useState(false);
+ const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false);
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
  const [librivoxRecoveryOffset,setLibrivoxRecoveryOffset]=useState<{blockedOffset:number;nextOffset:number}|null>(null);
  const [wikidataRecoveryOffset,setWikidataRecoveryOffset]=useState<{blockedOffset:number;nextOffset:number}|null>(null);
@@ -197,8 +197,8 @@ export default function AdminPage(){
   await load();
  }
  async function syncCatalog(startOffset?:number,expectedOffset?:number){
-  if(!supabase||syncBusy)return;
-  setSyncBusy(true);
+  if(!supabase||movieSyncBusy)return;
+  setMovieSyncBusy(true);
   setMessage("Importando el siguiente lote de fichas de películas…");
   try{
    const recoveryQuery=startOffset!==undefined&&expectedOffset!==undefined
@@ -227,16 +227,16 @@ export default function AdminPage(){
    setMessage(successMessage);
   }catch{
    setMessage("No pudimos conectar con el importador. Comprueba la conexión e inténtalo de nuevo.");
-  }finally{setSyncBusy(false)}
+  }finally{setMovieSyncBusy(false)}
  }
  async function syncAudiobooks(startOffset?:number,expectedOffset?:number){
-  if(!supabase||syncBusy)return;
+  if(!supabase||audiobookSyncBusy)return;
   const publishedAudiobooks=sectionCounts.find((section)=>section.value==="audiobook")?.count||0;
   if(publishedAudiobooks>=10000){
    setMessage("Meta alcanzada: "+publishedAudiobooks.toLocaleString("es-CO")+" fichas de audiolibros publicadas. No se iniciará otra importación de LibriVox.");
    return;
   }
-  setSyncBusy(true);
+  setAudiobookSyncBusy(true);
   const maxBatches=5;
   let batches=0, fetched=0, imported=0, importedSoFar=0, complete=false;
   let failure="";
@@ -273,7 +273,8 @@ export default function AdminPage(){
   }catch(error){
    failure=error instanceof Error?error.message:"Error de conexión con LibriVox.";
   }finally{
-   await load();
+   // A panel refresh failure must not leave the audiobook import lock stuck.
+   try{await load()}catch{setMessage("Importación terminada, pero no se pudo actualizar el panel. Recarga para ver los contadores.")}
    if(failure){
     setMessage("Importación detenida tras "+batches+" lote(s): "+fetched+" revisados, "+imported+" nuevos. "+failure);
    }else if(complete){
@@ -281,7 +282,7 @@ export default function AdminPage(){
    }else{
     setMessage("LibriVox: "+fetched+" fichas revisadas en "+batches+" lotes · "+imported+" nuevas · "+importedSoFar+" acumuladas. Puedes pulsar de nuevo para continuar.");
    }
-   setSyncBusy(false);
+   setAudiobookSyncBusy(false);
   }
  }
  async function remove(id:string){if(!supabase||!window.confirm("¿Eliminar esta película del catálogo?"))return;const {error}=await supabase.from("movies").delete().eq("id",id);if(error){setMessage(error.message);return}setMessage("Película eliminada.");await load()}
@@ -290,16 +291,16 @@ export default function AdminPage(){
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2>
   <p style={{opacity:.8}}>La sincronización automática actual importa metadatos de películas desde Wikidata y audiolibros desde LibriVox. Las otras siete secciones aún no tienen importadores automáticos. Solo activaremos contenido cuando haya una fuente autorizada y los derechos aplicables en Colombia estén verificados.</p>
-  <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
-   <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
+   <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={movieSyncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
   </div>}
   <p style={{opacity:.75,fontSize:12,marginTop:14}}>LibriVox aporta audiolibros grabados por voluntarios. El importador registra fichas y enlaces oficiales; la reproducción dentro de NOIR permanece desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación. LibriVox declara sus grabaciones de dominio público en Estados Unidos, pero advierte que pueden no serlo en otros países.</p>
-  <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={syncBusy||(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000}>{syncBusy?"IMPORTANDO…":(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000?"META DE AUDIOLIBROS ALCANZADA · "+(sectionCounts.find((section)=>section.value==="audiobook")?.count||0).toLocaleString("es-CO"):"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={audiobookSyncBusy||(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000}>{audiobookSyncBusy?"IMPORTANDO AUDIOLIBROS…":(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000?"META DE AUDIOLIBROS ALCANZADA · "+(sectionCounts.find((section)=>section.value==="audiobook")?.count||0).toLocaleString("es-CO"):"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
   {librivoxRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>LibriVox devolvió una página sin fichas importables. El cursor se conservó. El salto solo estará disponible mientras el checkpoint original siga vigente; si otra sincronización avanza, deberás actualizar el panel.</p>
-   <button className="btn" type="button" onClick={()=>{const recovery=librivoxRecoveryOffset;if(recovery&&window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+recovery.nextOffset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
+   <button className="btn" type="button" onClick={()=>{const recovery=librivoxRecoveryOffset;if(recovery&&window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+recovery.nextOffset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(recovery.nextOffset,recovery.blockedOffset)}} disabled={audiobookSyncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
   </div>}
  </section>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
