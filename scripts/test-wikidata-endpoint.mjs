@@ -4,12 +4,12 @@ const endpoint = "https://query-next.wikidata.org/sparql?timeout=25s";
 const query = `
   SELECT ?film ?filmLabel
   WHERE {
-    ?film wdt:P31 wd:Q11424.
+    ?film wdt:P31 wd:Q5398426.
     ?film rdfs:label ?filmLabel.
     FILTER(LANG(?filmLabel) = "es")
   }
   ORDER BY ?film
-  LIMIT 20 OFFSET 0
+  LIMIT 100 OFFSET 0
 `;
 
 const response = await fetch(endpoint, {
@@ -54,4 +54,5 @@ for (const binding of bindings) {
   );
 }
 
-console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`)
+console.log(`NOIR_WIKIDATA_BATCH_JSON=${JSON.stringify(bindings)}`);
+console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled series records.`)
