@@ -308,7 +308,7 @@ export default function AdminPage(){
     :inserted===0
      ?"Las fichas válidas de este lote ya estaban registradas; no se añadieron duplicados."
      :"Las fichas nuevas quedaron guardadas en el catálogo.";
-   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas guardadas · "+total+" acumuladas. "+detail+" Todas siguen sin archivos, sin reproducción y pendientes de revisión de derechos.");
+   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas guardadas · "+total+" acumuladas. "+detail+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
   }catch{
    setMessage("No se pudo conectar con Internet Archive. El cursor no se avanzó.");
   }finally{setArchiveSyncBusy(false)}
