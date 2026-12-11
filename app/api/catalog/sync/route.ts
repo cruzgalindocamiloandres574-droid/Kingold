@@ -23,7 +23,9 @@ const SOURCE = "wikidata";
 const LEGACY_WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql";
 
 // WDQS v2 (QLever) remains primary. Wikidata keeps v1 available through
-// June 2027, so use it only as a temporary fallback for upstream 5xx/timeouts.
+// June 2027, so use it as a temporary fallback for upstream 5xx/timeouts and
+// suspicious empty pages. A valid-but-empty JSON page can still be an upstream
+// indexing/query issue; it must not silently complete a large catalogue import.
 // Do not retry 429 responses; respect the provider's rate limits.
 async function fetchWikidataResponse(sparql: string): Promise<Response> {
   const endpoints = [
@@ -60,6 +62,19 @@ async function fetchWikidataResponse(sparql: string): Promise<Response> {
     }
 
     if (response.ok) {
+      if (index === 0) {
+        const probe = await response.clone().json().catch(() => null) as
+          | { results?: { bindings?: unknown[] } }
+          | null;
+        const isValidEmptyPage = Array.isArray(probe?.results?.bindings) && probe.results.bindings.length === 0;
+        if (isValidEmptyPage) {
+          lastError = new Error("Wikidata v2 devolvió una página SPARQL vacía.");
+          console.warn("[catalog-sync:wikidata] primary endpoint returned a valid empty page; trying legacy fallback", {
+            endpoint: endpoint.name,
+          });
+          continue;
+        }
+      }
       if (index > 0) {
         console.warn("[catalog-sync:wikidata] legacy fallback succeeded", { endpoint: endpoint.name });
       }
@@ -747,14 +762,16 @@ async function runCatalogSync(request: NextRequest) {
     const json: unknown = await response.json();
     const wikidataPage = parseWikidataBindings(json);
     const bindings = wikidataPage.bindings as WikidataFilm[];
-    // An empty first Wikidata page is not a valid signal that the catalogue
-    // has finished. It usually means the upstream query returned no data;
-    // keep the checkpoint retryable rather than marking a 0-row import done.
-    if (offset === 0 && wikidataPage.fetchedCount === 0) {
-      console.error("[catalog-sync:wikidata] provider returned an empty initial page");
+    // A zero-row page is not enough evidence that a large source catalogue
+    // is exhausted. The primary endpoint has already been retried against the
+    // legacy endpoint for this response; keep the cursor unchanged and surface
+    // a retryable error instead of marking the import complete prematurely.
+    if (wikidataPage.fetchedCount === 0) {
+      console.error("[catalog-sync:wikidata] provider returned an empty page; checkpoint remains retryable", { offset });
       return NextResponse.json({
-        error: "Wikidata devolvió cero resultados en el primer lote. La importación no se marcó como terminada; intenta de nuevo más tarde.",
-        code: "empty-initial-provider-page",
+        error: "Wikidata devolvió una página vacía también al consultar la fuente alternativa. No se marcó la importación como terminada y el cursor se conservó en " + offset + ". Intenta de nuevo más tarde.",
+        code: "empty-provider-page",
+        offset,
       }, { status: 502 });
     }
     if (wikidataPage.skippedInvalidCount > 0) {
