@@ -16,7 +16,7 @@ const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_yea
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
 export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
- const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false);
+ const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false);
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
  const [librivoxRecoveryOffset,setLibrivoxRecoveryOffset]=useState<{blockedOffset:number;nextOffset:number}|null>(null);
  const [wikidataRecoveryOffset,setWikidataRecoveryOffset]=useState<{blockedOffset:number;nextOffset:number}|null>(null);
@@ -285,12 +285,30 @@ export default function AdminPage(){
    setAudiobookSyncBusy(false);
   }
  }
+ async function syncArchiveSection(section:"documentary"|"short"){
+  if(!supabase||archiveSyncBusy)return;
+  setArchiveSyncBusy(true);
+  const label=section==="documentary"?"documentales":"cortometrajes";
+  setMessage("Consultando Internet Archive · Prelinger · "+label+"…");
+  try{
+   const response=await fetch("/api/catalog/archive-sync?section="+encodeURIComponent(section),{method:"POST"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok){
+    setMessage(data.error||"No se pudo importar desde Internet Archive.");
+    return;
+   }
+   await load();
+   setMessage("Internet Archive · "+label+": "+(data.fetchedThisBatch||0)+" fichas revisadas · "+(data.importedThisBatch||0)+" nuevas · "+(data.importedSoFar||0)+" acumuladas. Todas permanecen en preparación y sin reproducción hasta revisar los derechos en Colombia.");
+  }catch{
+   setMessage("No se pudo conectar con Internet Archive. El cursor no se avanzó.");
+  }finally{setArchiveSyncBusy(false)}
+ }
  async function remove(id:string){if(!supabase||!window.confirm("¿Eliminar esta película del catálogo?"))return;const {error}=await supabase.from("movies").delete().eq("id",id);if(error){setMessage(error.message);return}setMessage("Película eliminada.");await load()}
  if(allowed===false)return <main className="section"><Link href="/">← NOIR VAULT</Link><h1>Administración</h1><p>{message}</p><a className="btn" href="/login">INICIAR SESIÓN</a></main>;
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2>
-  <p style={{opacity:.8}}>La sincronización automática actual importa metadatos de películas desde Wikidata y audiolibros desde LibriVox. Las otras siete secciones aún no tienen importadores automáticos. Solo activaremos contenido cuando haya una fuente autorizada y los derechos aplicables en Colombia estén verificados.</p>
+  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes pueden incorporar fichas de la colección Prelinger de Internet Archive cuando declaran licencias comerciales compatibles. Esos metadatos no prueban por sí solos la titularidad: el contenido queda en preparación, sin archivos ni reproducción, hasta una revisión independiente de derechos en Colombia. Series, anime, manga, podcasts y conciertos siguen pendientes de sus conectores.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR DOCUMENTALES · INTERNET ARCHIVE"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR CORTOMETRAJES · INTERNET ARCHIVE"}</button></div>
   <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
