@@ -298,7 +298,16 @@ export default function AdminPage(){
     return;
    }
    await load();
-   setMessage("Internet Archive · "+label+": "+(data.fetchedThisBatch||0)+" fichas revisadas · "+(data.importedThisBatch||0)+" nuevas · "+(data.importedSoFar||0)+" acumuladas. Todas permanecen en preparación y sin reproducción hasta revisar los derechos en Colombia.");
+   const fetched=Number(data.fetchedThisBatch)||0;
+   const eligible=Number(data.eligibleThisBatch)||0;
+   const inserted=Number(data.importedThisBatch)||0;
+   const total=Number(data.importedSoFar)||0;
+   const detail=eligible===0
+    ?"No se encontró ninguna ficha con identificador y título válidos en este lote."
+    :inserted===0
+     ?"Las fichas válidas de este lote ya estaban registradas; no se añadieron duplicados."
+     :"Las fichas nuevas quedaron guardadas en el catálogo.";
+   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas guardadas · "+total+" acumuladas. "+detail+" Todas siguen sin archivos, sin reproducción y pendientes de revisión de derechos.");
   }catch{
    setMessage("No se pudo conectar con Internet Archive. El cursor no se avanzó.");
   }finally{setArchiveSyncBusy(false)}
@@ -308,7 +317,7 @@ export default function AdminPage(){
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2>
-  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes pueden incorporar fichas de la colección Prelinger de Internet Archive cuando declaran licencias comerciales compatibles. Esos metadatos no prueban por sí solos la titularidad: el contenido queda en preparación, sin archivos ni reproducción, hasta una revisión independiente de derechos en Colombia. Series, anime, manga, podcasts y conciertos siguen pendientes de sus conectores.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR DOCUMENTALES · INTERNET ARCHIVE"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR CORTOMETRAJES · INTERNET ARCHIVE"}</button></div>
+  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes incorporan fichas descriptivas de la colección Prelinger de Internet Archive aunque falte una declaración de licencia. Cada ficha queda en preparación, sin archivos ni reproducción y sin autorización comercial, hasta revisar independientemente los derechos en Colombia. Series, anime, manga, podcasts y conciertos siguen pendientes de sus conectores.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR DOCUMENTALES · INTERNET ARCHIVE"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR CORTOMETRAJES · INTERNET ARCHIVE"}</button></div>
   <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
