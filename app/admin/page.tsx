@@ -231,6 +231,11 @@ export default function AdminPage(){
  }
  async function syncAudiobooks(startOffset?:number,expectedOffset?:number){
   if(!supabase||syncBusy)return;
+  const publishedAudiobooks=sectionCounts.find((section)=>section.value==="audiobook")?.count||0;
+  if(publishedAudiobooks>=10000){
+   setMessage("Meta alcanzada: "+publishedAudiobooks.toLocaleString("es-CO")+" fichas de audiolibros publicadas. No se iniciará otra importación de LibriVox.");
+   return;
+  }
   setSyncBusy(true);
   const maxBatches=5;
   let batches=0, fetched=0, imported=0, importedSoFar=0, complete=false;
@@ -284,14 +289,14 @@ export default function AdminPage(){
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2>
-  <p style={{opacity:.8}}>El importador automático actual añade fichas de cine desde Wikidata y Wikimedia Commons. Series, anime, manga, podcasts, audiolibros y conciertos se registran con tipo, fuente, créditos y permisos. El contenido solo se activa al disponer de una fuente multimedia o lectora autorizada.</p>
+  <p style={{opacity:.8}}>La sincronización automática actual importa metadatos de películas desde Wikidata y audiolibros desde LibriVox. Las otras siete secciones aún no tienen importadores automáticos. Solo activaremos contenido cuando haya una fuente autorizada y los derechos aplicables en Colombia estén verificados.</p>
   <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
    <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
   </div>}
   <p style={{opacity:.75,fontSize:12,marginTop:14}}>LibriVox aporta audiolibros grabados por voluntarios. El importador registra fichas y enlaces oficiales; la reproducción dentro de NOIR permanece desactivada hasta verificar en Colombia los derechos del texto, la traducción y la grabación. LibriVox declara sus grabaciones de dominio público en Estados Unidos, pero advierte que pueden no serlo en otros países.</p>
-  <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={syncBusy}>{syncBusy?"IMPORTANDO…":"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={syncBusy||(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000}>{syncBusy?"IMPORTANDO…":(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000?"META DE AUDIOLIBROS ALCANZADA · "+(sectionCounts.find((section)=>section.value==="audiobook")?.count||0).toLocaleString("es-CO"):"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
   {librivoxRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>LibriVox devolvió una página sin fichas importables. El cursor se conservó. El salto solo estará disponible mientras el checkpoint original siga vigente; si otra sincronización avanza, deberás actualizar el panel.</p>
    <button className="btn" type="button" onClick={()=>{const recovery=librivoxRecoveryOffset;if(recovery&&window.confirm("¿Saltar el lote bloqueado y continuar desde el offset "+recovery.nextOffset+"? Los elementos de ese lote no se importarán."))void syncAudiobooks(recovery.nextOffset,recovery.blockedOffset)}} disabled={syncBusy}>SALTAR LOTE BLOQUEADO Y CONTINUAR</button>
