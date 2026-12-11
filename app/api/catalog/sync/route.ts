@@ -734,25 +734,18 @@ async function runCatalogSync(request: NextRequest) {
         offset = offsetOverride.offset;
       }
 
+    // Keep the provider query deliberately simple. The previous aggregate
+    // (SAMPLE/GROUP_CONCAT across dates, images and genres) repeatedly timed
+    // out or returned HTTP 500 on the legacy WDQS endpoint at offset 360.
+    // Import stable film identity + localized labels first; optional metadata
+    // can be enriched in a separate, bounded request after the batch succeeds.
     const sparql = `
-      SELECT ?film ?filmLabel ?filmDescription
-        (SAMPLE(?date) AS ?releaseDate)
-        (GROUP_CONCAT(DISTINCT STR(?genreLabel); SEPARATOR = ", ") AS ?genres)
-        (SAMPLE(?image) AS ?imageSample)
+      SELECT DISTINCT ?film ?filmLabel ?filmDescription
       WHERE {
         ?film wdt:P31 wd:Q11424.
-        OPTIONAL { ?film wdt:P577 ?date. }
-        OPTIONAL { ?film wdt:P18 ?image. }
-        OPTIONAL {
-          ?film wdt:P136 ?genre.
-          ?genre rdfs:label ?genreLabel.
-          FILTER(LANG(?genreLabel) = "es" || LANG(?genreLabel) = "en")
-        }
         SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
-        # Do not import entities that have no real Spanish or English title.
         FILTER(LANG(?filmLabel) IN ("es", "en"))
       }
-      GROUP BY ?film ?filmLabel ?filmDescription
       ORDER BY ?film
       LIMIT ${BATCH_SIZE} OFFSET ${offset}
     `;
