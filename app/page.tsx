@@ -211,6 +211,7 @@ export default function Home() {
   const [catalogTotal, setCatalogTotal] = useState(0);
   const [catalogTotalPages, setCatalogTotalPages] = useState(1);
   const [catalogAvailableTotal, setCatalogAvailableTotal] = useState(0);
+  const [featuredFilm, setFeaturedFilm] = useState<Film | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
 
@@ -373,6 +374,39 @@ export default function Home() {
       });
     return () => { active = false; };
   }, [catalogPage, genre, query, audioFilter, contentType, playbackFilter, featureOnly]);
+ 
+  // The catalog grid is paginated and sorted by newest records. A page can
+  // contain only pending metadata (for example, recent LibriVox entries), even
+  // while older titles remain playable. Load the hero selection independently
+  // so it always searches the full playable inventory under the viewer's RLS.
+  useEffect(() => {
+    let active = true;
+    void fetch("/api/catalog?playback=internal&page=1", { cache: "no-store" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("featured_catalog");
+        return response.json();
+      })
+      .then((result) => {
+        if (!active) return;
+        const playableFilms: Film[] = (Array.isArray(result.results) ? result.results : [])
+          .map((movie: Record<string, unknown>) => mapCatalogMovie(movie));
+        const playableFeatured = playableFilms.find((film) =>
+          film.status === "available" && hasFeaturedPlaybackSurface({
+            videoUrl: film.videoUrl,
+            fallbackVideoUrl: film.fallbackVideoUrl,
+            audioUrl: film.audioUrl,
+            externalEmbedUrl: film.externalEmbedUrl,
+            hasAudioTracks: Boolean(film.audioTracks?.length),
+          })
+        ) || null;
+        setFeaturedFilm(playableFeatured);
+      })
+      .catch(() => {
+        if (active) setFeaturedFilm(null);
+      });
+    return () => { active = false; };
+  }, []);
+
 
   useEffect(() => {
     const video = videoRef.current;
@@ -476,13 +510,7 @@ export default function Home() {
   function changeCatalogFilter(value: string) { setGenre(value); setCatalogPage(1); }
   function changeContentType(value: ContentType | "all") { setContentType(value); setCatalogPage(1); setGenre("Todo"); }
   function changeCatalogSearch(value: string) { setQuery(value); setCatalogPage(1); }
-  const featured = catalogFilms.find((film) => film.status === "available" && hasFeaturedPlaybackSurface({
-    videoUrl: film.videoUrl,
-    fallbackVideoUrl: film.fallbackVideoUrl,
-    audioUrl: film.audioUrl,
-    externalEmbedUrl: film.externalEmbedUrl,
-    hasAudioTracks: Boolean(film.audioTracks?.length),
-  })) || null;
+  const featured = featuredFilm;
 
   async function flushProgressQueue(db: NonNullable<typeof supabase>) {
     const activeFlush = progressFlushRef.current;
