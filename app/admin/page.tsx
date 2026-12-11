@@ -16,7 +16,7 @@ const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_yea
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
 export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
- const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false);
+ const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[librivoxTrackBusy,setLibrivoxTrackBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false);
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
  const [archivePendingCount,setArchivePendingCount]=useState(0);
  const [librivoxSpanishCount,setLibrivoxSpanishCount]=useState(0),[librivoxLatinCount,setLibrivoxLatinCount]=useState(0),[librivoxPlayableCount,setLibrivoxPlayableCount]=useState(0);
@@ -287,6 +287,24 @@ export default function AdminPage(){
    setAudiobookSyncBusy(false);
   }
  }
+ async function syncLibriVoxTracks(){
+  if(!supabase||librivoxTrackBusy)return;
+  setLibrivoxTrackBusy(true);
+  setMessage("Consultando LibriVox · pistas oficiales en español · lote de 5…");
+  try{
+   const response=await fetch("/api/catalog/sync?source=librivox-tracks",{method:"POST"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||data.detail||"No se pudieron preparar las pistas de audio.");
+   await load();
+   const failed=Array.isArray(data.failedBooks)?data.failedBooks:[];
+   const detail=failed.length
+    ?" · No se pudieron preparar: "+failed.map((item:{title?:string})=>item.title||"ficha").join(", ")
+    :"";
+   setMessage("LibriVox: "+(Number(data.booksUpdated)||0)+" audiolibro(s) preparados · "+(Number(data.tracksAdded)||0)+" pistas MP3 oficiales añadidas · "+(Number(data.remainingSpanishBooksWithoutTracks)||0)+" fichas en español pendientes."+detail+" Las pistas solo se muestran a la sesión administradora; la revisión de derechos sigue pendiente y no se activa la reproducción pública ni el español latino verificado.");
+  }catch(error){
+   setMessage(error instanceof Error?error.message:"Error al consultar las pistas de LibriVox.");
+  }finally{setLibrivoxTrackBusy(false)}
+ }
  async function syncArchiveSection(section:"documentary"|"short"){
   if(!supabase||archiveSyncBusy)return;
   setArchiveSyncBusy(true);
@@ -326,6 +344,8 @@ export default function AdminPage(){
    <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={movieSyncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
   </div>}
   <p style={{opacity:.75,fontSize:12,marginTop:14}}>LibriVox: <strong>{(sectionCounts.find((section)=>section.value==="audiobook")?.count||0).toLocaleString("es-CO")}</strong> fichas importadas · <strong>{librivoxSpanishCount.toLocaleString("es-CO")}</strong> en español · <strong>{librivoxLatinCount.toLocaleString("es-CO")}</strong> con español latino verificado · <strong>{librivoxPlayableCount.toLocaleString("es-CO")}</strong> con audio integrado en NOIR. Las fichas incluyen RSS oficial; la escucha sigue en el proveedor externo hasta verificar en Colombia los derechos del texto, la traducción y la grabación. LibriVox declara sus grabaciones de dominio público en Estados Unidos, pero advierte que pueden no serlo en otros países.</p>
+  <p style={{opacity:.75,fontSize:12,marginTop:10}}>Vista previa interna: prepara los enlaces MP3 oficiales de LibriVox en lotes de cinco. Las pistas solo quedan visibles para la cuenta administradora; no se autoriza su distribución ni se activa español latino.</p>
+  <button className="btn" type="button" onClick={()=>void syncLibriVoxTracks()} disabled={librivoxTrackBusy}>{librivoxTrackBusy?"PREPARANDO PISTAS…":"PREPARAR SIGUIENTE LOTE DE AUDIO EN ESPAÑOL (5)"}</button>
   <button className="btn" type="button" onClick={()=>void syncAudiobooks()} disabled={audiobookSyncBusy||(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000}>{audiobookSyncBusy?"IMPORTANDO AUDIOLIBROS…":(sectionCounts.find((section)=>section.value==="audiobook")?.count||0)>=10000?"META DE AUDIOLIBROS ALCANZADA · "+(sectionCounts.find((section)=>section.value==="audiobook")?.count||0).toLocaleString("es-CO"):"IMPORTAR HASTA 500 FICHAS DE AUDIOLIBROS (5 LOTES DE 100)"}</button>
   {librivoxRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>LibriVox devolvió una página sin fichas importables. El cursor se conservó. El salto solo estará disponible mientras el checkpoint original siga vigente; si otra sincronización avanza, deberás actualizar el panel.</p>
