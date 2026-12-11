@@ -24,7 +24,7 @@ const response = await fetch(endpoint, {
 });
 
 if (!response.ok) {
-  const detail = (await response.text()).replace(/\\s+/g, " ").slice(0, 240);
+  const detail = (await response.text()).slice(0, 240);
   throw new Error(`WDQS v2 returned HTTP ${response.status}: ${detail}`);
 }
 
@@ -40,9 +40,12 @@ for (const binding of bindings) {
     "each film must use HTTP(S)",
   );
   assert.equal(filmUrl.hostname, "www.wikidata.org");
+  const qid = filmUrl.pathname.startsWith("/entity/")
+    ? filmUrl.pathname.slice("/entity/".length)
+    : "";
   assert.match(
-    filmUrl.pathname,
-    /^\\/entity\\/Q[1-9][0-9]*$/,
+    qid,
+    new RegExp("^Q[1-9][0-9]*$"),
     "each film must have a valid Wikidata entity path",
   );
   assert.ok(
