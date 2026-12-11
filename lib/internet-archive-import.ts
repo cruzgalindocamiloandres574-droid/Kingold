@@ -1,0 +1,191 @@
+export const INTERNET_ARCHIVE_IMPORT_BATCH_SIZE = 20;
+export const INTERNET_ARCHIVE_COLLECTION = "prelinger";
+export const INTERNET_ARCHIVE_PUBLIC_SEARCH_URL = "https://archive.org/advancedsearch.php";
+export const INTERNET_ARCHIVE_METADATA_URL = "https://archive.org/metadata/";
+
+export type InternetArchiveRecord = {
+  identifier?: unknown;
+  title?: unknown;
+  licenseurl?: unknown;
+  creator?: unknown;
+  date?: unknown;
+  year?: unknown;
+  description?: unknown;
+  runtime?: unknown;
+  subject?: unknown;
+  collection?: unknown;
+};
+
+export type InternetArchiveCatalogRow = {
+  title: string;
+  synopsis: string;
+  genre: string;
+  release_year: number | null;
+  duration: string | null;
+  runtime_minutes: number | null;
+  art: string;
+  creator: string | null;
+  license: string;
+  credit: string;
+  catalog_source: string;
+  reader_url: string;
+  video_url: null;
+  audio_url: null;
+  poster_url: null;
+  content_type: "documentary" | "short";
+  content_metadata: Record<string, unknown>;
+  published: true;
+  status: "soon";
+  requires_premium: false;
+  audio_tracks: unknown[];
+  subtitle_tracks: unknown[];
+  audio_languages: string[];
+  has_latin_spanish: false;
+};
+
+export type InternetArchiveSearchPage = {
+  docs: InternetArchiveRecord[];
+  total: number;
+};
+
+const COMMERCIAL_LICENSES: Array<{ pattern: RegExp; label: string }> = [
+  { pattern: /^\/publicdomain\/zero\/1\.0\/?$/i, label: "CC0 1.0 (dedicación al dominio público declarada)" },
+  { pattern: /^\/publicdomain\/mark\/1\.0\/?$/i, label: "Public Domain Mark 1.0 (marcado por el uploader)" },
+  { pattern: /^\/licenses\/publicdomain\/?$/i, label: "Declaración de dominio público de Internet Archive (requiere revisión)" },
+  { pattern: /^\/licenses\/by\/(?:4\.0|3\.0|2\.5|2\.0|1\.0)\/?$/i, label: "Creative Commons Atribución (CC BY)" },
+  { pattern: /^\/licenses\/by-sa\/(?:4\.0|3\.0|2\.5|2\.0|1\.0)\/?$/i, label: "Creative Commons Atribución-CompartirIgual (CC BY-SA)" },
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function firstText(value: unknown): string {
+  const candidate = Array.isArray(value) ? value[0] : value;
+  return typeof candidate === "string" || typeof candidate === "number"
+    ? String(candidate).replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim()
+    : "";
+}
+
+export function parseInternetArchiveSearchPage(payload: unknown): InternetArchiveSearchPage {
+  if (!isRecord(payload) || !isRecord(payload.response) || !Array.isArray(payload.response.docs)) {
+    throw new Error("Internet Archive devolvió una respuesta de búsqueda no válida.");
+  }
+  const totalValue = Number(payload.response.numFound);
+  if (!Number.isSafeInteger(totalValue) || totalValue < 0) {
+    throw new Error("Internet Archive devolvió un total de resultados no válido.");
+  }
+  return {
+    docs: payload.response.docs.filter(isRecord) as InternetArchiveRecord[],
+    total: totalValue,
+  };
+}
+
+export function getInternetArchiveCommercialLicense(value: unknown): { url: string; label: string } | null {
+  const raw = firstText(value);
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (parsed.hostname.toLowerCase() !== "creativecommons.org") return null;
+    if (parsed.search || parsed.hash || parsed.username || parsed.password) return null;
+    const match = COMMERCIAL_LICENSES.find((license) => license.pattern.test(parsed.pathname));
+    if (!match) return null;
+    return {
+      url: "https://creativecommons.org" + parsed.pathname.replace(/\/$/, "") + "/",
+      label: match.label,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function parseInternetArchiveRuntimeSeconds(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return Math.round(value);
+  }
+  const raw = firstText(value);
+  if (!raw) return null;
+  if (/^\d+(?:\.\d+)?$/.test(raw)) {
+    const seconds = Number(raw);
+    return Number.isSafeInteger(Math.round(seconds)) && seconds > 0 ? Math.round(seconds) : null;
+  }
+  const parts = raw.split(":");
+  if (parts.length === 2 && parts.every((part) => /^\d+$/.test(part))) {
+    const [minutes, seconds] = parts.map(Number);
+    if (seconds >= 60) return null;
+    return minutes * 60 + seconds;
+  }
+  if (parts.length === 3 && parts.every((part) => /^\d+$/.test(part))) {
+    const [hours, minutes, seconds] = parts.map(Number);
+    if (minutes >= 60 || seconds >= 60) return null;
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+  return null;
+}
+
+export function buildInternetArchiveCatalogRow(record: InternetArchiveRecord): InternetArchiveCatalogRow | null {
+  const identifier = firstText(record.identifier);
+  const title = firstText(record.title);
+  const license = getInternetArchiveCommercialLicense(record.licenseurl);
+  const runtimeSeconds = parseInternetArchiveRuntimeSeconds(record.runtime);
+  if (
+    !/^[a-z0-9][a-z0-9._-]{1,99}$/i.test(identifier)
+    || !title
+    || !license
+    || runtimeSeconds === null
+  ) {
+    return null;
+  }
+
+  const creator = firstText(record.creator) || null;
+  const description = firstText(record.description);
+  const releaseText = firstText(record.date) || firstText(record.year);
+  const yearMatch = releaseText.match(/(?:^|\D)((?:18|19|20)\d{2})(?:\D|$)/);
+  const year = yearMatch ? Number(yearMatch[1]) : null;
+  const contentType = runtimeSeconds < 30 * 60 ? "short" : "documentary";
+  const runtimeMinutes = Math.max(1, Math.round(runtimeSeconds / 60));
+  const officialPage = "https://archive.org/details/" + encodeURIComponent(identifier);
+  const duration = runtimeMinutes + " min";
+  const credit = creator ? "Internet Archive / Prelinger · " + creator : "Internet Archive / Prelinger · titular no indicado en los metadatos";
+
+  return {
+    title,
+    synopsis: description || "Ficha de archivo audiovisual. Descripción y derechos pendientes de revisión editorial.",
+    genre: contentType === "short" ? "Cortometraje de archivo" : "Documental de archivo",
+    release_year: year,
+    duration,
+    runtime_minutes: runtimeMinutes,
+    art: "archive",
+    creator,
+    license: license.label,
+    credit,
+    catalog_source: officialPage,
+    reader_url: officialPage,
+    video_url: null,
+    audio_url: null,
+    poster_url: null,
+    content_type: contentType,
+    content_metadata: {
+      catalog_provider: "internet_archive",
+      provider_collection: INTERNET_ARCHIVE_COLLECTION,
+      provider_id: identifier,
+      declared_license_url: license.url,
+      declared_license_label: license.label,
+      rights_review_status: "manual_review_required",
+      rights_review_note: "La licencia y los datos proceden de metadatos aportados por quien subió el elemento a Internet Archive. No constituyen una verificación independiente de titularidad ni de todos los componentes de la obra. Revisar la copia exacta, música, imágenes, voces y derechos aplicables en Colombia antes de distribuirla comercialmente.",
+      commercial_reuse_permitted: false,
+      direct_playback_enabled: false,
+      catalog_availability: "source_pending",
+      playback_mode: "official_external_page_only_pending_rights_review",
+      runtime_seconds: runtimeSeconds,
+    },
+    published: true,
+    status: "soon",
+    requires_premium: false,
+    audio_tracks: [],
+    subtitle_tracks: [],
+    audio_languages: [],
+    has_latin_spanish: false,
+  };
+}
