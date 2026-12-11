@@ -83,12 +83,15 @@ function isOfficialArchiveMp3(value: unknown): string | null {
 /**
  * Parse the official LibriVox audiotracks response. The API returns each
  * section's listen_url; only direct HTTPS MP3 URLs hosted by Archive.org
- * are accepted. These are provider-declared language labels, not proof of
- * accent, ownership, public-domain status in Colombia, or commercial rights.
+ * are accepted. Section.language can default to English when a section has
+ * no language row, so callers may prefer the parent project's official
+ * reading language for every section. Language tags do not prove accent,
+ * ownership, public-domain status in Colombia, or commercial rights.
  */
 export function parseLibriVoxAudioTracks(
   payload: unknown,
   fallbackLanguage = "es",
+  useBookLanguageForSections = false,
 ): LibriVoxAudioTrackPage {
   if (!isRecord(payload) || !Array.isArray(payload.sections)) {
     throw new Error("LibriVox audiotracks API devolvió una respuesta sin sections válida.");
@@ -120,7 +123,9 @@ export function parseLibriVoxAudioTracks(
       ? sectionNumber
       : index + 1;
     const title = cleanText(section.title) || cleanText(section.file_name) || "Capítulo " + safeNumber;
-    const language = normalizeLanguage(section.language, fallbackLanguage);
+    const language = useBookLanguageForSections
+      ? normalizeLanguage(fallbackLanguage, fallbackLanguage)
+      : normalizeLanguage(section.language, fallbackLanguage);
 
     seenUrls.add(url);
     tracks.push({
