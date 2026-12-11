@@ -85,6 +85,19 @@ test("uses the source book language as fallback without marking Latin Spanish ve
   assert.equal("verified" in result.tracks[0], false);
 });
 
+test("keeps audiobook chapter lists within the player limit", () => {
+  const result = parseLibriVoxAudioTracks({
+    sections: Array.from({ length: 125 }, (_, index) => ({
+      section_number: index + 1,
+      title: "Chapter " + (index + 1),
+      language: "Spanish",
+      listen_url: "https://archive.org/download/example/" + String(index + 1).padStart(3, "0") + ".mp3",
+    })),
+  });
+  assert.equal(result.tracks.length, 120);
+  assert.equal(result.skippedInvalidCount, 5);
+});
+
 test("rejects malformed response envelopes and exposes the small import batch", () => {
   assert.throws(() => parseLibriVoxAudioTracks(null), /sections/);
   assert.throws(() => parseLibriVoxAudioTracks({ sections: "not-an-array" }), /sections/);
