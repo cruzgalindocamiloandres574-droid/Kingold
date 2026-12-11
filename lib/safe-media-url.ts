@@ -51,7 +51,7 @@ export function hasSafeAudioTrack(tracks: unknown): boolean {
 
 
 const AUDIO_LANGUAGE_TAG = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
-const MAX_AUDIO_TRACKS = 12;
+const MAX_AUDIO_TRACKS = 120;
 const MAX_AUDIO_LANGUAGES = 24;
 
 export type SafeAudioTrack = {
