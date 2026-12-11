@@ -4,6 +4,7 @@ import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, LIBRIVOX_PENDING_CATALOG_AVAILABILITY, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
+import { buildWikidataFilmsQuery } from "@/lib/wikidata-sparql";
 import { parseCommonsImageResponse } from "@/lib/commons-image-response";
 import { buildWikidataImageMetadata } from "@/lib/wikidata-image-metadata";
 import { isCatalogSyncMethodAllowed, usesAdminSessionForManualCatalogSync } from "@/lib/catalog-sync-method";
@@ -29,8 +30,12 @@ const LEGACY_WIKIDATA_ENDPOINT = "https://query.wikidata.org/sparql";
 // Do not retry 429 responses; respect the provider's rate limits.
 async function fetchWikidataResponse(sparql: string): Promise<Response> {
   const endpoints = [
-    { name: "v2", url: WIKIDATA_ENDPOINT },
-    { name: "v1-fallback", url: LEGACY_WIKIDATA_ENDPOINT },
+    // QLever supports up to 60 seconds; give the simpler query enough room
+    // without consuming the whole 60-second serverless execution budget.
+    { name: "v2", url: WIKIDATA_ENDPOINT, timeout: "25s", abortTimeoutMs: 29_000 },
+    // Keep the legacy fallback short: it is transitional and has recently
+    // returned HTTP 500 for the older, more complex query.
+    { name: "v1-fallback", url: LEGACY_WIKIDATA_ENDPOINT, timeout: "10s", abortTimeoutMs: 13_000 },
   ] as const;
 
   let lastError: unknown = null;
@@ -38,7 +43,7 @@ async function fetchWikidataResponse(sparql: string): Promise<Response> {
     const endpoint = endpoints[index];
     let response: Response;
     try {
-      response = await fetch(endpoint.url + "?timeout=14s", {
+      response = await fetch(endpoint.url + "?timeout=" + endpoint.timeout, {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
@@ -47,7 +52,7 @@ async function fetchWikidataResponse(sparql: string): Promise<Response> {
         },
         body: new URLSearchParams({ query: sparql }),
         cache: "no-store",
-        signal: AbortSignal.timeout(16_000),
+        signal: AbortSignal.timeout(endpoint.abortTimeoutMs),
       });
     } catch (error) {
       lastError = error;
@@ -734,29 +739,9 @@ async function runCatalogSync(request: NextRequest) {
         offset = offsetOverride.offset;
       }
 
-    // Resolve labels directly from rdfs:label instead of the Wikidata
-    // label SERVICE. That service was still the heaviest part of the query
-    // and could produce timeouts/empty pages at later offsets. Prefer Spanish;
-    // use English only when the item has no Spanish label.
-    const sparql = `
-      SELECT DISTINCT ?film ?filmLabel
-      WHERE {
-        ?film wdt:P31 wd:Q11424.
-        ?film rdfs:label ?filmLabel.
-        FILTER(
-          LANG(?filmLabel) = "es" ||
-          (
-            LANG(?filmLabel) = "en" &&
-            NOT EXISTS {
-              ?film rdfs:label ?spanishLabel.
-              FILTER(LANG(?spanishLabel) = "es")
-            }
-          )
-        )
-      }
-      ORDER BY ?film
-      LIMIT ${BATCH_SIZE} OFFSET ${offset}
-    `;
+    // Keep the source query limited to Spanish labels. The former English
+    // fallback anti-join made the WDQS query time out or return HTTP 500.
+    const sparql = buildWikidataFilmsQuery(offset, BATCH_SIZE);
 
     const response = await fetchWikidataResponse(sparql);
 
