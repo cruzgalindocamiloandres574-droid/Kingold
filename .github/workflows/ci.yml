@@ -124,6 +124,9 @@ jobs:
       - name: Test bounded Spanish Wikidata film query
         run: npm run test:wikidata-sparql
 
+      - name: Smoke test the live Wikidata v2 endpoint
+        run: npm run test:wikidata-endpoint
+
       - name: Test Wikimedia Commons image response validation
         run: npm run test:commons-image-response
 
