@@ -674,13 +674,15 @@ async function runCatalogSync(request: NextRequest) {
             commercial_reuse_permitted: false,
             local_rights_review: "required",
           };
+          // The Staging movies table has no has_playable_audio_track column.
+          // Updating by the stable movie ID avoids a PostgREST schema error and
+          // remains idempotent: the pending list is re-read on every batch.
           const updated = await db.from("movies")
             .update({
               audio_tracks: page.tracks,
               content_metadata: nextMetadata,
             })
             .eq("id", book.id)
-            .eq("has_playable_audio_track", false)
             .select("id")
             .maybeSingle();
           if (updated.error) throw updated.error;
