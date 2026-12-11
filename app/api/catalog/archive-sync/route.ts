@@ -128,9 +128,24 @@ export async function POST(request: NextRequest) {
       rows: String(INTERNET_ARCHIVE_IMPORT_BATCH_SIZE),
       page: String(pageNumber),
       output: "json",
-      "fl[]": "identifier,title,licenseurl,creator,date,year,description,runtime,subject,collection",
-      "sort[]": "identifier asc",
     });
+    // Internet Archive's official client sends each selected field as an
+    // indexed fl[n] parameter. A single fl[] value containing a CSV is
+    // interpreted as one field name and can produce a JSON error envelope.
+    const fields = [
+      "identifier",
+      "title",
+      "licenseurl",
+      "creator",
+      "date",
+      "year",
+      "description",
+      "runtime",
+      "subject",
+      "collection",
+    ];
+    fields.forEach((field, index) => params.set("fl[" + index + "]", field));
+    params.set("sort[0]", "identifier asc");
     const response = await fetch(INTERNET_ARCHIVE_PUBLIC_SEARCH_URL + "?" + params.toString(), {
       headers: {
         Accept: "application/json",
