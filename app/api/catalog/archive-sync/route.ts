@@ -13,11 +13,6 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const SOURCE = "internet_archive_prelinger";
-// Keep the provider query simple: Elasticsearch has been rejecting the
-// previous large OR expression. The mapper below applies the strict CC0 /
-// CC BY / CC BY-SA allowlist after fetching these broader CC-declared records.
-const COMMERCIAL_LICENSE_FILTER = "licenseurl:(*creativecommons.org*)";
-
 function safeProviderError(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
 }
