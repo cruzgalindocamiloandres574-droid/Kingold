@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, LIBRIVOX_PENDING_CATALOG_AVAILABILITY, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { LIBRIVOX_AUDIO_TRACK_BATCH_SIZE, parseLibriVoxAudioTracks } from "@/lib/librivox-audiotracks";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
 import { buildWikidataFilmsQuery } from "@/lib/wikidata-sparql";
@@ -253,7 +254,7 @@ async function runCatalogSync(request: NextRequest) {
     );
   }
 
-  let importSource: "wikidata" | "librivox" = SOURCE;
+  let importSource: "wikidata" | "librivox" | "librivox-tracks" = SOURCE;
 
   try {
     // Manual writes are constrained by the administrator's RLS session.
@@ -601,10 +602,130 @@ async function runCatalogSync(request: NextRequest) {
         }
       }
     };
+    const importLibriVoxAudioTracks = async () => {
+      // Track URLs can only be prepared by a signed-in administrator. The
+      // existing rights notes, soon status and unpublished state are retained.
+      if (!adminAuthorized || request.method !== "POST") {
+        return NextResponse.json(
+          { error: "La preparación de pistas LibriVox requiere una sesión administradora y POST." },
+          { status: 403 },
+        );
+      }
+
+      const spanishBooksResult = await db.from("movies")
+        .select("id,title,audio_tracks,content_metadata")
+        .eq("content_type", "audiobook")
+        .contains("content_metadata", { catalog_provider: LIBRIVOX_SOURCE })
+        .eq("content_metadata->>source_language", "Spanish")
+        .order("id", { ascending: true })
+        .limit(200);
+      if (spanishBooksResult.error) throw spanishBooksResult.error;
+
+      const allSpanishBooks = spanishBooksResult.data || [];
+      const pendingBooks = allSpanishBooks.filter((book) =>
+        !Array.isArray(book.audio_tracks) || book.audio_tracks.length === 0
+      );
+      const batch = pendingBooks.slice(0, LIBRIVOX_AUDIO_TRACK_BATCH_SIZE);
+      let booksUpdated = 0;
+      let tracksAdded = 0;
+      const failedBooks: Array<{ title: string; reason: string }> = [];
+
+      for (let index = 0; index < batch.length; index += 1) {
+        const book = batch[index];
+        const metadata = book.content_metadata && typeof book.content_metadata === "object" && !Array.isArray(book.content_metadata)
+          ? book.content_metadata as Record<string, unknown>
+          : {};
+        const providerId = String(metadata.provider_id || "").trim();
+
+        try {
+          if (!/^\d{1,12}$/.test(providerId)) {
+            throw new Error("La ficha no tiene un identificador numérico de LibriVox válido.");
+          }
+
+          const query = new URLSearchParams({ project_id: providerId, format: "json" });
+          const response = await fetch("https://librivox.org/api/feed/audiotracks?" + query.toString(), {
+            headers: {
+              "User-Agent": "NOIRVAULT/7.0 admin-only LibriVox chapter metadata importer",
+              "Accept": "application/json",
+            },
+            cache: "no-store",
+            signal: AbortSignal.timeout(9000),
+          });
+          const responseText = await response.text();
+          if (!response.ok) throw new Error(formatLibriVoxHttpError(response.status, responseText));
+
+          let payload: unknown;
+          try {
+            payload = JSON.parse(responseText);
+          } catch {
+            throw new Error("LibriVox audiotracks API devolvió JSON no válido.");
+          }
+          const page = parseLibriVoxAudioTracks(payload, "es");
+          if (!page.tracks.length) {
+            throw new Error("El proveedor no devolvió enlaces MP3 directos de Archive.org válidos para esta ficha.");
+          }
+
+          const nextMetadata = {
+            ...metadata,
+            playable_audio_sections: page.tracks.length,
+            admin_preview_tracks_loaded_at: new Date().toISOString(),
+            playback_mode: "admin_preview_only_pending_local_rights_review",
+            direct_playback_enabled: false,
+            commercial_reuse_permitted: false,
+            local_rights_review: "required",
+          };
+          const updated = await db.from("movies")
+            .update({
+              audio_tracks: page.tracks,
+              content_metadata: nextMetadata,
+            })
+            .eq("id", book.id)
+            .eq("has_playable_audio_track", false)
+            .select("id")
+            .maybeSingle();
+          if (updated.error) throw updated.error;
+          if (updated.data) {
+            booksUpdated += 1;
+            tracksAdded += page.tracks.length;
+          }
+        } catch (error) {
+          const reason = error instanceof Error ? error.message : "Error de proveedor no identificado.";
+          failedBooks.push({
+            title: String(book.title || "Audiolibro sin título"),
+            reason: reason.slice(0, 220),
+          });
+        }
+
+        // LibriVox asks API users to space requests to reduce load on its
+        // volunteer-run infrastructure.
+        if (index < batch.length - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 900));
+        }
+      }
+
+      return NextResponse.json({
+        source: "LibriVox · pistas oficiales por capítulo",
+        batchSize: LIBRIVOX_AUDIO_TRACK_BATCH_SIZE,
+        booksChecked: batch.length,
+        booksUpdated,
+        tracksAdded,
+        failedBooks,
+        remainingSpanishBooksWithoutTracks: Math.max(0, pendingBooks.length - booksUpdated),
+        rights: "Todas las fichas continúan con revisión local pendiente, permiso comercial desactivado y estado en preparación. Las pistas solo quedan visibles para una sesión administradora; no se habilita reproducción pública ni se certifica español latino.",
+      });
+    };
+
     const requestedSource = new URL(request.url).searchParams.get("source") || SOURCE;
-    importSource = requestedSource === LIBRIVOX_SOURCE ? LIBRIVOX_SOURCE : SOURCE;
+    importSource = requestedSource === LIBRIVOX_SOURCE
+      ? LIBRIVOX_SOURCE
+      : requestedSource === "librivox-tracks"
+        ? "librivox-tracks"
+        : SOURCE;
     if (requestedSource === LIBRIVOX_SOURCE) {
       return await importLibriVox();
+    }
+    if (requestedSource === "librivox-tracks") {
+      return await importLibriVoxAudioTracks();
     }
     if (requestedSource !== SOURCE) {
       return NextResponse.json({ error: "Fuente de importación no reconocida." }, { status: 400 });
