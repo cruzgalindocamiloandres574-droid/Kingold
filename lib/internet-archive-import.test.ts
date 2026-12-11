@@ -50,6 +50,14 @@ test("validates the Internet Archive advanced search response shape", () => {
   );
   assert.throws(() => parseInternetArchiveSearchPage({ response: { numFound: "many", docs: [] } }));
   assert.throws(() => parseInternetArchiveSearchPage({ response: { numFound: 1 } }));
+  assert.throws(
+    () => parseInternetArchiveSearchPage({ error: "Invalid field list" }),
+    /rechazó la consulta: Invalid field list/,
+  );
+  assert.throws(
+    () => parseInternetArchiveSearchPage({ message: "upstream unavailable" }),
+    /upstream unavailable/,
+  );
 });
 
 test("maps only eligible records into non-playable catalogue rows", () => {
