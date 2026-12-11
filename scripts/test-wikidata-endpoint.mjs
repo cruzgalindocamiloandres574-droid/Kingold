@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+
+const endpoint = "https://query-next.wikidata.org/sparql?timeout=25s";
+const query = `
+  SELECT ?film ?filmLabel
+  WHERE {
+    ?film wdt:P31 wd:Q11424.
+    ?film rdfs:label ?filmLabel.
+    FILTER(LANG(?filmLabel) = "es")
+  }
+  ORDER BY ?film
+  LIMIT 20 OFFSET 0
+`;
+
+const response = await fetch(endpoint, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Accept": "application/sparql-results+json",
+    "User-Agent": "NOIRVAULT-CI/7.0 (catalog query smoke test)",
+  },
+  body: new URLSearchParams({ query }),
+  signal: AbortSignal.timeout(28_000),
+});
+
+if (!response.ok) {
+  const detail = (await response.text()).replace(/\\s+/g, " ").slice(0, 240);
+  throw new Error(`WDQS v2 returned HTTP ${response.status}: ${detail}`);
+}
+
+const payload = await response.json();
+const bindings = payload?.results?.bindings;
+assert.ok(Array.isArray(bindings), "WDQS response must contain results.bindings");
+assert.ok(bindings.length > 0, "WDQS must return Spanish-labelled film records");
+
+for (const binding of bindings) {
+  assert.match(
+    binding?.film?.value || "",
+    /^https?:\\/\\/www\\.wikidata\\.org\\/entity\\/Q[1-9][0-9]*$/i,
+    "each film must have a valid Wikidata entity URL",
+  );
+  assert.ok(
+    typeof binding?.filmLabel?.value === "string" && binding.filmLabel.value.trim(),
+    "each film must have a non-empty Spanish label",
+  );
+}
+
+console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`);
