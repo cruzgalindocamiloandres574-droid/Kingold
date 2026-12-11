@@ -75,13 +75,14 @@ test("maps records with declared licences into metadata-only, non-playable catal
   assert.equal(row.content_type, "short");
   assert.equal(row.release_year, 1954);
   assert.equal(row.runtime_minutes, 12);
-  assert.equal(row.status, "soon");\n  assert.equal(row.published, false);
+  assert.equal(row.status, "soon");
+  assert.equal(row.published, false);
   assert.equal(row.video_url, null);
   assert.equal(row.audio_url, null);
   assert.equal(row.poster_url, null);
   assert.equal(row.content_metadata.commercial_reuse_permitted, false);
   assert.equal(row.content_metadata.direct_playback_enabled, false);
-  assert.equal(row.content_metadata.rights_review_status, "manual_review_required");\n  assert.equal(row.published, false);
+  assert.equal(row.content_metadata.rights_review_status, "manual_review_required");
   assert.equal(row.content_metadata.declared_license_label, "Creative Commons Atribución (CC BY)");
 });
 
@@ -96,7 +97,8 @@ test("keeps records with missing or non-commercial licence declarations pending 
     assert.ok(row);
     assert.equal(row.content_type, "documentary");
     assert.equal(row.content_metadata.rights_review_status, "manual_review_required");
-    assert.equal(row.content_metadata.commercial_reuse_permitted, false);\n    assert.equal(row.published, false);
+    assert.equal(row.content_metadata.commercial_reuse_permitted, false);
+    assert.equal(row.published, false);
     assert.equal(row.content_metadata.direct_playback_enabled, false);
   }
 });
