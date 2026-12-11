@@ -34,7 +34,7 @@ export type InternetArchiveCatalogRow = {
   poster_url: null;
   content_type: "documentary" | "short";
   content_metadata: Record<string, unknown>;
-  published: true;
+  published: false;
   status: "soon";
   requires_premium: false;
   audio_tracks: unknown[];
@@ -189,16 +189,16 @@ export function buildInternetArchiveCatalogRow(record: InternetArchiveRecord): I
       provider_id: identifier,
       declared_license_url: rawLicenseUrl || null,
       declared_license_label: recognizedLicense?.label || null,
-      rights_review_status: "manual_review_required",
+      rights_review_status: "manual_review_required",\n      rights_review_note: "Metadatos archivados para revisión interna. No publicar ni reproducir el contenido hasta contar con licencia comercial o autorización específica para esta copia y sus descripciones.",
       rights_review_note: "La ficha se importa solo como metadato. La licencia puede faltar o proceder de una declaración del uploader; no prueba titularidad ni derechos de música, imágenes, voces o restauraciones. Revisar la copia exacta y los derechos aplicables en Colombia antes de cualquier distribución comercial.",
       commercial_reuse_permitted: false,
       direct_playback_enabled: false,
-      catalog_availability: "source_pending",
+      catalog_availability: "rights_pending_internal",
       playback_mode: "official_external_page_only_pending_rights_review",
       runtime_seconds: runtimeSeconds,
       runtime_review_required: runtimeSeconds === null,
     },
-    published: true,
+    // Rights and metadata reuse must be cleared before public catalogue display.\n    published: false,
     status: "soon",
     requires_premium: false,
     audio_tracks: [],
