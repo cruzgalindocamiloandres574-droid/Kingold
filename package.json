@@ -19,6 +19,7 @@
     "test:premium-entitlement": "node --experimental-strip-types --test lib/premium-entitlement.test.ts",
     "test:premium-playback-readiness": "node --experimental-strip-types --test lib/premium-playback-readiness.test.ts",
     "test:librivox-import": "node --experimental-strip-types --test lib/librivox-import-response.test.ts",
+    "test:librivox-audiotracks": "node --experimental-strip-types --test lib/librivox-audiotracks.test.ts",
     "test:internet-archive-import": "node --experimental-strip-types --test lib/internet-archive-import.test.ts",
     "test:catalog-import-dedupe": "node --experimental-strip-types --test lib/catalog-import-dedupe.test.ts",
     "test:catalog-rights-visibility": "node --experimental-strip-types --test lib/catalog-rights-visibility.test.ts",
