@@ -660,7 +660,7 @@ async function runCatalogSync(request: NextRequest) {
           } catch {
             throw new Error("LibriVox audiotracks API devolvió JSON no válido.");
           }
-          const page = parseLibriVoxAudioTracks(payload, "es");
+          const page = parseLibriVoxAudioTracks(payload, "es", true);
           if (!page.tracks.length) {
             throw new Error("El proveedor no devolvió enlaces MP3 directos de Archive.org válidos para esta ficha.");
           }
