@@ -98,12 +98,12 @@ test("normalizes audio track metadata and bounds the number of player choices", 
     { url: "https://cdn.example/second.m4a", label: "Pista de audio", language: "und" },
   ]);
 
-  const many = Array.from({ length: 20 }, (_, index) => ({
+  const many = Array.from({ length: 130 }, (_, index) => ({
     url: `https://cdn.example/track-${index}.mp3`,
     label: `Track ${index}`,
     language: "en",
   }));
-  assert.equal(normalizeSafeAudioTracks(many).length, 12);
+  assert.equal(normalizeSafeAudioTracks(many).length, 120);
   assert.deepEqual(normalizeSafeAudioTracks(null), []);
 });
 
