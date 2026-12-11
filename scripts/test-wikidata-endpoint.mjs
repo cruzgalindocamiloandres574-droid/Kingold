@@ -34,10 +34,16 @@ assert.ok(Array.isArray(bindings), "WDQS response must contain results.bindings"
 assert.ok(bindings.length > 0, "WDQS must return Spanish-labelled film records");
 
 for (const binding of bindings) {
+  const filmUrl = new URL(binding?.film?.value || "https://invalid.example/");
+  assert.ok(
+    filmUrl.protocol === "http:" || filmUrl.protocol === "https:",
+    "each film must use HTTP(S)",
+  );
+  assert.equal(filmUrl.hostname, "www.wikidata.org");
   assert.match(
-    binding?.film?.value || "",
-    /^https?:\\/\\/www\\.wikidata\\.org\\/entity\\/Q[1-9][0-9]*$/i,
-    "each film must have a valid Wikidata entity URL",
+    filmUrl.pathname,
+    /^\\/entity\\/Q[1-9][0-9]*$/,
+    "each film must have a valid Wikidata entity path",
   );
   assert.ok(
     typeof binding?.filmLabel?.value === "string" && binding.filmLabel.value.trim(),
