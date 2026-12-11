@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createSessionClient } from "@/lib/supabase/server";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { isSameOriginWrite } from "@/lib/same-origin-write";
 import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/catalog-import-lock";
 import {
