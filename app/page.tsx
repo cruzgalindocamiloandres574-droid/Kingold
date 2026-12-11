@@ -781,7 +781,7 @@ export default function Home() {
                       </span>
                       <span className="posterPlay"><span>{film.externalEmbedUrl ? "▶" : film.readerUrl ? (film.contentType === "manga" ? "LEER" : "↗") : "▶"}</span></span>
                     </>
-                  ) : <span className="soonPill">{film.availability === "upcoming" ? (film.readerUrl ? "PRÓXIMAMENTE · VER FICHA ↗" : "PRÓXIMAMENTE") : "SIN REPRODUCCIÓN"}</span>}
+                  ) : <span className="soonPill">{film.availability === "upcoming" ? (film.readerUrl ? "PRÓXIMAMENTE · VER FICHA ↗" : "PRÓXIMAMENTE") : film.readerUrl ? "FICHA OFICIAL EXTERNA ↗" : "SIN REPRODUCCIÓN"}</span>}
                   <span className="posterBottom"><span className="posterGenre">{film.genre} <i>·</i> {film.year}</span><strong>{film.name}</strong><small>{film.seasonNumber && film.episodeNumber ? `T${film.seasonNumber} · E${film.episodeNumber} · ` : ""}{film.duration}{getAudioLanguageBadge(film)}</small></span>
                 </span>
                 <span className="filmCaption"><strong>{film.name}</strong><small>{film.year} <i>·</i> {film.genre} <i>·</i> {film.seasonNumber && film.episodeNumber ? `T${film.seasonNumber} E${film.episodeNumber} · ` : ""}{film.duration}</small></span>
@@ -801,7 +801,7 @@ export default function Home() {
           {catalogTotalPages > 1 && <div className="catalogPagination"><button disabled={catalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1,p-1))}>← ANTERIORES</button><span>PÁGINA {catalogPage} DE {catalogTotalPages}</span><button disabled={catalogPage >= catalogTotalPages} onClick={() => setCatalogPage((p) => Math.min(catalogTotalPages,p+1))}>SIGUIENTES →</button></div>}
           {catalogLoading && <div className="noResults" role="status"><strong>CARGANDO CATÁLOGO REAL…</strong><span>Consultando NOIR VAULT en Supabase.</span></div>}
           {visibleFilms.length === 0 && !catalogLoading && <div className="noResults"><strong>{query ? "No encontramos ese título." : "Esta sección está preparando su catálogo."}</strong><span>{query ? "Prueba con otro término de búsqueda." : "Publicaremos contenidos cuando la fuente, el permiso y el formato de reproducción o lectura estén verificados."}</span></div>}
-          <p className="catalogFootnote">Las películas, episodios y audios solo se activan cuando existe una fuente multimedia registrada. Manga y lecturas abren su lector autorizado. Las fichas sin fuente completa o permisos confirmados permanecen deshabilitadas.</p>
+          <p className="catalogFootnote">La reproducción dentro de NOIR se habilita solo cuando existe una fuente multimedia y los permisos están confirmados. Las fichas con enlace externo permiten consultar al proveedor; la escucha, lectura o reproducción ocurre fuera de NOIR hasta verificar la licencia y el archivo.</p>
         </div>
       </section>
 
@@ -972,10 +972,10 @@ export default function Home() {
                 </div>
               ) : (
                 <div className="readerStage">
-                  <span>{selected.status === "soon" ? (selected.availability === "upcoming" ? "NOIR / PRÓXIMO ESTRENO" : "NOIR / FUENTE PENDIENTE") : selected.contentType === "manga" ? "NOIR / LECTURA OFICIAL" : selected.contentType === "podcast" ? "NOIR / ESCUCHA OFICIAL" : selected.contentType === "audiobook" ? "NOIR / AUDIOLIBRO EXTERNO" : "NOIR / FUENTE EXTERNA"}</span>
-                  <strong>{selected.name}</strong><p>{selected.status === "soon" ? selected.synopsis + (selected.availability === "upcoming" ? " Este título todavía no está disponible para reproducirse." : " Todavía no tiene una fuente multimedia verificada.") : selected.synopsis}</p>
+                  <span>{selected.status === "soon" ? (selected.availability === "upcoming" ? "NOIR / PRÓXIMO ESTRENO" : selected.readerUrl ? "NOIR / FUENTE OFICIAL EXTERNA" : "NOIR / FUENTE PENDIENTE") : selected.contentType === "manga" ? "NOIR / LECTURA OFICIAL" : selected.contentType === "podcast" ? "NOIR / ESCUCHA OFICIAL" : selected.contentType === "audiobook" ? "NOIR / AUDIOLIBRO EXTERNO" : "NOIR / FUENTE EXTERNA"}</span>
+                  <strong>{selected.name}</strong><p>{selected.status === "soon" ? selected.synopsis + (selected.availability === "upcoming" ? " Este título todavía no está disponible para reproducirse." : selected.readerUrl ? (selected.contentType === "audiobook" ? " La ficha oficial está disponible en el proveedor externo. La escucha no se transmite dentro de NOIR mientras se verifican los derechos aplicables y la fuente de audio." : " La ficha o el lector oficial se abre en el proveedor externo; NOIR VAULT todavía no reproduce este contenido.") : " Todavía no tiene una fuente multimedia verificada.") : selected.synopsis}</p>
                   {hasProviderDeclaredLatinSpanish(selected.audioLanguages) && <small className="audioTrackNote">La ficha de la fuente declara opciones de español latino. La disponibilidad de esa pista debe comprobarse al abrir el proveedor; NOIR VAULT no controla su reproductor.</small>}
-                  <a href={selected.readerUrl} target="_blank" rel="noreferrer">{selected.status === "soon" ? "CONSULTAR FICHA Y ESTRENO ↗" : selected.contentType === "manga" ? "ABRIR MANGA PLUS ↗" : selected.contentType === "podcast" ? "ESCUCHAR EN NASA ↗" : selected.contentType === "audiobook" ? "VER FICHA DEL AUDIOLIBRO ↗" : "ABRIR FUENTE OFICIAL ↗"}</a>
+                  <a href={selected.readerUrl} target="_blank" rel="noreferrer">{selected.status === "soon" ? (selected.availability === "upcoming" ? "CONSULTAR FICHA Y ESTRENO ↗" : selected.readerUrl ? (selected.contentType === "audiobook" ? "ABRIR FICHA OFICIAL DEL AUDIOLIBRO ↗" : selected.contentType === "manga" ? "ABRIR LECTOR OFICIAL ↗" : "ABRIR FICHA OFICIAL ↗") : "CONSULTAR FUENTE ↗") : selected.contentType === "manga" ? "ABRIR MANGA PLUS ↗" : selected.contentType === "podcast" ? "ESCUCHAR EN NASA ↗" : selected.contentType === "audiobook" ? "VER FICHA DEL AUDIOLIBRO ↗" : "ABRIR FUENTE OFICIAL ↗"}</a>
                   {selected.subtitleDownloadUrl && (
                     <>
                       <small className="readerSubtitleNote">El vídeo oficial se descarga en MKV y aún no se reproduce dentro de NOIR. Los subtítulos en español están disponibles como archivo SRT.</small>
