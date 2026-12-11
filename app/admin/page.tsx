@@ -290,19 +290,42 @@ export default function AdminPage(){
  async function syncLibriVoxTracks(){
   if(!supabase||librivoxTrackBusy)return;
   setLibrivoxTrackBusy(true);
-  setMessage("Consultando LibriVox · pistas oficiales en español · lote de 5…");
+  setMessage("Preparando pistas oficiales de LibriVox en español · inicio automático de lotes de 5…");
+  let booksUpdated=0;
+  let tracksAdded=0;
+  let remaining=0;
+  let batches=0;
+  const failedTitles=new Set<string>();
   try{
-   const response=await fetch("/api/catalog/sync?source=librivox-tracks",{method:"POST"});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(data.error||data.detail||"No se pudieron preparar las pistas de audio.");
+   // One tap drains the pending queue in bounded batches. Each server request
+   // remains small enough for Vercel's function timeout and LibriVox rate limit.
+   for(let batch=0;batch<40;batch++){
+    setMessage("LibriVox · preparando lote "+(batch+1)+" de hasta 40… · "+booksUpdated+" audiolibro(s) guardados.");
+    const response=await fetch("/api/catalog/sync?source=librivox-tracks",{method:"POST"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||data.detail||"No se pudo guardar el siguiente lote de pistas.");
+    batches++;
+    booksUpdated+=Number(data.booksUpdated)||0;
+    tracksAdded+=Number(data.tracksAdded)||0;
+    remaining=Number(data.remainingSpanishBooksWithoutTracks)||0;
+    if(Array.isArray(data.failedBooks)){
+     for(const item of data.failedBooks)if(item&&typeof item.title==="string")failedTitles.add(item.title);
+    }
+    if(remaining===0||!(Number(data.booksUpdated)>0))break;
+    if(batch<39)await new Promise(resolve=>setTimeout(resolve,1000));
+   }
    await load();
-   const failed=Array.isArray(data.failedBooks)?data.failedBooks:[];
-   const detail=failed.length
-    ?" · No se pudieron preparar: "+failed.map((item:{title?:string})=>item.title||"ficha").join(", ")
+   const failures=failedTitles.size
+    ?" · Requieren revisión del proveedor: "+Array.from(failedTitles).join(", ")
     :"";
-   setMessage("LibriVox: "+(Number(data.booksUpdated)||0)+" audiolibro(s) preparados · "+(Number(data.tracksAdded)||0)+" pistas MP3 oficiales añadidas · "+(Number(data.remainingSpanishBooksWithoutTracks)||0)+" fichas en español pendientes."+detail+" Las pistas solo se muestran a la sesión administradora; la revisión de derechos sigue pendiente y no se activa la reproducción pública ni el español latino verificado.");
+   if(remaining===0){
+    setMessage("LibriVox: proceso terminado · "+booksUpdated+" audiolibro(s) preparados · "+tracksAdded+" pistas oficiales registradas · "+batches+" lote(s)."+failures+" Las pistas quedan solo en vista previa administrativa; no se habilita reproducción pública ni se certifica español latino.");
+   }else{
+    setMessage("LibriVox: "+booksUpdated+" audiolibro(s) preparados · "+tracksAdded+" pistas registradas · "+remaining+" pendientes tras "+batches+" lote(s)."+failures+" No se publicaron pistas ni se cambiaron los permisos de derechos.");
+   }
   }catch(error){
-   setMessage(error instanceof Error?error.message:"Error al consultar las pistas de LibriVox.");
+   await load().catch(()=>undefined);
+   setMessage("Importación de LibriVox detenida tras "+batches+" lote(s): "+booksUpdated+" audiolibro(s) preparados, "+tracksAdded+" pistas registradas y "+remaining+" pendientes. "+(error instanceof Error?error.message:"Error de conexión."));
   }finally{setLibrivoxTrackBusy(false)}
  }
  async function syncArchiveSection(section:"documentary"|"short"){
