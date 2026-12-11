@@ -23,6 +23,7 @@
     "test:catalog-rights-visibility": "node --experimental-strip-types --test lib/catalog-rights-visibility.test.ts",
     "test:wikidata-import": "node --experimental-strip-types --test lib/wikidata-import-response.test.ts",
     "test:wikidata-sparql": "node --experimental-strip-types --test lib/wikidata-sparql.test.ts",
+    "test:wikidata-endpoint": "node scripts/test-wikidata-endpoint.mjs",
     "test:commons-image-response": "node --experimental-strip-types --test lib/commons-image-response.test.ts",
     "test:wikidata-image-metadata": "node --experimental-strip-types --test lib/wikidata-image-metadata.test.ts",
     "test:wikidata-import-offset": "node --experimental-strip-types --test lib/wikidata-import-offset.test.ts",
