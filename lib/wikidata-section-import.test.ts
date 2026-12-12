@@ -12,6 +12,7 @@ test("builds bounded Spanish-label anime and manga queries", () => {
   assert.match(manga, /wd:Q8274/);
   assert.match(manga, /wd:Q21198342/);
   for (const query of [anime, manga]) {
+    assert.match(query, /SELECT DISTINCT/);
     assert.match(query, /LANG\(\?filmLabel\) = "es"/);
     assert.match(query, /schema:description/);
     assert.match(query, /ORDER BY \?film/);
