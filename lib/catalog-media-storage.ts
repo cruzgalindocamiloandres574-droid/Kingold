@@ -182,7 +182,8 @@ export function resolveTrustedTusUploadUrl(value: string, endpoint: string): str
     throw new Error("Storage devolvió una dirección de carga no válida.");
   }
 
-  const uploadPathPrefix = base.pathname.replace(/\\/$/, "") + "/";
+  const basePath = base.pathname.endsWith("/") ? base.pathname.slice(0, -1) : base.pathname;
+  const uploadPathPrefix = basePath + "/";
   if (
     target.origin !== base.origin
     || target.username
