@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   buildCatalogMediaObjectPath,
+  resolveTrustedTusUploadUrl,
   NOIR_MEDIA_MAX_FILE_SIZE,
   sanitizeCatalogMediaFileName,
   validateCatalogMediaFile,
@@ -38,8 +39,7 @@ test("creates storage paths confined to the uploader's catalog folder", () => {
   assert.equal(sanitizeCatalogMediaFileName("../../../audio ñandú.m4a"), "audio-nandu.m4a");
   assert.throws(() => buildCatalogMediaObjectPath("not-a-uuid", "film.mp4", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"));
 });
-test("resolves TUS upload URLs only within the trusted Storage endpoint", async () => {
-  const { resolveTrustedTusUploadUrl } = await import("./catalog-media-storage.ts");
+test("resolves TUS upload URLs only within the trusted Storage endpoint", () => {
   const endpoint = "https://project.storage.supabase.co/storage/v1/upload/resumable";
   assert.equal(
     resolveTrustedTusUploadUrl("/storage/v1/upload/resumable/session-123", endpoint),
