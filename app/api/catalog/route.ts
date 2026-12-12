@@ -4,6 +4,7 @@ import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
 import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
 import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibility";
+import { parseNoirStorageReference, signNoirStorageMedia } from "@/lib/supabase/noir-media-signing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,7 @@ const DIRECT_VIDEO_FILTER = [
   "fallback_video_url.ilike.%.mp4?%",
   "fallback_video_url.ilike.%.webm",
   "fallback_video_url.ilike.%.webm?%",
+  "and(content_metadata->>storage_media_type.eq.video,content_metadata->>storage_path.not.is.null)",
 ].join(",");
 const DIRECT_AUDIO_FILTER = [
   "audio_url.ilike.%.mp3",
@@ -40,11 +42,12 @@ const DIRECT_AUDIO_FILTER = [
   "audio_url.ilike.%.wav",
   "audio_url.ilike.%.wav?%",
   "has_playable_audio_track.eq.true",
+  "and(content_metadata->>storage_media_type.eq.audio,content_metadata->>storage_path.not.is.null)",
 ].join(",");
 const DIRECT_MEDIA_FILTER = [DIRECT_VIDEO_FILTER, DIRECT_AUDIO_FILTER].join(",");
 const PLAYABLE_MEDIA_FILTER = [DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(",");
 const METADATA_ONLY_VISIBILITY_FILTER =
-  "and(video_url.is.null,fallback_video_url.is.null,audio_url.is.null,has_playable_audio_track.eq.false,content_metadata->>external_embed_url.is.null)";
+  "and(video_url.is.null,fallback_video_url.is.null,audio_url.is.null,has_playable_audio_track.eq.false,content_metadata->>external_embed_url.is.null,content_metadata->>storage_path.is.null)";
 const VERIFIED_COMMERCIAL_MEDIA_FILTERS = ["license_url", "rights_evidence_url", "source_page_url"].map((evidenceKey) =>
   `and(content_metadata->>commercial_reuse_permitted.eq.true,content_metadata->>commercial_reuse_basis.not.is.null,content_metadata->>commercial_reuse_basis.neq.,content_metadata->>license_basis.not.is.null,content_metadata->>license_basis.neq.,content_metadata->>rights_review_note.is.null,content_metadata->>commercial_reuse_review_note.is.null,content_metadata->>${evidenceKey}.like.https://%)`,
 );
@@ -58,6 +61,24 @@ const PRIVATE_CATALOG_HEADERS = {
   "Cache-Control": "private, no-store",
   Vary: "Cookie",
 };
+
+
+
+async function attachSignedStorageMedia<T extends {
+  content_metadata: unknown;
+  video_url: string | null;
+  audio_url: string | null;
+}>(db: Awaited<ReturnType<typeof catalogClient>>, rows: T[]): Promise<T[]> {
+  return Promise.all(rows.map(async (row) => {
+    const reference = parseNoirStorageReference(row.content_metadata);
+    if (!reference) return row;
+    const signed = await signNoirStorageMedia(db, row.content_metadata);
+    if (!signed) return row;
+    return signed.kind === "video"
+      ? { ...row, video_url: signed.url }
+      : { ...row, audio_url: signed.url };
+  }));
+}
 
 async function catalogClient() {
   // Keep the request's Supabase session so database RLS can decide whether
@@ -124,8 +145,9 @@ export async function GET(request: NextRequest) {
         ? row.content_metadata as Record<string, unknown>
         : null;
       const safeEmbedUrl = getSafeExternalEmbedUrl(metadata?.external_embed_url);
-      const hasDirectVideo = Boolean(getSafeVideoUrl(row?.video_url) || getSafeVideoUrl(row?.fallback_video_url));
-      const hasDirectAudio = Boolean(getSafeAudioUrl(row?.audio_url) || hasSafeAudioTrack(row?.audio_tracks));
+      const storageReference = parseNoirStorageReference(metadata);
+      const hasDirectVideo = Boolean(getSafeVideoUrl(row?.video_url) || getSafeVideoUrl(row?.fallback_video_url) || storageReference?.kind === "video");
+      const hasDirectAudio = Boolean(getSafeAudioUrl(row?.audio_url) || hasSafeAudioTrack(row?.audio_tracks) || storageReference?.kind === "audio");
       const hasInternalMedia = Boolean(row && (hasDirectVideo || hasDirectAudio || safeEmbedUrl));
       const blockedByApplicationRights = Boolean(row && shouldHidePlayableMediaForNonAdmin({
         metadata,
@@ -133,18 +155,20 @@ export async function GET(request: NextRequest) {
         isAdmin: isCatalogAdmin,
       }));
       const visibleRow = blockedByApplicationRights ? null : row;
-      const hasExternalReader = Boolean(visibleRow?.reader_url && !hasInternalMedia);
+      const signedRows = visibleRow ? await attachSignedStorageMedia(db, [visibleRow]) : [];
+      const responseRow = signedRows[0] ?? null;
+      const hasExternalReader = Boolean(responseRow?.reader_url && !hasInternalMedia);
       return NextResponse.json({
-        results: visibleRow ? [visibleRow] : [],
-        total: visibleRow ? 1 : 0,
-        availableTotal: visibleRow?.status === "available" ? 1 : 0,
-        internalTotal: visibleRow && hasInternalMedia ? 1 : 0,
+        results: responseRow ? [responseRow] : [],
+        total: responseRow ? 1 : 0,
+        availableTotal: responseRow?.status === "available" ? 1 : 0,
+        internalTotal: responseRow && hasInternalMedia ? 1 : 0,
         externalTotal: hasExternalReader ? 1 : 0,
         upcomingTotal: 0,
         pendingTotal: 0,
         page: 1,
         pageSize: 1,
-        totalPages: visibleRow ? 1 : 0,
+        totalPages: responseRow ? 1 : 0,
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
     let query = db.from("movies")
@@ -285,7 +309,8 @@ export async function GET(request: NextRequest) {
               || getSafeVideoUrl(candidate.fallback_video_url)
               || getSafeAudioUrl(candidate.audio_url)
               || hasSafeAudioTrack(candidate.audio_tracks)
-              || getSafeExternalEmbedUrl(metadata?.external_embed_url),
+              || getSafeExternalEmbedUrl(metadata?.external_embed_url)
+              || Boolean(parseNoirStorageReference(metadata)),
           );
           return !shouldHidePlayableMediaForNonAdmin({
             metadata,
@@ -293,6 +318,7 @@ export async function GET(request: NextRequest) {
             isAdmin: false,
           });
         });
+      pageRows = await attachSignedStorageMedia(db, pageRows);
     }
     if (availableResult.error) throw availableResult.error;
     if (internalResult.error) throw internalResult.error;
