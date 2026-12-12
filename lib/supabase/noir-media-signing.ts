@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl } from "../safe-media-url.ts";
 
 export const NOIR_MEDIA_SIGNED_URL_TTL_SECONDS = 4 * 60 * 60;
 
