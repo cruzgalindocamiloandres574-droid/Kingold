@@ -618,7 +618,7 @@ BEGIN
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'public'
       AND tablename = 'movies'
-      AND policyname = 'Playable media requires explicit commercial rights for anon'
+      AND policyname = 'Catalog rights gate for anon'
       AND permissive = 'RESTRICTIVE'
   )
   INTO has_premium_rights_policy;
@@ -632,7 +632,7 @@ BEGIN
   FROM pg_policies
   WHERE schemaname = 'public'
     AND tablename = 'movies'
-    AND policyname = 'Playable media requires explicit commercial rights for anon';
+    AND policyname = 'Catalog rights gate for anon';
 
   IF position('rights_review_note' IN media_rights_policy_definition) = 0
     OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0
@@ -646,7 +646,7 @@ BEGIN
   FROM pg_policies
   WHERE schemaname = 'public'
     AND tablename = 'movies'
-    AND policyname = 'Playable media requires explicit commercial rights for members';
+    AND policyname = 'Catalog rights gate for authenticated';
 
   IF position('rights_review_note' IN media_rights_policy_definition) = 0
     OR position('commercial_reuse_review_note' IN media_rights_policy_definition) = 0 THEN
