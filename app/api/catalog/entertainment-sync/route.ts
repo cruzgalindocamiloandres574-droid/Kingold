@@ -66,8 +66,8 @@ export async function POST(request: NextRequest) {
   }
 
   const requested = request.nextUrl.searchParams.get("section");
-  if (requested !== "anime" && requested !== "manga" && requested !== "series" && requested !== "podcast") {
-    return NextResponse.json({ error: "La sección debe ser anime, manga, series o podcast." }, { status: 400 });
+  if (requested !== "anime" && requested !== "manga" && requested !== "series" && requested !== "podcast" && requested !== "concert") {
+    return NextResponse.json({ error: "La sección debe ser anime, manga, series, podcast o concert." }, { status: 400 });
   }
   const section: WikidataSection = requested;
   const source = "wikidata-" + section;
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
           wikidata_id: qid,
           title,
           synopsis: item.filmDescription?.value?.slice(0, 4000) || null,
-          genre: item.genres?.value?.slice(0, 120) || (section === "anime" ? "Anime" : section === "manga" ? "Manga" : section === "series" ? "Series" : "Podcast"),
+          genre: item.genres?.value?.slice(0, 120) || (section === "anime" ? "Anime" : section === "manga" ? "Manga" : section === "series" ? "Series" : section === "podcast" ? "Podcast" : "Concierto"),
           release_year: releaseDate ? Number(releaseDate.slice(0, 4)) || null : null,
           release_date: releaseDate,
           content_type: section,
