@@ -693,7 +693,7 @@ async function runCatalogSync(request: NextRequest) {
           let response = await fetchTracks();
           if (response.status === 429) {
             const retryAfterSeconds = parseLibriVoxRetryAfter(response.headers.get("retry-after"));
-            if (retryAfterSeconds <= 8) {
+            if (retryAfterSeconds <= 3) {
               // Drain the rate-limit response before waiting, then retry only once.
               await response.text().catch(() => "");
               await new Promise((resolve) => setTimeout(resolve, retryAfterSeconds * 1000));
