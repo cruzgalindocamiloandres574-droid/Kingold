@@ -1,8 +1,10 @@
-export type WikidataSection = "anime" | "manga";
+export type WikidataSection = "anime" | "manga" | "series" | "podcast";
 
 const SECTION_CLASSES: Record<WikidataSection, string[]> = {
   anime: ["Q1107", "Q63952888", "Q20650540"],
   manga: ["Q8274", "Q21198342"],
+  series: ["Q5398426", "Q581714"],
+  podcast: ["Q24634210"],
 };
 
 export function buildWikidataSectionQuery(
