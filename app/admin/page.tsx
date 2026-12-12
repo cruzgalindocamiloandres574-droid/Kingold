@@ -350,7 +350,7 @@ export default function AdminPage(){
  async function syncEntertainmentSection(section:"anime"|"manga"|"series"|"podcast"){
   if(!supabase||entertainmentSyncBusy)return;
   setEntertainmentSyncBusy(true);
-  const label=section==="anime"?"anime":"manga";
+  const label=section;
   setMessage("Consultando Wikidata CC0 · "+label+" · lote de 20…");
   try{
    const response=await fetch("/api/catalog/entertainment-sync?section="+encodeURIComponent(section),{method:"POST"});
