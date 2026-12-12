@@ -105,3 +105,26 @@ test("rejects titles without a supported direct media source", () => {
     video_url: "https://media.example/watch/title",
   }), false);
 });
+
+test("allows verified private Storage uploads as a playable Premium source", () => {
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    video_url: null,
+    content_metadata: {
+      ...eligible.content_metadata,
+      storage_bucket: "noir-media",
+      storage_path: "catalog/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb-film.mp4",
+      storage_media_type: "video",
+    },
+  }), true);
+  assert.equal(canMarkAdminContentPremium({
+    ...eligible,
+    video_url: null,
+    content_metadata: {
+      ...eligible.content_metadata,
+      storage_bucket: "noir-media",
+      storage_path: "../outside/movie.mp4",
+      storage_media_type: "video",
+    },
+  }), false);
+});
