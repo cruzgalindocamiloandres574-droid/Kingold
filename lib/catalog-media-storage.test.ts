@@ -38,3 +38,27 @@ test("creates storage paths confined to the uploader's catalog folder", () => {
   assert.equal(sanitizeCatalogMediaFileName("../../../audio ñandú.m4a"), "audio-nandu.m4a");
   assert.throws(() => buildCatalogMediaObjectPath("not-a-uuid", "film.mp4", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"));
 });
+test("resolves TUS upload URLs only within the trusted Storage endpoint", async () => {
+  const { resolveTrustedTusUploadUrl } = await import("./catalog-media-storage.ts");
+  const endpoint = "https://project.storage.supabase.co/storage/v1/upload/resumable";
+  assert.equal(
+    resolveTrustedTusUploadUrl("/storage/v1/upload/resumable/session-123", endpoint),
+    "https://project.storage.supabase.co/storage/v1/upload/resumable/session-123",
+  );
+  assert.equal(
+    resolveTrustedTusUploadUrl("https://project.storage.supabase.co/storage/v1/upload/resumable/session-456", endpoint),
+    "https://project.storage.supabase.co/storage/v1/upload/resumable/session-456",
+  );
+  assert.throws(
+    () => resolveTrustedTusUploadUrl("https://attacker.example/upload/session-123", endpoint),
+    /endpoint seguro/,
+  );
+  assert.throws(
+    () => resolveTrustedTusUploadUrl("https://project.storage.supabase.co/storage/v1/object/sign/noir-media/file", endpoint),
+    /endpoint seguro/,
+  );
+  assert.throws(
+    () => resolveTrustedTusUploadUrl("https://user:pass@project.storage.supabase.co/storage/v1/upload/resumable/session", endpoint),
+    /endpoint seguro/,
+  );
+});
