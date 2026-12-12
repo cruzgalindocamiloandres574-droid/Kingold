@@ -1,6 +1,6 @@
 import { getSafeAudioUrl } from "./safe-media-url.ts";
 
-export const LIBRIVOX_AUDIO_TRACK_BATCH_SIZE = 5;
+export const LIBRIVOX_AUDIO_TRACK_BATCH_SIZE = 3;
 export const LIBRIVOX_MAX_AUDIO_TRACKS_PER_BOOK = 120;
 
 export type LibriVoxAudioTrack = {
