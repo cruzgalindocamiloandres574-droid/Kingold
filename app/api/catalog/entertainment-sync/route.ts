@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
           wikidata_id: qid,
           title,
           synopsis: item.filmDescription?.value?.slice(0, 4000) || null,
-          genre: item.genres?.value?.slice(0, 120) || (section === "anime" ? "Anime" : "Manga"),
+          genre: item.genres?.value?.slice(0, 120) || (section === "anime" ? "Anime" : section === "manga" ? "Manga" : section === "series" ? "Series" : "Podcast"),
           release_year: releaseDate ? Number(releaseDate.slice(0, 4)) || null : null,
           release_date: releaseDate,
           content_type: section,
