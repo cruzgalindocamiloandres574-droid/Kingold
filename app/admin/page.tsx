@@ -18,7 +18,7 @@ const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_yea
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
 export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
- const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[librivoxTrackBusy,setLibrivoxTrackBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false),[mediaFile,setMediaFile]=useState<File|null>(null),[mediaUploadBusy,setMediaUploadBusy]=useState(false),[mediaUploadProgress,setMediaUploadProgress]=useState(0),[mediaObjectPath,setMediaObjectPath]=useState("");
+ const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[librivoxTrackBusy,setLibrivoxTrackBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false),[entertainmentSyncBusy,setEntertainmentSyncBusy]=useState(false),[mediaFile,setMediaFile]=useState<File|null>(null),[mediaUploadBusy,setMediaUploadBusy]=useState(false),[mediaUploadProgress,setMediaUploadProgress]=useState(0),[mediaObjectPath,setMediaObjectPath]=useState("");
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
  const [archivePendingCount,setArchivePendingCount]=useState(0);
  const [librivoxSpanishCount,setLibrivoxSpanishCount]=useState(0),[librivoxLatinCount,setLibrivoxLatinCount]=useState(0),[librivoxPlayableCount,setLibrivoxPlayableCount]=useState(0),[librivoxTracksPendingCount,setLibrivoxTracksPendingCount]=useState(0);
@@ -347,6 +347,27 @@ export default function AdminPage(){
    setMessage("Importación de LibriVox detenida tras "+batches+" lote(s): "+booksUpdated+" audiolibro(s) preparados, "+tracksAdded+" pistas registradas y "+remaining+" pendientes. "+(error instanceof Error?error.message:"Error de conexión."));
   }finally{setLibrivoxTrackBusy(false)}
  }
+ async function syncEntertainmentSection(section:"anime"|"manga"){
+  if(!supabase||entertainmentSyncBusy)return;
+  setEntertainmentSyncBusy(true);
+  const label=section==="anime"?"anime":"manga";
+  setMessage("Consultando Wikidata CC0 · "+label+" · lote de 20…");
+  try{
+   const response=await fetch("/api/catalog/entertainment-sync?section="+encodeURIComponent(section),{method:"POST"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok){
+    setMessage(data.error||"No se pudo importar el lote de "+label+".");
+    return;
+   }
+   await load();
+   setMessage(data.complete
+    ?"Importación de "+label+" completada · "+(Number(data.importedSoFar)||0).toLocaleString("es-CO")+" fichas metadata-only."
+    :"Wikidata · "+label+": "+(Number(data.fetchedThisBatch)||0)+" consultadas · "+(Number(data.importedThisBatch)||0)+" nuevas · "+(Number(data.importedSoFar)||0)+" acumuladas. Puedes continuar con el siguiente lote. No se importaron medios ni enlaces de reproducción.");
+  }catch{
+   setMessage("No se pudo conectar con Wikidata. El checkpoint se conserva para reintentar.");
+  }finally{setEntertainmentSyncBusy(false)}
+ }
+
  async function syncArchiveSection(section:"documentary"|"short"){
   if(!supabase||archiveSyncBusy)return;
   setArchiveSyncBusy(true);
@@ -426,7 +447,8 @@ export default function AdminPage(){
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2><p style={{opacity:.8}}>Fichas de Internet Archive importadas y pendientes de revisión: <strong>{archivePendingCount.toLocaleString("es-CO")}</strong>. Son metadatos internos, no archivos de vídeo reproducibles.</p>
-  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes incorporan fichas internas de Prelinger; no descargan vídeos. Se mantienen ocultas al público hasta verificar la licencia de la copia exacta y el permiso comercial para reutilizar también sus metadatos y descripciones. Series, anime, manga, podcasts y conciertos siguen pendientes de sus conectores.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DOCUMENTALES"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE CORTOMETRAJES"}</button></div>
+  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes incorporan fichas internas de Prelinger; no descargan vídeos. Se mantienen ocultas al público hasta verificar la licencia de la copia exacta y el permiso comercial para reutilizar también sus metadatos y descripciones. Anime y manga ya cuentan con importación de metadatos CC0 desde Wikidata. Series, podcasts y conciertos siguen pendientes de sus conectores.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DOCUMENTALES"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE CORTOMETRAJES"}</button></div>
+  <button className="btn" type="button" onClick={()=>void syncEntertainmentSection("anime")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE ANIME (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("manga")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE MANGA (20)"}</button>
   <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
