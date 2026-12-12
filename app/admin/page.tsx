@@ -220,35 +220,59 @@ export default function AdminPage(){
  async function syncCatalog(startOffset?:number,expectedOffset?:number){
   if(!supabase||movieSyncBusy)return;
   setMovieSyncBusy(true);
-  setMessage("Importando el siguiente lote de fichas de películas…");
+  const maxBatches=5;
+  let batches=0;
+  let fetched=0;
+  let imported=0;
+  let updated=0;
+  let importedSoFar=0;
+  let complete=false;
+  let failure="";
   try{
-   const recoveryQuery=startOffset!==undefined&&expectedOffset!==undefined
-    ? "?offset="+encodeURIComponent(String(startOffset))+"&expected_offset="+encodeURIComponent(String(expectedOffset))
-    : "";
-   const response=await fetch("/api/catalog/sync"+recoveryQuery,{method:"POST"});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok){
-    const nextOffset=data?.recovery?.nextOffset;
-    const blockedOffset=data?.recovery?.offset;
-    if(response.status===409&&data?.code==="stale-checkpoint"){
-     setWikidataRecoveryOffset(null);
-    }else if(response.status===409&&data?.code==="invalid-provider-page"&&Number.isSafeInteger(blockedOffset)&&blockedOffset>=0&&Number.isSafeInteger(nextOffset)&&nextOffset>blockedOffset){
-     setWikidataRecoveryOffset({blockedOffset,nextOffset});
+   // One press drains up to five ordinary 20-row pages. Recovery offsets are
+   // only applied to the first request; each later page uses the saved cursor.
+   for(let batch=0;batch<maxBatches;batch++){
+    setMessage("Wikidata · películas · lote "+(batch+1)+" de "+maxBatches+" · "+fetched+" fichas revisadas…");
+    const recoveryQuery=batch===0&&startOffset!==undefined&&expectedOffset!==undefined
+     ? "?offset="+encodeURIComponent(String(startOffset))+"&expected_offset="+encodeURIComponent(String(expectedOffset))
+     : "";
+    const response=await fetch("/api/catalog/sync"+recoveryQuery,{method:"POST"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+     const nextOffset=data?.recovery?.nextOffset;
+     const blockedOffset=data?.recovery?.offset;
+     if(response.status===409&&data?.code==="stale-checkpoint"){
+      setWikidataRecoveryOffset(null);
+     }else if(response.status===409&&data?.code==="invalid-provider-page"&&Number.isSafeInteger(blockedOffset)&&blockedOffset>=0&&Number.isSafeInteger(nextOffset)&&nextOffset>blockedOffset){
+      setWikidataRecoveryOffset({blockedOffset,nextOffset});
+     }
+     throw new Error(data.detail||data.error||"No se pudo iniciar la importación.");
     }
-    setMessage(data.error||"No se pudo iniciar la importación.");
-    return;
+    if(batch===0)setWikidataRecoveryOffset(null);
+    batches++;
+    imported+=Number(data.importedThisBatch)||0;
+    updated+=Number(data.updatedThisBatch)||0;
+    const total=Number(data.importedSoFar);
+    if(Number.isFinite(total))importedSoFar=total;
+    complete=Boolean(data.complete);
+    const pageSize=Math.max(0,(Number(data.nextOffset)||0)-(Number(data.offset)||0));
+    fetched+=pageSize;
+    if(complete||pageSize===0)break;
+    if(batch<maxBatches-1)await new Promise(resolve=>setTimeout(resolve,2000));
    }
-   setWikidataRecoveryOffset(null);
-   const successMessage=data.complete
-    ? `Importación completada: ${data.importedSoFar||0} fichas en catálogo.`
-    : `Lote procesado: ${data.importedThisBatch||0} nuevas${data.updatedThisBatch?` · ${data.updatedThisBatch} actualizadas`:""} · Total acumulado: ${data.importedSoFar||0} · Siguiente lote listo.`;
-   await load();
-   // load() refreshes the panel status; restore the import result afterward
-   // so users can see whether records were actually stored.
-   setMessage(successMessage);
-  }catch{
-   setMessage("No pudimos conectar con el importador. Comprueba la conexión e inténtalo de nuevo.");
-  }finally{setMovieSyncBusy(false)}
+  }catch(error){
+   failure=error instanceof Error?error.message:"Error de conexión con el catálogo.";
+  }finally{
+   try{await load()}catch{}
+   if(failure){
+    setMessage("Importación de películas detenida tras "+batches+" lote(s): "+fetched+" fichas revisadas, "+imported+" nuevas, "+updated+" actualizadas, "+importedSoFar.toLocaleString("es-CO")+" acumuladas. "+failure+" El cursor se conserva; puedes reintentar o revisar el salto solo si aparece una página inválida.");
+   }else if(complete){
+    setMessage("Importación de películas completada: "+importedSoFar.toLocaleString("es-CO")+" fichas Wikidata registradas. No se asignaron vídeos.");
+   }else{
+    setMessage("Wikidata · películas: "+fetched+" fichas revisadas en "+batches+" lotes · "+imported+" nuevas · "+updated+" actualizadas · "+importedSoFar.toLocaleString("es-CO")+" acumuladas. Pulsa de nuevo para continuar.");
+   }
+   setMovieSyncBusy(false);
+  }
  }
  async function syncAudiobooks(startOffset?:number,expectedOffset?:number){
   if(!supabase||audiobookSyncBusy)return;
@@ -475,7 +499,7 @@ export default function AdminPage(){
   <h2>Ampliar biblioteca</h2><p style={{opacity:.8}}>Fichas de Internet Archive importadas y pendientes de revisión: <strong>{archivePendingCount.toLocaleString("es-CO")}</strong>. Son metadatos internos, no archivos de vídeo reproducibles.</p>
   <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes incorporan fichas internas de Prelinger; no descargan vídeos. Se mantienen ocultas al público hasta verificar la licencia de la copia exacta y el permiso comercial para reutilizar también sus metadatos y descripciones. Anime, manga, series y podcasts ya cuentan con importación de metadatos CC0 desde Wikidata. La categoría adicional incorpora películas de concierto, no grabaciones de conciertos en general. Los vídeos y grabaciones no se importan ni se publican automáticamente.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DOCUMENTALES"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE CORTOMETRAJES"}</button></div>
   <button className="btn" type="button" onClick={()=>void syncEntertainmentSection("anime")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE ANIME (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("manga")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE MANGA (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("series")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE SERIES (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("podcast")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE PODCASTS (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("concert")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR PELÍCULAS DE CONCIERTO (20)"}</button>
-  <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTE LOTE DE CINE (20 FICHAS)"}</button>
+  <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTES 100 FICHAS DE CINE (5 LOTES)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
    <p style={{opacity:.8,fontSize:12}}>Wikidata devolvió una página no vacía sin registros válidos. El checkpoint se conservó. Puedes saltar únicamente ese lote de 20 resultados; el salto queda guardado antes del siguiente intento.</p>
    <button className="btn" type="button" onClick={()=>{const recovery=wikidataRecoveryOffset;if(recovery&&window.confirm("¿Saltar la página bloqueada de Wikidata y continuar desde el offset "+recovery.nextOffset+"? Los registros de esa página no se importarán."))void syncCatalog(recovery.nextOffset,recovery.blockedOffset)}} disabled={movieSyncBusy}>SALTAR LOTE BLOQUEADO DE WIKIDATA</button>
