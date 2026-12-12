@@ -22,7 +22,7 @@ export function buildWikidataSectionQuery(
 
   const classes = SECTION_CLASSES[section].map((qid) => `wd:${qid}`).join(" ");
   return `
-    SELECT ?film ?filmLabel ?filmDescription ?releaseDate ?genres
+    SELECT DISTINCT ?film ?filmLabel ?filmDescription ?releaseDate
     WHERE {
       VALUES ?kind { ${classes} }
       ?film wdt:P31 ?kind.
@@ -33,11 +33,6 @@ export function buildWikidataSectionQuery(
         FILTER(LANG(?filmDescription) = "es")
       }
       OPTIONAL { ?film wdt:P577 ?releaseDate. }
-      OPTIONAL {
-        ?film wdt:P136 ?genre.
-        ?genre rdfs:label ?genres.
-        FILTER(LANG(?genres) = "es")
-      }
     }
     ORDER BY ?film
     LIMIT ${batchSize} OFFSET ${offset}
