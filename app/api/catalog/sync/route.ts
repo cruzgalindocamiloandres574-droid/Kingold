@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
-import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, LIBRIVOX_PENDING_CATALOG_AVAILABILITY, parseLibriVoxBooks, parseLibriVoxOffsetOverride } from "@/lib/librivox-import-response";
+import { assertLibriVoxPageHasImportableEntries, formatLibriVoxHttpError, isCurrentLibriVoxCheckpoint, isValidLibriVoxRecoveryTarget, LIBRIVOX_IMPORT_BATCH_SIZE, LIBRIVOX_PENDING_CATALOG_STATUS, LIBRIVOX_PENDING_CATALOG_AVAILABILITY, parseLibriVoxBooks, parseLibriVoxOffsetOverride, parseLibriVoxRetryAfter } from "@/lib/librivox-import-response";
 import { LIBRIVOX_AUDIO_TRACK_BATCH_SIZE, parseLibriVoxAudioTracks } from "@/lib/librivox-audiotracks";
 import { filterNewLibriVoxRows, filterWikidataRowsWithoutTitleConflicts } from "@/lib/catalog-import-dedupe";
 import { parseWikidataBindings } from "@/lib/wikidata-import-response";
@@ -405,12 +405,42 @@ async function runCatalogSync(request: NextRequest) {
         offset: String(offset),
         sort_order: "asc",
       });
-      const response = await fetch("https://librivox.org/api/feed/audiobooks/?" + query.toString(), {
+      const apiUrl = "https://librivox.org/api/feed/audiobooks/?" + query.toString();
+      const fetchPage = () => fetch(apiUrl, {
         headers: { "User-Agent": "NOIRVAULT/7.0 audiobook catalog importer" },
         cache: "no-store",
         signal: AbortSignal.timeout(35000),
       });
+      let response = await fetchPage();
+      if (response.status === 429) {
+        const retryAfterSeconds = parseLibriVoxRetryAfter(response.headers.get("retry-after"));
+        if (retryAfterSeconds <= 8) {
+          // LibriVox is volunteer-run. Honour its rate-limit hint and make
+          // exactly one bounded retry without advancing the import cursor.
+          await new Promise((resolve) => setTimeout(resolve, retryAfterSeconds * 1000));
+          response = await fetchPage();
+        }
+      }
       const responseText = await response.text();
+      if (response.status === 429) {
+        const retryAfterSeconds = parseLibriVoxRetryAfter(response.headers.get("retry-after"));
+        console.warn("[catalog-sync:librivox] provider rate limited the request; checkpoint retained", {
+          offset,
+          retryAfterSeconds,
+        });
+        return NextResponse.json({
+          error: "LibriVox pidió espaciar las consultas. El cursor se conservó; vuelve a intentar después de la pausa indicada.",
+          detail: formatLibriVoxHttpError(response.status, responseText),
+          retryAfterSeconds,
+          offset,
+        }, {
+          status: 429,
+          headers: {
+            "Retry-After": String(retryAfterSeconds),
+            "Cache-Control": "no-store",
+          },
+        });
+      }
       if (!response.ok) {
         throw new Error(formatLibriVoxHttpError(response.status, responseText));
       }
