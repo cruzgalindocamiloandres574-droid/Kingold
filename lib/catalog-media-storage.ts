@@ -172,7 +172,7 @@ function authHeaders(publishableKey: string, accessToken: string): Record<string
   };
 }
 
-function resolveTrustedTusUploadUrl(value: string, endpoint: string): string {
+export function resolveTrustedTusUploadUrl(value: string, endpoint: string): string {
   let target: URL;
   let base: URL;
   try {
