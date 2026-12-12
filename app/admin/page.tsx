@@ -347,7 +347,7 @@ export default function AdminPage(){
    setMessage("Importación de LibriVox detenida tras "+batches+" lote(s): "+booksUpdated+" audiolibro(s) preparados, "+tracksAdded+" pistas registradas y "+remaining+" pendientes. "+(error instanceof Error?error.message:"Error de conexión."));
   }finally{setLibrivoxTrackBusy(false)}
  }
- async function syncEntertainmentSection(section:"anime"|"manga"|"series"|"podcast"){
+ async function syncEntertainmentSection(section:"anime"|"manga"|"series"|"podcast"|"concert"){
   if(!supabase||entertainmentSyncBusy)return;
   setEntertainmentSyncBusy(true);
   const label=section;
