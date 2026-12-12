@@ -344,7 +344,7 @@ export default function AdminPage(){
  async function syncLibriVoxTracks(){
   if(!supabase||librivoxTrackBusy)return;
   setLibrivoxTrackBusy(true);
-  setMessage("Preparando pistas oficiales de LibriVox en español · inicio automático de lotes de 5…");
+  setMessage("Preparando pistas oficiales de LibriVox en español · inicio automático de grupos de 3…");
   let booksUpdated=0;
   let tracksAdded=0;
   let remaining=0;
@@ -355,8 +355,17 @@ export default function AdminPage(){
    // remains small enough for Vercel's function timeout and LibriVox rate limit.
    for(let batch=0;batch<40;batch++){
     setMessage("LibriVox · preparando lote "+(batch+1)+" de hasta 40… · "+booksUpdated+" audiolibro(s) guardados.");
-    const response=await fetch("/api/catalog/sync?source=librivox-tracks",{method:"POST"});
-    const data=await response.json().catch(()=>({}));
+    let response=await fetch("/api/catalog/sync?source=librivox-tracks",{method:"POST"});
+    let data=await response.json().catch(()=>({}));
+    if(response.status===429){
+     const retryAfter=Number(data.retryAfterSeconds);
+     if(Number.isSafeInteger(retryAfter)&&retryAfter>0&&retryAfter<=20){
+      setMessage("LibriVox pidió una pausa de "+retryAfter+" segundos para sus pistas. Se conservará la ficha y se reintentará…");
+      await new Promise(resolve=>setTimeout(resolve,retryAfter*1000));
+      response=await fetch("/api/catalog/sync?source=librivox-tracks",{method:"POST"});
+      data=await response.json().catch(()=>({}));
+     }
+    }
     if(!response.ok)throw new Error(data.error||data.detail||"No se pudo guardar el siguiente lote de pistas.");
     batches++;
     booksUpdated+=Number(data.booksUpdated)||0;
@@ -366,7 +375,7 @@ export default function AdminPage(){
      for(const item of data.failedBooks)if(item&&typeof item.title==="string")failedTitles.add(item.title);
     }
     if(remaining===0||!(Number(data.booksUpdated)>0))break;
-    if(batch<39)await new Promise(resolve=>setTimeout(resolve,1000));
+    if(batch<39){setMessage("Esperando 4 segundos para respetar el límite de LibriVox…");await new Promise(resolve=>setTimeout(resolve,4000));}
    }
    await load();
    const failures=failedTitles.size
