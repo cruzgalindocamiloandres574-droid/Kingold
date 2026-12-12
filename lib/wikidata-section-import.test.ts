@@ -18,7 +18,7 @@ test("builds bounded Spanish-label queries for anime, manga, series, podcasts, a
   assert.match(series, /wd:Q581714/);
   assert.match(podcast, /wd:Q24634210/);
   assert.match(concert, /wdt:P136 wd:Q430525/);
-  assert.match(concert, /FILTER\\(LANG\\(\\?filmLabel\\) = "es"\\)/);
+  assert.ok(concert.includes('FILTER(LANG(?filmLabel) = "es")'));
   assert.doesNotMatch(concert, /wdt:P31/);
   for (const query of [anime, manga, series, podcast, concert]) {
     assert.match(query, /SELECT DISTINCT/);
