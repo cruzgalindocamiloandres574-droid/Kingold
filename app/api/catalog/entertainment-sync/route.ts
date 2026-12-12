@@ -36,8 +36,10 @@ async function fetchSectionPage(query: string): Promise<Response> {
         const check = await response.clone().json().catch(() => null) as
           | { results?: { bindings?: unknown[] } }
           | null;
-        if (Array.isArray(check?.results?.bindings) && check.results.bindings.length > 0) return response;
-        lastError = new Error("Wikidata devolvió una página vacía; se probará la fuente alternativa.");
+        // An empty, valid SPARQL page is the normal end-of-catalog signal
+        // when the total number of records is an exact multiple of BATCH_SIZE.
+        if (Array.isArray(check?.results?.bindings)) return response;
+        lastError = new Error("Wikidata devolvió una respuesta SPARQL inválida; se probará la fuente alternativa.");
         continue;
       }
       const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 140);
@@ -116,7 +118,28 @@ export async function POST(request: NextRequest) {
       const response = await fetchSectionPage(buildWikidataSectionQuery(section, offset, BATCH_SIZE));
       const parsed = parseWikidataBindings(await response.json());
       if (parsed.fetchedCount === 0) {
-        throw new Error("Wikidata devolvió una página vacía. El cursor se conservó para reintentar.");
+        // No more results: persist completion instead of returning a 502.
+        // This is essential when the final non-empty page contained exactly 20 rows.
+        const importedSoFar = Number(state.total_imported) || 0;
+        const completed = await db.from("catalog_import_state").update({
+          completed: true,
+          total_imported: importedSoFar,
+          updated_at: new Date().toISOString(),
+        })
+          .eq("source", source).eq("next_offset", offset).eq("completed", false)
+          .eq("updated_at", lockUntil).select("source").maybeSingle();
+        if (completed.error) throw completed.error;
+        if (!completed.data) throw new Error("El checkpoint cambió al cerrar la importación; actualiza el panel.");
+        checkpointCommitted = true;
+        return NextResponse.json({
+          section,
+          fetchedThisBatch: 0,
+          importedThisBatch: 0,
+          importedSoFar,
+          nextOffset: offset,
+          complete: true,
+          playback: "Solo metadatos; no se importaron archivos ni enlaces de reproducción.",
+        });
       }
 
       const qids = parsed.bindings.map((item) => item.film.value.split("/").pop() || "");
