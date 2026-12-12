@@ -1417,4 +1417,99 @@ $wikidata_upsert$;
 ROLLBACK;
 SQL
 
+
+# Private NOIR Storage migrations must create a non-public, bounded bucket and
+# explicit upload/delete/read policies. The RLS read gate must be present, and
+# movie-table rights policies must classify a storage_path as playable media.
+psql "$test_database_url" -v ON_ERROR_STOP=1 <<'SQL'
+DO $private_storage_contract$
+DECLARE
+  bucket_is_private boolean;
+  bucket_file_limit bigint;
+  bucket_mime_types text[];
+  storage_rls_enabled boolean;
+  has_admin_upload_policy boolean;
+  has_admin_delete_policy boolean;
+  has_rights_gated_read_policy boolean;
+  anon_rights_gate_has_storage_path boolean;
+  member_rights_gate_has_storage_path boolean;
+BEGIN
+  SELECT public = false, file_size_limit, allowed_mime_types
+  INTO bucket_is_private, bucket_file_limit, bucket_mime_types
+  FROM storage.buckets
+  WHERE id = 'noir-media';
+
+  IF bucket_is_private IS DISTINCT FROM true
+    OR bucket_file_limit IS DISTINCT FROM 52428800
+    OR NOT ('video/mp4' = ANY(bucket_mime_types))
+    OR NOT ('audio/mpeg' = ANY(bucket_mime_types)) THEN
+    RAISE EXCEPTION 'NOIR media bucket must be private, format-limited and capped at 50 MiB';
+  END IF;
+
+  SELECT c.relrowsecurity
+  INTO storage_rls_enabled
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'storage' AND c.relname = 'objects';
+
+  IF storage_rls_enabled IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'storage.objects RLS must remain enabled';
+  END IF;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'NOIR admin upload private media'
+      AND cmd = 'INSERT'
+      AND roles @> ARRAY['authenticated']::name[]
+  ) INTO has_admin_upload_policy;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'NOIR admin delete private media'
+      AND cmd = 'DELETE'
+      AND roles @> ARRAY['authenticated']::name[]
+  ) INTO has_admin_delete_policy;
+
+  SELECT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'storage'
+      AND tablename = 'objects'
+      AND policyname = 'NOIR private media playback access'
+      AND cmd = 'SELECT'
+      AND roles @> ARRAY['anon']::name[]
+      AND roles @> ARRAY['authenticated']::name[]
+  ) INTO has_rights_gated_read_policy;
+
+  IF has_admin_upload_policy IS DISTINCT FROM true
+    OR has_admin_delete_policy IS DISTINCT FROM true
+    OR has_rights_gated_read_policy IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'NOIR Storage upload, deletion and rights-gated read policies are incomplete';
+  END IF;
+
+  SELECT qual LIKE '%storage_path%'
+  INTO anon_rights_gate_has_storage_path
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Catalog rights gate for anon';
+
+  SELECT qual LIKE '%storage_path%'
+  INTO member_rights_gate_has_storage_path
+  FROM pg_policies
+  WHERE schemaname = 'public'
+    AND tablename = 'movies'
+    AND policyname = 'Catalog rights gate for authenticated';
+
+  IF anon_rights_gate_has_storage_path IS DISTINCT FROM true
+    OR member_rights_gate_has_storage_path IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Movie table RLS must treat private Storage paths as playable media requiring verified rights';
+  END IF;
+END;
+$private_storage_contract$;
+SQL
+
 echo "Complete migration chain, service-role least privilege, licence evidence, posters and RLS behavior tests passed."
