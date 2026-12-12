@@ -119,6 +119,23 @@ export function assertLibriVoxPageHasImportableEntries(
   }
 }
 
+export function parseLibriVoxRetryAfter(value: string | null, now = Date.now()): number {
+  if (typeof value !== "string" || !value.trim()) return 5;
+  const raw = value.trim();
+  const seconds = Number(raw);
+  const requested = Number.isFinite(seconds)
+    ? Math.max(0, Math.ceil(seconds))
+    : (() => {
+        const timestamp = Date.parse(raw);
+        return Number.isFinite(timestamp)
+          ? Math.max(0, Math.ceil((timestamp - now) / 1000))
+          : 5;
+      })();
+  // Avoid unbounded server sleeps. Longer requests are returned to the admin
+  // client as a retry-after hint while the catalog cursor remains unchanged.
+  return Math.min(3600, requested);
+}
+
 export function formatLibriVoxHttpError(status: number, responseText: string): string {
   const detail = responseText
     .replace(/[\u0000-\u001f\u007f]/g, " ")
