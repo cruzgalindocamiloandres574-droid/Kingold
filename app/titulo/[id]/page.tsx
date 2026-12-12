@@ -10,6 +10,7 @@ import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { shouldHidePremiumContent } from "@/lib/premium-entitlement";
 import { isPublicProductionContext } from "@/lib/robots-policy";
+import { parseNoirStorageReference, signNoirStorageMedia } from "@/lib/supabase/noir-media-signing";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -101,7 +102,7 @@ async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
     .maybeSingle();
   if (error) throw new Error("No se pudo consultar la ficha del catálogo.", { cause: error });
 
-  const movie = data ?? null;
+  const movie = (data ?? null) as CatalogMovie | null;
   let hasPremiumAccess = isAdmin;
   if (movie?.requires_premium && !isAdmin && user && !authError) {
     hasPremiumAccess = await hasPremiumEntitlementForUser(user.id);
@@ -119,6 +120,11 @@ async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
   ) {
     return null;
   }
+  if (movie) {
+    const signed = await signNoirStorageMedia(supabase, movie.content_metadata);
+    if (signed?.kind === "video") return { ...movie, video_url: signed.url };
+    if (signed?.kind === "audio") return { ...movie, audio_url: signed.url };
+  }
   return movie;
 }
 
@@ -133,7 +139,8 @@ function hasPlayableMedia(movie: CatalogMovie) {
       || getSafeVideoUrl(movie.fallback_video_url)
       || getSafeAudioUrl(movie.audio_url)
       || validAudioTrack
-      || getSafeExternalEmbedUrl(metadata.external_embed_url),
+      || getSafeExternalEmbedUrl(metadata.external_embed_url)
+      || Boolean(parseNoirStorageReference(metadata)),
   );
 }
 
