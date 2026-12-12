@@ -526,7 +526,7 @@ export default function AdminPage(){
  </section>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Meta por sección</h2>
-  <p style={{opacity:.8}}>Objetivo de 10.000 registros publicados por categoría. El avance refleja los datos guardados en Supabase, no cifras estimadas.</p>
+  <p style={{opacity:.8}}>Objetivo de 10.000 fichas de catálogo por sección. El contador refleja metadatos guardados en Supabase; no significa que los archivos estén cargados ni que la reproducción esté habilitada.</p>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:14}}>
    {sectionCounts.map((section)=> <div key={section.value} style={{padding:13,border:"1px solid #39332a",borderRadius:8}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"baseline"}}><strong>{section.label}</strong><small>{section.count.toLocaleString("es-CO")} / 10.000</small></div>
