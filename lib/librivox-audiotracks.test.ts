@@ -115,5 +115,5 @@ test("keeps audiobook chapter lists within the player limit", () => {
 test("rejects malformed response envelopes and exposes the small import batch", () => {
   assert.throws(() => parseLibriVoxAudioTracks(null), /sections/);
   assert.throws(() => parseLibriVoxAudioTracks({ sections: "not-an-array" }), /sections/);
-  assert.equal(LIBRIVOX_AUDIO_TRACK_BATCH_SIZE, 5);
+  assert.equal(LIBRIVOX_AUDIO_TRACK_BATCH_SIZE, 3);
 });
