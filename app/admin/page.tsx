@@ -255,7 +255,9 @@ export default function AdminPage(){
     const total=Number(data.importedSoFar);
     if(Number.isFinite(total))importedSoFar=total;
     complete=Boolean(data.complete);
-    const pageSize=Math.max(0,(Number(data.nextOffset)||0)-(Number(data.offset)||0));
+    const currentOffset=Number(data.offset);
+    const nextOffset=Number(data.nextOffset);
+    const pageSize=Number.isSafeInteger(currentOffset)&&Number.isSafeInteger(nextOffset)?Math.max(0,nextOffset-currentOffset):0;
     fetched+=pageSize;
     if(complete||pageSize===0)break;
     if(batch<maxBatches-1)await new Promise(resolve=>setTimeout(resolve,2000));
