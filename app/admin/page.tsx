@@ -293,8 +293,17 @@ export default function AdminPage(){
     const recoveryQuery=batch===0&&startOffset!==undefined&&expectedOffset!==undefined
      ? "&offset="+encodeURIComponent(String(startOffset))+"&expected_offset="+encodeURIComponent(String(expectedOffset))
      : "";
-    const response=await fetch("/api/catalog/sync?source=librivox"+recoveryQuery,{method:"POST"});
-    const data=await response.json().catch(()=>({}));
+    let response=await fetch("/api/catalog/sync?source=librivox"+recoveryQuery,{method:"POST"});
+    let data=await response.json().catch(()=>({}));
+    if(response.status===429){
+     const retryAfter=Number(data.retryAfterSeconds);
+     if(Number.isSafeInteger(retryAfter)&&retryAfter>0&&retryAfter<=20){
+      setMessage("LibriVox pidió una pausa de "+retryAfter+" segundos. Se conservará el lote y se reintentará automáticamente…");
+      await new Promise(resolve=>setTimeout(resolve,retryAfter*1000));
+      response=await fetch("/api/catalog/sync?source=librivox"+recoveryQuery,{method:"POST"});
+      data=await response.json().catch(()=>({}));
+     }
+    }
     if(!response.ok){
      const nextOffset=data?.recovery?.nextOffset;
      const blockedOffset=data?.recovery?.offset;
@@ -313,8 +322,8 @@ export default function AdminPage(){
     complete=Boolean(data.complete);
     if(complete||!Number(data.fetchedThisBatch))break;
     if(batch<maxBatches-1){
-     setMessage("Esperando 3 segundos para respetar el límite de consultas de LibriVox…");
-     await new Promise(resolve=>setTimeout(resolve,3000));
+     setMessage("Esperando 4 segundos para respetar el límite de consultas de LibriVox…");
+     await new Promise(resolve=>setTimeout(resolve,4000));
     }
    }
   }catch(error){
