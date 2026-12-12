@@ -2,6 +2,7 @@ import { getSafeExternalEmbedUrl } from "./safe-external-embed.ts";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "./safe-media-url.ts";
 import { hasSafePremiumPlayback } from "./premium-playback-readiness.ts";
 import { hasSafePublicHttpsEvidenceUrls } from "./safe-rights-evidence-url.ts";
+import { parseNoirStorageReference } from "./supabase/noir-media-signing.ts";
 
 export type AdminPremiumCandidate = {
   published: boolean;
@@ -33,7 +34,8 @@ export function canMarkAdminContentPremium(movie: AdminPremiumCandidate): boolea
     || getSafeVideoUrl(movie.fallback_video_url)
     || getSafeAudioUrl(movie.audio_url)
     || getSafeExternalEmbedUrl(metadata.external_embed_url)
-    || hasSafeAudioTrack(movie.audio_tracks),
+    || hasSafeAudioTrack(movie.audio_tracks)
+    || Boolean(parseNoirStorageReference(metadata)),
   );
 
   return movie.published
