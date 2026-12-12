@@ -1,5 +1,6 @@
 import { getSafeExternalEmbedUrl } from "./safe-external-embed.ts";
 import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url.ts";
+import { parseNoirStorageReference } from "./supabase/noir-media-signing.ts";
 
 type PremiumMediaCandidate = {
   video_url?: unknown;
@@ -43,5 +44,8 @@ export function hasSafePremiumPlayback(candidate: PremiumMediaCandidate): boolea
 
   const metadata = candidate.content_metadata;
   if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
-  return Boolean(getSafeExternalEmbedUrl((metadata as Record<string, unknown>).external_embed_url));
+  return Boolean(
+    getSafeExternalEmbedUrl((metadata as Record<string, unknown>).external_embed_url)
+      || parseNoirStorageReference(metadata),
+  );
 }
