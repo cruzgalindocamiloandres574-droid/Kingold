@@ -681,7 +681,8 @@ async function runCatalogSync(request: NextRequest) {
           }
 
           const query = new URLSearchParams({ project_id: providerId, format: "json" });
-          const response = await fetch("https://librivox.org/api/feed/audiotracks?" + query.toString(), {
+          const tracksUrl = "https://librivox.org/api/feed/audiotracks?" + query.toString();
+          const fetchTracks = () => fetch(tracksUrl, {
             headers: {
               "User-Agent": "NOIRVAULT/7.0 admin-only LibriVox chapter metadata importer",
               "Accept": "application/json",
@@ -689,7 +690,39 @@ async function runCatalogSync(request: NextRequest) {
             cache: "no-store",
             signal: AbortSignal.timeout(9000),
           });
+          let response = await fetchTracks();
+          if (response.status === 429) {
+            const retryAfterSeconds = parseLibriVoxRetryAfter(response.headers.get("retry-after"));
+            if (retryAfterSeconds <= 8) {
+              // Drain the rate-limit response before waiting, then retry only once.
+              await response.text().catch(() => "");
+              await new Promise((resolve) => setTimeout(resolve, retryAfterSeconds * 1000));
+              response = await fetchTracks();
+            }
+          }
           const responseText = await response.text();
+          if (response.status === 429) {
+            const retryAfterSeconds = parseLibriVoxRetryAfter(response.headers.get("retry-after"));
+            console.warn("[catalog-sync:librivox-tracks] provider rate limited a chapter lookup", {
+              bookId: providerId,
+              retryAfterSeconds,
+            });
+            return NextResponse.json({
+              error: "LibriVox pidió espaciar la preparación de pistas. No se avanzó esta ficha; vuelve a intentar en aproximadamente " + retryAfterSeconds + " segundos.",
+              detail: formatLibriVoxHttpError(response.status, responseText),
+              retryAfterSeconds,
+              booksUpdated,
+              tracksAdded,
+              remainingSpanishBooksWithoutTracks: Math.max(0, pendingBooks.length - booksUpdated),
+              failedBooks,
+            }, {
+              status: 429,
+              headers: {
+                "Retry-After": String(retryAfterSeconds),
+                "Cache-Control": "no-store",
+              },
+            });
+          }
           if (!response.ok) throw new Error(formatLibriVoxHttpError(response.status, responseText));
 
           let payload: unknown;
@@ -739,7 +772,8 @@ async function runCatalogSync(request: NextRequest) {
         // LibriVox asks API users to space requests to reduce load on its
         // volunteer-run infrastructure.
         if (index < batch.length - 1) {
-          await new Promise((resolve) => setTimeout(resolve, 900));
+          // LibriVox asks third-party clients to space requests by several seconds.
+          await new Promise((resolve) => setTimeout(resolve, 4000));
         }
       }
 
