@@ -7,16 +7,18 @@ import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { isSafePublicHttpsEvidenceUrl } from "@/lib/safe-rights-evidence-url";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { canMarkAdminContentPremium } from "@/lib/admin-premium-eligibility";
+import { buildCatalogMediaObjectPath, NOIR_MEDIA_BUCKET, uploadCatalogMediaResumable, validateCatalogMediaFile } from "@/lib/catalog-media-storage";
+import { parseNoirStorageReference } from "@/lib/supabase/noir-media-signing";
 type Movie={id:string;title:string;synopsis:string|null;genre:string|null;release_year:number|null;status:string;published:boolean;content_type:string;requires_premium:boolean;content_metadata:Record<string,unknown>|null;video_url:string|null;fallback_video_url:string|null;audio_url:string|null;audio_tracks:unknown};
 function canMarkPremium(movie:Movie):boolean{
  return canMarkAdminContentPremium(movie);
 }
 const PAGE_SIZE=50;
-const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false};
+const empty={title:"",content_type:"movie",synopsis:"",genre:"Drama",release_year:"2026",duration:"",art:"bunny",video_url:"",audio_url:"",reader_url:"",external_embed_url:"",rights_evidence_url:"",commercial_reuse_basis_text:"",commercial_reuse_permitted:false,season_number:"",episode_number:"",season_count:"",episode_count:"",chapter_count:"",creator:"",license:"",credit:"",status:"soon",published:true,requires_premium:false,audio_tracks_json:"[]",subtitle_tracks_json:"[]",audio_languages_text:"",has_latin_spanish:false,storage_bucket:"",storage_path:"",storage_media_type:"",storage_file_name:""};
 const sectionTargets=[{value:"movie",label:"Películas"},{value:"series",label:"Series"},{value:"anime",label:"Anime"},{value:"manga",label:"Manga"},{value:"podcast",label:"Podcasts"},{value:"documentary",label:"Documentales"},{value:"audiobook",label:"Audiolibros"},{value:"concert",label:"Conciertos"},{value:"short",label:"Cortometrajes"}];
 export default function AdminPage(){
  const [supabase]=useState(()=>{const u=process.env.NEXT_PUBLIC_SUPABASE_URL,k=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;return u&&k?createBrowserClient(u,k):null});
- const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[librivoxTrackBusy,setLibrivoxTrackBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false);
+ const [allowed,setAllowed]=useState<boolean|null>(null),[movies,setMovies]=useState<Movie[]>([]),[form,setForm]=useState(empty),[message,setMessage]=useState("Cargando panel…"),[busy,setBusy]=useState(false),[movieSyncBusy,setMovieSyncBusy]=useState(false),[audiobookSyncBusy,setAudiobookSyncBusy]=useState(false),[librivoxTrackBusy,setLibrivoxTrackBusy]=useState(false),[archiveSyncBusy,setArchiveSyncBusy]=useState(false),[mediaFile,setMediaFile]=useState<File|null>(null),[mediaUploadBusy,setMediaUploadBusy]=useState(false),[mediaUploadProgress,setMediaUploadProgress]=useState(0),[mediaObjectPath,setMediaObjectPath]=useState("");
  const [sectionCounts,setSectionCounts]=useState(sectionTargets.map((section)=>({...section,count:0})));
  const [archivePendingCount,setArchivePendingCount]=useState(0);
  const [librivoxSpanishCount,setLibrivoxSpanishCount]=useState(0),[librivoxLatinCount,setLibrivoxLatinCount]=useState(0),[librivoxPlayableCount,setLibrivoxPlayableCount]=useState(0);
@@ -103,6 +105,10 @@ export default function AdminPage(){
    return;
   }
 
+  const storageFieldsPresent=Boolean(form.storage_bucket||form.storage_path||form.storage_media_type||form.storage_file_name);
+  const uploadedMedia=storageFieldsPresent?parseNoirStorageReference({storage_bucket:form.storage_bucket,storage_path:form.storage_path,storage_media_type:form.storage_media_type}):null;
+  if(storageFieldsPresent&&!uploadedMedia){setMessage("El archivo privado no tiene una referencia válida. Vuelve a subirlo desde este panel.");return}
+
   setBusy(true);
   setMessage("Guardando…");
   const base:Record<string,unknown>={...form};
@@ -113,6 +119,10 @@ export default function AdminPage(){
   delete base.rights_evidence_url;
   delete base.commercial_reuse_permitted;
   delete base.commercial_reuse_basis_text;
+  delete base.storage_bucket;
+  delete base.storage_path;
+  delete base.storage_media_type;
+  delete base.storage_file_name;
 
   const playableAudioTracks=Array.isArray(audioTracks)?audioTracks.filter((track:unknown)=>{
    if(!track||typeof track!=="object"||!("url" in track)||typeof track.url!=="string")return false;
@@ -121,7 +131,7 @@ export default function AdminPage(){
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
   const embedUrl=form.external_embed_url.trim();
   const safeEmbedUrl=getSafeExternalEmbedUrl(embedUrl);
-  const hasInternalMediaSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||safeEmbedUrl||hasPlayableAudioTrack);
+  const hasInternalMediaSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||safeEmbedUrl||hasPlayableAudioTrack||uploadedMedia);
   if(form.requires_premium&&(
    !form.published||
    form.status!=="available"||
@@ -138,6 +148,12 @@ export default function AdminPage(){
   const contentMetadata:Record<string,unknown>={};
   if(embedUrl)contentMetadata.external_embed_url=embedUrl;
   if(rightsEvidenceUrl)contentMetadata.rights_evidence_url=rightsEvidenceUrl;
+  if(uploadedMedia){
+   contentMetadata.storage_bucket=uploadedMedia.bucket;
+   contentMetadata.storage_path=uploadedMedia.path;
+   contentMetadata.storage_media_type=uploadedMedia.kind;
+   contentMetadata.storage_file_name=form.storage_file_name.trim()||null;
+  }
   if(form.commercial_reuse_permitted){
    contentMetadata.commercial_reuse_permitted=true;
    contentMetadata.rights_checked_on=new Date().toISOString().slice(0,10);
@@ -148,7 +164,7 @@ export default function AdminPage(){
 
   }
 
-  const hasSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||form.reader_url||safeEmbedUrl||hasPlayableAudioTrack);
+  const hasSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||form.reader_url||safeEmbedUrl||hasPlayableAudioTrack||uploadedMedia);
   const savedStatus=form.status==="available"&&!hasSource?"soon":form.status;
   // Keep the catalogue's Upcoming vs Source Pending filters in sync with the
   // editor's single "En preparación" state. An unverified source is pending,
@@ -177,7 +193,10 @@ export default function AdminPage(){
   setBusy(false);
   if(error){setMessage(error.message);return}
   setForm(empty);
-  setMessage(form.commercial_reuse_permitted
+  setMediaFile(null);
+  setMediaObjectPath("");
+  setMediaUploadProgress(0);
+  setMessage(uploadedMedia?"Archivo subido y vinculado a la ficha. La reproducción pública sigue sujeta a la verificación de derechos.":form.commercial_reuse_permitted
    ? "Contenido guardado. La revisión de derechos y su evidencia quedaron registradas."
    : savedStatus==="soon"&&form.status==="available"
     ? "Contenido guardado como en preparación: falta registrar una fuente multimedia o lectora."
@@ -355,6 +374,53 @@ export default function AdminPage(){
    setMessage("No se pudo conectar con Internet Archive. El cursor no se avanzó.");
   }finally{setArchiveSyncBusy(false)}
  }
+
+ async function uploadSelectedMedia(){
+  if(!supabase||!mediaFile||mediaUploadBusy)return;
+  const validation=validateCatalogMediaFile(mediaFile);
+  if(!validation.ok){setMessage(validation.error);return}
+  setMediaUploadBusy(true);
+  setMediaUploadProgress(0);
+  setMessage("Comprobando la sesión y preparando la carga privada…");
+  try{
+   const {data:{user},error:userError}=await supabase.auth.getUser();
+   if(userError||!user){setMessage("Tu sesión expiró. Inicia sesión otra vez para subir archivos.");return}
+   const {data:profile,error:profileError}=await supabase.from("profiles").select("role").eq("id",user.id).maybeSingle();
+   if(profileError||profile?.role!=="admin"){setMessage("Solo una cuenta administradora puede subir medios.");return}
+   const {data:{session}}=await supabase.auth.getSession();
+   if(!session?.access_token){setMessage("No se encontró una sesión válida para Storage. Vuelve a iniciar sesión.");return}
+
+   const pendingKey="noir-vault:pending-media:"+user.id;
+   let objectPath=mediaObjectPath;
+   if(!objectPath){
+    try{
+     const saved=JSON.parse(window.localStorage.getItem(pendingKey)||"null") as {name?:string;size?:number;lastModified?:number;path?:string}|null;
+     if(saved&&saved.name===mediaFile.name&&saved.size===mediaFile.size&&saved.lastModified===mediaFile.lastModified&&typeof saved.path==="string")objectPath=saved.path;
+    }catch{}
+    if(!objectPath){
+     objectPath=buildCatalogMediaObjectPath(user.id,mediaFile.name,crypto.randomUUID());
+     try{window.localStorage.setItem(pendingKey,JSON.stringify({name:mediaFile.name,size:mediaFile.size,lastModified:mediaFile.lastModified,path:objectPath}))}catch{}
+    }
+    setMediaObjectPath(objectPath);
+   }
+
+   setMessage("Subiendo a la biblioteca privada…");
+   await uploadCatalogMediaResumable({
+    supabaseUrl:process.env.NEXT_PUBLIC_SUPABASE_URL||"",
+    publishableKey:process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY||"",
+    accessToken:session.access_token,
+    bucket:NOIR_MEDIA_BUCKET,
+    objectPath,
+    file:mediaFile,
+    onProgress:(progress)=>setMediaUploadProgress(progress.percentage),
+   });
+   setForm(current=>({...current,storage_bucket:NOIR_MEDIA_BUCKET,storage_path:objectPath,storage_media_type:validation.kind,storage_file_name:mediaFile.name}));
+   try{window.localStorage.removeItem(pendingKey)}catch{}
+   setMessage("Carga completada. El archivo quedó en Storage privado; guárdalo junto con la ficha y su evidencia de derechos.");
+  }catch(error){
+   setMessage("No se pudo terminar la carga: "+(error instanceof Error?error.message:"Error de conexión. Selecciona el mismo archivo para reanudarla."));
+  }finally{setMediaUploadBusy(false)}
+ }
  async function remove(id:string){if(!supabase||!window.confirm("¿Eliminar esta película del catálogo?"))return;const {error}=await supabase.from("movies").delete().eq("id",id);if(error){setMessage(error.message);return}setMessage("Película eliminada.");await load()}
  if(allowed===false)return <main className="section"><Link href="/">← NOIR VAULT</Link><h1>Administración</h1><p>{message}</p><a className="btn" href="/login">INICIAR SESIÓN</a></main>;
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
@@ -386,7 +452,7 @@ export default function AdminPage(){
    </div>)}
   </div>
  </section>
- <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}><h2>Agregar contenido</h2><form onSubmit={save} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
+ <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}><h2>Agregar contenido</h2><div style={{padding:14,border:"1px solid #39332a",borderRadius:8,marginBottom:16}}><h3 style={{margin:"0 0 8px",color:"#c7a675"}}>SUBIR ARCHIVO MULTIMEDIA</h3><p style={{opacity:.8,fontSize:13}}>MP4, WebM, MP3, M4A, M4B, OGG, OPUS o WAV · máximo 50 MB por archivo. La carga usa bloques reanudables y queda privada hasta vincularla a una ficha con derechos verificados.</p><input type="file" accept="video/mp4,video/webm,audio/mpeg,audio/mp4,audio/ogg,audio/opus,audio/wav,audio/x-wav,.m4b" disabled={mediaUploadBusy} onChange={e=>{const file=e.target.files?.[0]||null;setMediaFile(file);setMediaObjectPath("");setMediaUploadProgress(0);setForm(current=>({...current,storage_bucket:"",storage_path:"",storage_media_type:"",storage_file_name:""}));if(file){const check=validateCatalogMediaFile(file);setMessage(check.ok?"Archivo seleccionado: "+file.name:"Archivo no admitido: "+check.error)}}}/><div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap",marginTop:10}}><button className="btn" type="button" disabled={!mediaFile||mediaUploadBusy} onClick={()=>void uploadSelectedMedia()}>{mediaUploadBusy?"SUBIENDO "+mediaUploadProgress+"%":"SUBIR ARCHIVO A NOIR VAULT"}</button>{mediaUploadBusy&&<span style={{fontSize:13}}>{mediaUploadProgress}%</span>}</div>{form.storage_path&&<p style={{marginTop:10,fontSize:12,color:"#9db98a"}}>Archivo privado adjunto: {form.storage_file_name}. Se guardará con la ficha al pulsar GUARDAR CONTENIDO.</p>}{mediaFile&&<p style={{marginTop:8,fontSize:12,opacity:.7}}>Seleccionado: {mediaFile.name} · {(mediaFile.size/1024/1024).toFixed(1)} MB. Si la conexión se interrumpe, vuelve a seleccionar el mismo archivo y pulsa subir para reanudar desde el último bloque confirmado.</p>}<small style={{display:"block",marginTop:8,opacity:.65}}>El plan gratuito de Storage tiene una cuota total limitada; 50 MB es el máximo por archivo, no el espacio total del catálogo.</small></div><form onSubmit={save} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:12}}>
  <input required placeholder="Título" value={form.title} onChange={e=>setForm({...form,title:e.target.value})}/>
  <select value={form.content_type} onChange={e=>setForm({...form,content_type:e.target.value})}><option value="movie">Película</option><option value="series">Serie / episodio</option><option value="anime">Anime / episodio</option><option value="manga">Manga</option><option value="podcast">Podcast</option><option value="documentary">Documental</option><option value="audiobook">Audiolibro</option><option value="concert">Concierto</option><option value="short">Cortometraje</option></select>
  <input placeholder="Género" value={form.genre} onChange={e=>setForm({...form,genre:e.target.value})}/><input placeholder="Año" type="number" value={form.release_year} onChange={e=>setForm({...form,release_year:e.target.value})}/><input placeholder="Duración" value={form.duration} onChange={e=>setForm({...form,duration:e.target.value})}/><input placeholder="Arte / clase visual" value={form.art} onChange={e=>setForm({...form,art:e.target.value})}/><input placeholder="URL de vídeo / episodio autorizado" type="url" value={form.video_url} onChange={e=>setForm({...form,video_url:e.target.value})}/>
