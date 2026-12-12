@@ -10,6 +10,7 @@ import {
   LIBRIVOX_PENDING_CATALOG_AVAILABILITY,
   parseLibriVoxBooks,
   parseLibriVoxOffsetOverride,
+  parseLibriVoxRetryAfter,
 } from "./librivox-import-response.ts";
 
 test("uses a conservative batch size below the provider maximum", () => {
@@ -115,6 +116,16 @@ test("rejects malformed, negative, decimal, scientific and unsafe LibriVox offse
       reason: "invalid-offset",
     });
   }
+});
+
+test("parses numeric and HTTP-date Retry-After headers safely", () => {
+  const now = Date.parse("Sat, 12 Dec 2026 18:00:00 GMT");
+  assert.equal(parseLibriVoxRetryAfter("7", now), 7);
+  assert.equal(parseLibriVoxRetryAfter("0", now), 0);
+  assert.equal(parseLibriVoxRetryAfter("Sat, 12 Dec 2026 18:00:09 GMT", now), 9);
+  assert.equal(parseLibriVoxRetryAfter(null, now), 5);
+  assert.equal(parseLibriVoxRetryAfter("invalid", now), 5);
+  assert.equal(parseLibriVoxRetryAfter("7200", now), 3600);
 });
 
 test("formats provider errors without control characters and caps diagnostic detail", () => {
