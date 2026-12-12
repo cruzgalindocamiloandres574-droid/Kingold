@@ -136,6 +136,9 @@ jobs:
       - name: Test bounded Spanish Wikidata film query
         run: npm run test:wikidata-sparql
 
+      - name: Test bounded Wikidata anime and manga queries
+        run: npm run test:wikidata-section-import
+
       - name: Smoke test the live Wikidata v2 endpoint
         run: npm run test:wikidata-endpoint
 
