@@ -19,6 +19,8 @@ async function fetchSectionPage(query: string): Promise<Response> {
     { url: FALLBACK_ENDPOINT, timeout: "8s", ms: 11_000 },
   ];
   let lastError: Error | null = null;
+  let validEmptyResponses = 0;
+  let lastValidEmptyResponse: Response | null = null;
   for (const endpoint of endpoints) {
     try {
       const response = await fetch(endpoint.url + "?timeout=" + endpoint.timeout, {
@@ -36,9 +38,15 @@ async function fetchSectionPage(query: string): Promise<Response> {
         const check = await response.clone().json().catch(() => null) as
           | { results?: { bindings?: unknown[] } }
           | null;
-        // An empty, valid SPARQL page is the normal end-of-catalog signal
-        // when the total number of records is an exact multiple of BATCH_SIZE.
-        if (Array.isArray(check?.results?.bindings)) return response;
+        if (Array.isArray(check?.results?.bindings)) {
+          if (check.results.bindings.length > 0) return response;
+          // Only treat a page as terminal after both independent endpoints
+          // agree that this offset has no more results.
+          validEmptyResponses += 1;
+          lastValidEmptyResponse = response;
+          lastError = new Error("Wikidata devolvió una página vacía; se comprobará con la fuente alternativa.");
+          continue;
+        }
         lastError = new Error("Wikidata devolvió una respuesta SPARQL inválida; se probará la fuente alternativa.");
         continue;
       }
@@ -48,6 +56,9 @@ async function fetchSectionPage(query: string): Promise<Response> {
     } catch (error) {
       lastError = error instanceof Error ? error : new Error("Error de conexión con Wikidata.");
     }
+  }
+  if (validEmptyResponses === endpoints.length && lastValidEmptyResponse) {
+    return lastValidEmptyResponse;
   }
   throw lastError || new Error("Las fuentes de Wikidata no están disponibles.");
 }
@@ -118,9 +129,12 @@ export async function POST(request: NextRequest) {
       const response = await fetchSectionPage(buildWikidataSectionQuery(section, offset, BATCH_SIZE));
       const parsed = parseWikidataBindings(await response.json());
       if (parsed.fetchedCount === 0) {
-        // No more results: persist completion instead of returning a 502.
-        // This is essential when the final non-empty page contained exactly 20 rows.
-        const importedSoFar = Number(state.total_imported) || 0;
+        // Both Wikidata endpoints returned a valid empty page at this offset:
+        // the catalogue is exhausted, including exact multiples of 20.
+        const count = await db.from("movies").select("id", { count: "exact", head: true })
+          .contains("content_metadata", { catalog_provider: source });
+        if (count.error) throw count.error;
+        const importedSoFar = count.count || 0;
         const completed = await db.from("catalog_import_state").update({
           completed: true,
           total_imported: importedSoFar,
