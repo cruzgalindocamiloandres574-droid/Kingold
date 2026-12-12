@@ -54,4 +54,40 @@ for (const binding of bindings) {
   );
 }
 
-console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records.`)
+const concertQuery = `
+  SELECT ?film ?filmLabel
+  WHERE {
+    ?film wdt:P136 wd:Q430525.
+    ?film rdfs:label ?filmLabel.
+    FILTER(LANG(?filmLabel) = "es")
+  }
+  ORDER BY ?film
+  LIMIT 20 OFFSET 0
+`;
+
+const concertResponse = await fetch(endpoint, {
+  method: "POST",
+  headers: {
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Accept": "application/sparql-results+json",
+    "User-Agent": "NOIRVAULT-CI/7.0 (concert film query smoke test)",
+  },
+  body: new URLSearchParams({ query: concertQuery }),
+  signal: AbortSignal.timeout(28_000),
+});
+if (!concertResponse.ok) {
+  const detail = (await concertResponse.text()).slice(0, 240);
+  throw new Error(`WDQS v2 concert film query returned HTTP ${concertResponse.status}: ${detail}`);
+}
+const concertPayload = await concertResponse.json();
+const concertBindings = concertPayload?.results?.bindings;
+assert.ok(Array.isArray(concertBindings), "concert film query must return results.bindings");
+assert.ok(concertBindings.length > 0, "WDQS must return Spanish-labelled concert film records");
+for (const binding of concertBindings) {
+  const filmUrl = new URL(binding?.film?.value || "https://invalid.example/");
+  assert.equal(filmUrl.hostname, "www.wikidata.org");
+  assert.match(filmUrl.pathname, /^\/entity\/Q[1-9][0-9]*$/);
+  assert.ok(typeof binding?.filmLabel?.value === "string" && binding.filmLabel.value.trim());
+}
+
+console.log(`WDQS v2 smoke test passed: ${bindings.length} Spanish-labelled film records and ${concertBindings.length} concert film records.`)
