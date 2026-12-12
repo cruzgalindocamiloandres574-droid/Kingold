@@ -312,7 +312,7 @@ export default function AdminPage(){
      }else if(response.status===409&&Number.isSafeInteger(blockedOffset)&&blockedOffset>=0&&Number.isSafeInteger(nextOffset)&&nextOffset>blockedOffset){
       setLibrivoxRecoveryOffset({blockedOffset,nextOffset});
      }
-     throw new Error(data.detail||data.error||"No se pudo importar LibriVox.");
+     throw new Error(data.error||data.detail||"No se pudo importar LibriVox.");
     }
     if(batch===0)setLibrivoxRecoveryOffset(null);
     batches++;
