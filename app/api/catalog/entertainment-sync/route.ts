@@ -66,8 +66,8 @@ export async function POST(request: NextRequest) {
   }
 
   const requested = request.nextUrl.searchParams.get("section");
-  if (requested !== "anime" && requested !== "manga") {
-    return NextResponse.json({ error: "La sección debe ser anime o manga." }, { status: 400 });
+  if (requested !== "anime" && requested !== "manga" && requested !== "series" && requested !== "podcast") {
+    return NextResponse.json({ error: "La sección debe ser anime, manga, series o podcast." }, { status: 400 });
   }
   const section: WikidataSection = requested;
   const source = "wikidata-" + section;
