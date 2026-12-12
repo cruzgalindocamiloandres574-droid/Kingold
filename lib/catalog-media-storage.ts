@@ -172,6 +172,31 @@ function authHeaders(publishableKey: string, accessToken: string): Record<string
   };
 }
 
+function resolveTrustedTusUploadUrl(value: string, endpoint: string): string {
+  let target: URL;
+  let base: URL;
+  try {
+    base = new URL(endpoint);
+    target = new URL(value, base);
+  } catch {
+    throw new Error("Storage devolvió una dirección de carga no válida.");
+  }
+
+  const uploadPathPrefix = base.pathname.replace(/\\/$/, "") + "/";
+  if (
+    target.origin !== base.origin
+    || target.username
+    || target.password
+    || target.hash
+    || !target.pathname.startsWith(uploadPathPrefix)
+    || target.pathname.length <= uploadPathPrefix.length
+  ) {
+    throw new Error("Storage devolvió una dirección de carga fuera del endpoint seguro.");
+  }
+
+  return target.toString();
+}
+
 function getResumeKey(objectPath: string): string {
   return "noir-vault:tus:" + objectPath;
 }
@@ -229,7 +254,7 @@ export async function uploadCatalogMediaResumable(options: TusUploadOptions): Pr
 
   if (uploadUrl) {
     try {
-      uploadUrl = new URL(uploadUrl, endpoint).toString();
+      uploadUrl = resolveTrustedTusUploadUrl(uploadUrl, endpoint);
       await getTusOffset(uploadUrl, headers, file.size);
     } catch {
       clearResumeUrl(objectPath);
@@ -254,7 +279,7 @@ export async function uploadCatalogMediaResumable(options: TusUploadOptions): Pr
     }
     const location = created.getHeader("Location");
     if (!location) throw new Error("Storage no devolvió la dirección de la carga.");
-    uploadUrl = new URL(location, endpoint).toString();
+    uploadUrl = resolveTrustedTusUploadUrl(location, endpoint);
     saveResumeUrl(objectPath, uploadUrl);
   }
 
