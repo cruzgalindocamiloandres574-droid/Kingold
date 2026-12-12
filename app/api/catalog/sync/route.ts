@@ -429,7 +429,7 @@ async function runCatalogSync(request: NextRequest) {
           retryAfterSeconds,
         });
         return NextResponse.json({
-          error: "LibriVox pidió espaciar las consultas. El cursor se conservó; vuelve a intentar después de la pausa indicada.",
+          error: "LibriVox pidió espaciar las consultas. El cursor se conservó; vuelve a intentar en aproximadamente " + retryAfterSeconds + " segundos.",
           detail: formatLibriVoxHttpError(response.status, responseText),
           retryAfterSeconds,
           offset,
