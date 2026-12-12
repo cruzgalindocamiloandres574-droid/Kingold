@@ -22,7 +22,7 @@ const CONTENT_LABELS: Record<string, string> = {
   podcast: "Podcasts",
   documentary: "Documentales",
   audiobook: "Audiolibros",
-  concert: "Conciertos",
+  concert: "Películas de concierto",
   short: "Cortometrajes",
 };
 
