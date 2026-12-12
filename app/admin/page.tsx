@@ -350,22 +350,48 @@ export default function AdminPage(){
  async function syncEntertainmentSection(section:"anime"|"manga"|"series"|"podcast"|"concert"){
   if(!supabase||entertainmentSyncBusy)return;
   setEntertainmentSyncBusy(true);
-  const label=section;
-  setMessage("Consultando Wikidata CC0 · "+label+" · lote de 20…");
+  const labels:Record<typeof section,string>={anime:"anime",manga:"manga",series:"series",podcast:"podcasts",concert:"películas de concierto"};
+  const label=labels[section];
+  let batches=0;
+  let fetched=0;
+  let imported=0;
+  let importedSoFar=0;
+  let complete=false;
+  let failure="";
   try{
-   const response=await fetch("/api/catalog/entertainment-sync?section="+encodeURIComponent(section),{method:"POST"});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok){
-    setMessage(data.error||"No se pudo importar el lote de "+label+".");
-    return;
+   // One tap processes up to ten bounded 20-record requests. Each request
+   // remains isolated under the serverless timeout and respects Wikidata pacing.
+   for(let batch=0;batch<10;batch++){
+    setMessage("Wikidata CC0 · "+label+" · lote "+(batch+1)+" de hasta 10 · "+fetched+" fichas revisadas…");
+    const response=await fetch("/api/catalog/entertainment-sync?section="+encodeURIComponent(section),{method:"POST"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+     const detail=typeof data.detail==="string"&&data.detail.trim()?": "+data.detail:"";
+     throw new Error((data.error||"No se pudo importar el lote de "+label)+detail);
+    }
+    batches++;
+    const fetchedThisBatch=Number(data.fetchedThisBatch)||0;
+    fetched+=fetchedThisBatch;
+    imported+=Number(data.importedThisBatch)||0;
+    const total=Number(data.importedSoFar);
+    if(Number.isFinite(total))importedSoFar=total;
+    complete=Boolean(data.complete);
+    if(complete||fetchedThisBatch===0)break;
+    if(batch<9)await new Promise(resolve=>setTimeout(resolve,2000));
    }
-   await load();
-   setMessage(data.complete
-    ?"Importación de "+label+" completada · "+(Number(data.importedSoFar)||0).toLocaleString("es-CO")+" fichas metadata-only."
-    :"Wikidata · "+label+": "+(Number(data.fetchedThisBatch)||0)+" consultadas · "+(Number(data.importedThisBatch)||0)+" nuevas · "+(Number(data.importedSoFar)||0)+" acumuladas. Puedes continuar con el siguiente lote. No se importaron medios ni enlaces de reproducción.");
-  }catch{
-   setMessage("No se pudo conectar con Wikidata. El checkpoint se conserva para reintentar.");
-  }finally{setEntertainmentSyncBusy(false)}
+  }catch(error){
+   failure=error instanceof Error?error.message:"Error de conexión con Wikidata.";
+  }finally{
+   try{await load()}catch{}
+   if(failure){
+    setMessage("Importación de "+label+" detenida tras "+batches+" lote(s): "+fetched+" fichas revisadas, "+imported+" nuevas, "+importedSoFar+" acumuladas. "+failure+" Puedes reintentar; el checkpoint evita repetir las fichas ya guardadas.");
+   }else if(complete){
+    setMessage("Importación de "+label+" completada: "+importedSoFar.toLocaleString("es-CO")+" fichas de metadatos. No se importaron archivos ni se habilitó reproducción.");
+   }else{
+    setMessage("Wikidata · "+label+": "+fetched+" fichas revisadas en "+batches+" lotes · "+imported+" nuevas · "+importedSoFar.toLocaleString("es-CO")+" acumuladas. Pulsa de nuevo para continuar. Los medios siguen sin importarse.");
+   }
+   setEntertainmentSyncBusy(false);
+  }
  }
 
  async function syncArchiveSection(section:"documentary"|"short"){
