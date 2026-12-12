@@ -41,12 +41,12 @@ const CONTENT_TYPES: { value: ContentType; label: string; eyebrow: string; descr
   { value: "podcast", label: "Podcasts", eyebrow: "05 / PODCAST", description: "Conversaciones, cultura, ficción sonora y audio." },
   { value: "documentary", label: "Documentales", eyebrow: "06 / DOCS", description: "Historias reales, ciencia, cultura y naturaleza." },
   { value: "audiobook", label: "Audiolibros", eyebrow: "07 / BOOKS", description: "Literatura narrada y libros en audio." },
-  { value: "concert", label: "Conciertos", eyebrow: "08 / LIVE", description: "Música en directo y sesiones especiales." },
+  { value: "concert", label: "Películas de concierto", eyebrow: "08 / LIVE", description: "Películas y documentales que registran actuaciones musicales." },
   { value: "short", label: "Cortometrajes", eyebrow: "09 / SHORTS", description: "Piezas breves, experimentales y de autor." },
 ];
 const CONTENT_LABELS: Record<ContentType, string> = {
   movie: "Películas", series: "Series", anime: "Anime", manga: "Manga", podcast: "Podcasts",
-  documentary: "Documentales", audiobook: "Audiolibros", concert: "Conciertos", short: "Cortometrajes",
+  documentary: "Documentales", audiobook: "Audiolibros", concert: "Películas de concierto", short: "Cortometrajes",
 };
 
 
