@@ -124,6 +124,12 @@ jobs:
       - name: Test player surface availability
         run: npm run test:player-surface
 
+      - name: Test private media upload validation
+        run: npm run test:catalog-media-storage
+
+      - name: Test private media signing references
+        run: npm run test:noir-media-signing
+
       - name: Test malformed Wikidata import responses
         run: npm run test:wikidata-import
 
