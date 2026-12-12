@@ -56,6 +56,36 @@ STABLE
 AS $function$
   SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid;
 $function$;
+
+-- Supabase Storage is provided by the hosted platform. The disposable CI
+-- PostgreSQL instance models its minimal catalogue and helper contract so
+-- Storage migrations can be executed and validated in the full SQL chain.
+CREATE SCHEMA storage;
+GRANT USAGE ON SCHEMA storage TO anon, authenticated, service_role;
+CREATE TABLE storage.buckets (
+  id text PRIMARY KEY,
+  name text NOT NULL,
+  public boolean NOT NULL DEFAULT false,
+  file_size_limit bigint,
+  allowed_mime_types text[]
+);
+CREATE TABLE storage.objects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  bucket_id text NOT NULL,
+  name text NOT NULL
+);
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+CREATE FUNCTION storage.foldername(object_name text)
+RETURNS text[]
+LANGUAGE sql
+IMMUTABLE
+AS $storage_folder$
+  SELECT CASE
+    WHEN array_length(parts, 1) <= 1 THEN ARRAY[]::text[]
+    ELSE parts[1:array_length(parts, 1) - 1]
+  END
+  FROM (SELECT string_to_array(trim(both '/' from object_name), '/') AS parts) path_parts;
+$storage_folder$;
 SQL
 
 # This matches the lexical order used by the Supabase migration runner,
