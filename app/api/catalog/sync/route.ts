@@ -40,6 +40,8 @@ async function fetchWikidataResponse(sparql: string): Promise<Response> {
   ] as const;
 
   let lastError: unknown = null;
+  let validEmptyResponses = 0;
+  let lastValidEmptyResponse: Response | null = null;
   for (let index = 0; index < endpoints.length; index += 1) {
     const endpoint = endpoints[index];
     let response: Response;
@@ -68,23 +70,26 @@ async function fetchWikidataResponse(sparql: string): Promise<Response> {
     }
 
     if (response.ok) {
-      if (index === 0) {
-        const probe = await response.clone().json().catch(() => null) as
-          | { results?: { bindings?: unknown[] } }
-          | null;
-        const isValidEmptyPage = Array.isArray(probe?.results?.bindings) && probe.results.bindings.length === 0;
-        if (isValidEmptyPage) {
-          lastError = new Error("Wikidata v2 devolvió una página SPARQL vacía.");
-          console.warn("[catalog-sync:wikidata] primary endpoint returned a valid empty page; trying legacy fallback", {
+      const probe = await response.clone().json().catch(() => null) as
+        | { results?: { bindings?: unknown[] } }
+        | null;
+      if (Array.isArray(probe?.results?.bindings)) {
+        if (probe.results.bindings.length === 0) {
+          validEmptyResponses += 1;
+          lastValidEmptyResponse = response;
+          lastError = new Error("Wikidata " + endpoint.name + " devolvió una página SPARQL vacía.");
+          console.warn("[catalog-sync:wikidata] endpoint returned a valid empty page; checking the independent fallback", {
             endpoint: endpoint.name,
           });
           continue;
         }
+        if (index > 0) {
+          console.warn("[catalog-sync:wikidata] legacy fallback succeeded", { endpoint: endpoint.name });
+        }
+        return response;
       }
-      if (index > 0) {
-        console.warn("[catalog-sync:wikidata] legacy fallback succeeded", { endpoint: endpoint.name });
-      }
-      return response;
+      lastError = new Error("Wikidata " + endpoint.name + " devolvió una respuesta SPARQL inválida.");
+      continue;
     }
 
     const responseDetail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 180);
@@ -102,6 +107,9 @@ async function fetchWikidataResponse(sparql: string): Promise<Response> {
     throw failure;
   }
 
+  if (validEmptyResponses === endpoints.length && lastValidEmptyResponse) {
+    return lastValidEmptyResponse;
+  }
   throw lastError instanceof Error ? lastError : new Error("Wikidata endpoints are temporarily unavailable.");
 }
 
@@ -876,12 +884,43 @@ async function runCatalogSync(request: NextRequest) {
     // legacy endpoint for this response; keep the cursor unchanged and surface
     // a retryable error instead of marking the import complete prematurely.
     if (wikidataPage.fetchedCount === 0) {
-      console.error("[catalog-sync:wikidata] provider returned an empty page; checkpoint remains retryable", { offset });
+      // Both independent Wikidata endpoints confirmed there are no more rows.
+      // Persist completion so exact multiples of the 20-row batch size do not
+      // leave the main film importer stuck on a permanently empty final page.
+      const wikidataCount = await db.from("movies")
+        .select("id", { count: "exact", head: true })
+        .not("wikidata_id", "is", null);
+      if (wikidataCount.error) throw wikidataCount.error;
+      const importedSoFar = wikidataCount.count || 0;
+      const completed = await db.from("catalog_import_state")
+        .update({
+          completed: true,
+          total_imported: importedSoFar,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("source", SOURCE)
+        .eq("next_offset", offset)
+        .eq("completed", false)
+        .eq("total_imported", observedTotal)
+        .eq("updated_at", lockUntil)
+        .select("source")
+        .maybeSingle();
+      if (completed.error) throw completed.error;
+      if (!completed.data) {
+        return NextResponse.json({
+          error: "El checkpoint de Wikidata cambió al cerrar la importación. Actualiza el panel.",
+          code: "stale-checkpoint",
+          importedSoFar,
+        }, { status: 409 });
+      }
+      checkpointCommitted = true;
       return NextResponse.json({
-        error: "Wikidata devolvió una página vacía también al consultar la fuente alternativa. No se marcó la importación como terminada y el cursor se conservó en " + offset + ". Intenta de nuevo más tarde.",
-        code: "empty-provider-page",
-        offset,
-      }, { status: 502 });
+        source: "Wikidata + Wikimedia Commons",
+        complete: true,
+        importedSoFar,
+        nextOffset: offset,
+        message: "Los dos servicios confirmaron el final del catálogo. No se asignaron vídeos.",
+      });
     }
     if (wikidataPage.skippedInvalidCount > 0) {
       console.warn("[catalog-sync:wikidata] skipped malformed provider rows", {
