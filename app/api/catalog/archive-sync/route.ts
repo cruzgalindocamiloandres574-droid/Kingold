@@ -10,6 +10,7 @@ import {
   parseInternetArchiveSearchPage,
   parseInternetArchiveRuntimeSeconds,
   parseInternetArchiveItemRuntimeSeconds,
+  type InternetArchiveRecord,
 } from "@/lib/internet-archive-import";
 
 export const runtime = "nodejs";
@@ -20,8 +21,8 @@ function safeProviderError(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
 }
 
-async function enrichShortFilmRuntimes(records: Array<{ identifier?: unknown; runtime?: unknown }>) {
-  const enriched: Array<{ identifier?: unknown; runtime?: unknown }> = [];
+async function enrichShortFilmRuntimes(records: InternetArchiveRecord[]) {
+  const enriched: InternetArchiveRecord[] = [];
   let checked = 0;
   for (let index = 0; index < records.length; index += 4) {
     const group = records.slice(index, index + 4);
