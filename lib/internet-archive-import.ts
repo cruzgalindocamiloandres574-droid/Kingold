@@ -133,7 +133,44 @@ export function parseInternetArchiveRuntimeSeconds(value: unknown): number | nul
     if (minutes >= 60 || seconds >= 60) return null;
     return hours * 3600 + minutes * 60 + seconds;
   }
+
+  // Some Archive item metadata stores human-readable runtimes such as
+  // "27 min 13 sec" or "1 hr 2 min" rather than HH:MM:SS.
+  const unitPattern = /(\d+(?:\.\d+)?)\s*(hours?|hrs?|hr|h|minutes?|mins?|min|m|seconds?|secs?|sec|s)\b/gi;
+  let totalSeconds = 0;
+  let matchedUnits = 0;
+  for (const match of raw.toLowerCase().matchAll(unitPattern)) {
+    const amount = Number(match[1]);
+    const unit = match[2].toLowerCase();
+    if (!Number.isFinite(amount) || amount < 0) return null;
+    if (/^(?:h|hr|hrs|hour|hours)$/.test(unit)) totalSeconds += amount * 3600;
+    else if (/^(?:m|min|mins|minute|minutes)$/.test(unit)) totalSeconds += amount * 60;
+    else totalSeconds += amount;
+    matchedUnits += 1;
+  }
+  if (matchedUnits > 0 && Number.isFinite(totalSeconds) && totalSeconds > 0) {
+    return Math.round(totalSeconds);
+  }
   return null;
+}
+
+export function parseInternetArchiveItemRuntimeSeconds(payload: unknown): number | null {
+  if (!isRecord(payload)) return null;
+  const metadata = isRecord(payload.metadata) ? payload.metadata : null;
+  const metadataRuntime = parseInternetArchiveRuntimeSeconds(metadata?.runtime);
+  if (metadataRuntime !== null) return metadataRuntime;
+
+  const files = Array.isArray(payload.files) ? payload.files.filter(isRecord) : [];
+  const videoLengths = files.flatMap((file) => {
+    const name = firstText(file.name).toLowerCase();
+    const format = firstText(file.format).toLowerCase();
+    const isVideo = /\.(?:mp4|m4v|mkv|webm|ogv|avi|mpg|mpeg|mov)$/.test(name)
+      || /(?:mpeg|h\.264|h264|webm|matroska|quicktime|video)/.test(format);
+    if (!isVideo) return [];
+    const seconds = parseInternetArchiveRuntimeSeconds(file.length);
+    return seconds === null ? [] : [seconds];
+  });
+  return videoLengths.length ? Math.max(...videoLengths) : null;
 }
 
 /**
