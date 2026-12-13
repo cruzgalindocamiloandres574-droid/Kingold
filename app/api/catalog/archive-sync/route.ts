@@ -222,7 +222,7 @@ export async function POST(request: NextRequest) {
         .in("title", rows.map((row) => row.title));
       if (existing.error) throw existing.error;
       const existingByTitle = new Map((existing.data || []).map((row) => [row.title, row]));
-      const newRows = [];
+      const newRows: typeof rows = [];
       for (const row of rows) {
         const prior = existingByTitle.get(row.title);
         if (!prior) {
