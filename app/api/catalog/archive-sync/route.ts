@@ -238,6 +238,15 @@ export async function POST(request: NextRequest) {
     const runtimeResolution = section === "short"
       ? await enrichShortFilmRuntimes(page.docs)
       : { records: page.docs, checked: 0, timedOut: 0, unavailable: 0 };
+    if (
+      section === "short"
+      && runtimeResolution.timedOut >= Math.max(1, Math.ceil(page.docs.length / 2))
+    ) {
+      throw new Error(
+        "Internet Archive agotó el tiempo al consultar " + runtimeResolution.timedOut
+        + " de " + page.docs.length + " duraciones. El checkpoint de este lote se conservó para reintentarlo sin perder fichas.",
+      );
+    }
     const sourceRecords = runtimeResolution.records;
     const seenTitles = new Set<string>();
     const rows = sourceRecords.flatMap((record) => {
