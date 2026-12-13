@@ -24,39 +24,68 @@ function safeProviderError(value: string): string {
 async function enrichShortFilmRuntimes(records: InternetArchiveRecord[]) {
   const enriched: InternetArchiveRecord[] = [];
   let checked = 0;
+  let timedOut = 0;
+  let unavailable = 0;
+
   for (let index = 0; index < records.length; index += 4) {
     const group = records.slice(index, index + 4);
     const results = await Promise.all(group.map(async (record) => {
       if (parseInternetArchiveRuntimeSeconds(record.runtime) !== null) return record;
       const identifier = typeof record.identifier === "string" ? record.identifier.trim() : "";
       if (!identifier) return record;
-      const response = await fetch(INTERNET_ARCHIVE_METADATA_URL + encodeURIComponent(identifier), {
-        headers: {
-          Accept: "application/json",
-          "User-Agent": "NOIRVAULT/7.0 (archival short-film runtime verification)",
-        },
-        cache: "no-store",
-        signal: AbortSignal.timeout(4500),
-      });
-      if (response.status === 404) return record;
+
+      let response: Response;
+      try {
+        response = await fetch(INTERNET_ARCHIVE_METADATA_URL + encodeURIComponent(identifier), {
+          headers: {
+            Accept: "application/json",
+            "User-Agent": "NOIRVAULT/7.0 (archival short-film runtime verification)",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(4500),
+        });
+      } catch (error) {
+        if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+          timedOut += 1;
+          return record;
+        }
+        // A transient failure for one metadata record must not discard the
+        // other records in this import page. The checkpoint can still advance.
+        unavailable += 1;
+        return record;
+      }
+
+      if (response.status === 404) {
+        unavailable += 1;
+        return record;
+      }
       if (response.status === 429) {
         const retryAfter = response.headers.get("Retry-After") || "5";
         throw new Error("Internet Archive limitó la consulta de duración. Espera " + retryAfter + " segundos y vuelve a intentar.");
       }
       if (!response.ok) {
-        throw new Error("Internet Archive no pudo consultar la duración de " + identifier + " (HTTP " + response.status + ").");
+        unavailable += 1;
+        return record;
       }
-      const payload: unknown = await response.json();
-      const seconds = parseInternetArchiveItemRuntimeSeconds(payload);
-      checked += 1;
-      return seconds === null ? record : { ...record, runtime: seconds };
+
+      try {
+        const payload: unknown = await response.json();
+        const seconds = parseInternetArchiveItemRuntimeSeconds(payload);
+        checked += 1;
+        return seconds === null ? record : { ...record, runtime: seconds };
+      } catch {
+        unavailable += 1;
+        return record;
+      }
     }));
+
     enriched.push(...results);
     if (index + 4 < records.length) {
       await new Promise((resolve) => setTimeout(resolve, 750));
     }
   }
-  return { records: enriched, checked };
+
+  return { records: enriched, checked, timedOut, unavailable };
 }
 
 export async function POST(request: NextRequest) {
@@ -177,14 +206,22 @@ export async function POST(request: NextRequest) {
     ];
     fields.forEach((field, index) => params.set("fl[" + index + "]", field));
     params.set("sort[0]", "identifier asc");
-    const response = await fetch(INTERNET_ARCHIVE_PUBLIC_SEARCH_URL + "?" + params.toString(), {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "NOIRVAULT/7.0 (archival catalogue metadata importer)",
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(25000),
-    });
+    let response: Response;
+    try {
+      response = await fetch(INTERNET_ARCHIVE_PUBLIC_SEARCH_URL + "?" + params.toString(), {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "NOIRVAULT/7.0 (archival catalogue metadata importer)",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch (error) {
+      if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+        throw new Error("La búsqueda principal de Internet Archive superó el límite de 25 segundos. El lote se conserva para reintentar.");
+      }
+      throw error;
+    }
     if (!response.ok) {
       const detail = safeProviderError(await response.text().catch(() => ""));
       throw new Error("Internet Archive respondió HTTP " + response.status + (detail ? " · " + detail : ""));
@@ -200,7 +237,7 @@ export async function POST(request: NextRequest) {
     // resolve missing durations from the item's official metadata/manifest.
     const runtimeResolution = section === "short"
       ? await enrichShortFilmRuntimes(page.docs)
-      : { records: page.docs, checked: 0 };
+      : { records: page.docs, checked: 0, timedOut: 0, unavailable: 0 };
     const sourceRecords = runtimeResolution.records;
     const seenTitles = new Set<string>();
     const rows = sourceRecords.flatMap((record) => {
@@ -298,6 +335,8 @@ export async function POST(request: NextRequest) {
       newlyInsertedThisBatch: insertedCount,
       reclassifiedThisBatch: reclassifiedCount,
       runtimeCheckedThisBatch: runtimeResolution.checked,
+      runtimeTimeoutsThisBatch: runtimeResolution.timedOut,
+      runtimeUnavailableThisBatch: runtimeResolution.unavailable,
       unclassifiedThisBatch,
       overShortLimitThisBatch,
       skippedThisBatch: page.docs.length - insertedCount - reclassifiedCount,
