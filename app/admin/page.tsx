@@ -454,13 +454,18 @@ export default function AdminPage(){
    const fetched=Number(data.fetchedThisBatch)||0;
    const eligible=Number(data.eligibleThisBatch)||0;
    const inserted=Number(data.importedThisBatch)||0;
+   const reclassified=Number(data.reclassifiedThisBatch)||0;
+   const runtimeChecked=Number(data.runtimeCheckedThisBatch)||0;
+   const unclassified=Number(data.unclassifiedThisBatch)||0;
    const total=Number(data.importedSoFar)||0;
    const detail=eligible===0
-    ?"No se encontró ninguna ficha con identificador y título válidos en este lote."
-    :inserted===0
+    ?(section==="short"&&unclassified>0
+      ?"No se pudo confirmar la duración de "+unclassified+" fichas; se dejaron sin clasificar en lugar de etiquetarlas incorrectamente."
+      :"No se encontró ninguna ficha con identificador, título y duración válidos en este lote.")
+    :inserted===0&&reclassified===0
      ?"Las fichas válidas de este lote ya estaban registradas; no se añadieron duplicados."
      :"Las fichas nuevas quedaron guardadas en el catálogo.";
-   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas guardadas · "+total+" acumuladas. "+detail+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
+   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" duraciones verificadas · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
   }catch{
    setMessage("No se pudo conectar con Internet Archive. El cursor no se avanzó.");
   }finally{setArchiveSyncBusy(false)}
