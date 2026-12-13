@@ -453,15 +453,18 @@ export default function AdminPage(){
    await load();
    const fetched=Number(data.fetchedThisBatch)||0;
    const eligible=Number(data.eligibleThisBatch)||0;
-   const inserted=Number(data.importedThisBatch)||0;
+   const inserted=Number(data.newlyInsertedThisBatch??data.importedThisBatch)||0;
    const reclassified=Number(data.reclassifiedThisBatch)||0;
    const runtimeChecked=Number(data.runtimeCheckedThisBatch)||0;
    const unclassified=Number(data.unclassifiedThisBatch)||0;
+   const overLimit=Number(data.overShortLimitThisBatch)||0;
    const total=Number(data.importedSoFar)||0;
    const detail=eligible===0
-    ?(section==="short"&&unclassified>0
-      ?"No se pudo confirmar la duración de "+unclassified+" fichas; se dejaron sin clasificar en lugar de etiquetarlas incorrectamente."
-      :"No se encontró ninguna ficha con identificador, título y duración válidos en este lote.")
+    ?(section==="short"
+      ?(unclassified>0
+        ?"No se pudo confirmar la duración de "+unclassified+" fichas; se dejaron sin clasificar. "+overLimit+" superan los 30 minutos."
+        :"Las "+overLimit+" fichas verificadas superan los 30 minutos y se clasifican como documentales.")
+      :"No se encontró ninguna ficha con identificador y título válidos en este lote.")
     :inserted===0&&reclassified===0
      ?"Las fichas válidas de este lote ya estaban registradas; no se añadieron duplicados."
      :"Las fichas nuevas quedaron guardadas en el catálogo.";
