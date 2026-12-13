@@ -5,8 +5,11 @@ import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/c
 import {
   buildInternetArchiveCatalogRow,
   INTERNET_ARCHIVE_IMPORT_BATCH_SIZE,
+  INTERNET_ARCHIVE_METADATA_URL,
   INTERNET_ARCHIVE_PUBLIC_SEARCH_URL,
   parseInternetArchiveSearchPage,
+  parseInternetArchiveRuntimeSeconds,
+  parseInternetArchiveItemRuntimeSeconds,
 } from "@/lib/internet-archive-import";
 
 export const runtime = "nodejs";
@@ -15,6 +18,44 @@ export const maxDuration = 60;
 const SOURCE = "internet_archive_prelinger";
 function safeProviderError(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+}
+
+async function enrichShortFilmRuntimes(records: Array<{ identifier?: unknown; runtime?: unknown }>) {
+  const enriched: Array<{ identifier?: unknown; runtime?: unknown }> = [];
+  let checked = 0;
+  for (let index = 0; index < records.length; index += 4) {
+    const group = records.slice(index, index + 4);
+    const results = await Promise.all(group.map(async (record) => {
+      if (parseInternetArchiveRuntimeSeconds(record.runtime) !== null) return record;
+      const identifier = typeof record.identifier === "string" ? record.identifier.trim() : "";
+      if (!identifier) return record;
+      const response = await fetch(INTERNET_ARCHIVE_METADATA_URL + encodeURIComponent(identifier), {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": "NOIRVAULT/7.0 (archival short-film runtime verification)",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(4500),
+      });
+      if (response.status === 404) return record;
+      if (response.status === 429) {
+        const retryAfter = response.headers.get("Retry-After") || "5";
+        throw new Error("Internet Archive limitó la consulta de duración. Espera " + retryAfter + " segundos y vuelve a intentar.");
+      }
+      if (!response.ok) {
+        throw new Error("Internet Archive no pudo consultar la duración de " + identifier + " (HTTP " + response.status + ").");
+      }
+      const payload: unknown = await response.json();
+      const seconds = parseInternetArchiveItemRuntimeSeconds(payload);
+      checked += 1;
+      return seconds === null ? record : { ...record, runtime: seconds };
+    }));
+    enriched.push(...results);
+    if (index + 4 < records.length) {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+    }
+  }
+  return { records: enriched, checked };
 }
 
 export async function POST(request: NextRequest) {
@@ -154,8 +195,14 @@ export async function POST(request: NextRequest) {
       throw new Error("Internet Archive devolvió una página vacía antes del final del catálogo; se conserva el checkpoint para reintentar.");
     }
 
+    // Advanced Search omits runtime for many Prelinger items. For short films,
+    // resolve missing durations from the item's official metadata/manifest.
+    const runtimeResolution = section === "short"
+      ? await enrichShortFilmRuntimes(page.docs)
+      : { records: page.docs, checked: 0 };
+    const sourceRecords = runtimeResolution.records;
     const seenTitles = new Set<string>();
-    const rows = page.docs.flatMap((record) => {
+    const rows = sourceRecords.flatMap((record) => {
       const row = buildInternetArchiveCatalogRow(record);
       if (!row || row.content_type !== section) return [];
       const key = row.title.toLocaleLowerCase("es");
@@ -163,9 +210,40 @@ export async function POST(request: NextRequest) {
       seenTitles.add(key);
       return [row];
     });
+    const unclassifiedThisBatch = section === "short"
+      ? sourceRecords.filter((record) => parseInternetArchiveRuntimeSeconds(record.runtime) === null).length
+      : 0;
 
     let insertedCount = 0;
-    if (rows.length > 0) {
+    let reclassifiedCount = 0;
+    if (rows.length > 0 && section === "short") {
+      const existing = await db.from("movies")
+        .select("id,title,content_type,content_metadata")
+        .in("title", rows.map((row) => row.title));
+      if (existing.error) throw existing.error;
+      const existingByTitle = new Map((existing.data || []).map((row) => [row.title, row]));
+      const newRows = [];
+      for (const row of rows) {
+        const prior = existingByTitle.get(row.title);
+        if (!prior) {
+          newRows.push(row);
+          continue;
+        }
+        const priorMetadata = prior.content_metadata && typeof prior.content_metadata === "object"
+          ? prior.content_metadata as Record<string, unknown>
+          : {};
+        if (prior.content_type === "documentary" && priorMetadata.provider_id === row.content_metadata.provider_id) {
+          const updated = await db.from("movies").update(row).eq("id", prior.id);
+          if (updated.error) throw updated.error;
+          reclassifiedCount += 1;
+        }
+      }
+      if (newRows.length > 0) {
+        const inserted = await db.from("movies").insert(newRows).select("id");
+        if (inserted.error) throw inserted.error;
+        insertedCount = inserted.data?.length || 0;
+      }
+    } else if (rows.length > 0) {
       const inserted = await db.from("movies")
         .upsert(rows, { onConflict: "title", ignoreDuplicates: true })
         .select("id");
@@ -209,8 +287,11 @@ export async function POST(request: NextRequest) {
       section,
       fetchedThisBatch: page.docs.length,
       eligibleThisBatch: rows.length,
-      importedThisBatch: insertedCount,
-      skippedThisBatch: page.docs.length - insertedCount,
+      importedThisBatch: insertedCount + reclassifiedCount,
+      reclassifiedThisBatch: reclassifiedCount,
+      runtimeCheckedThisBatch: runtimeResolution.checked,
+      unclassifiedThisBatch,
+      skippedThisBatch: page.docs.length - insertedCount - reclassifiedCount,
       importedSoFar: total,
       offset,
       nextOffset,
