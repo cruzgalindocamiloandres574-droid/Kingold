@@ -443,7 +443,7 @@ export default function AdminPage(){
   setArchiveSyncBusy(true);
   const label=section==="documentary"?"documentales":"cortometrajes";
   const maxBatches=3;
-  let batches=0,fetched=0,eligible=0,inserted=0,reclassified=0,runtimeChecked=0,unclassified=0,overLimit=0,total=0;
+  let batches=0,fetched=0,eligible=0,inserted=0,reclassified=0,runtimeChecked=0,runtimeTimeouts=0,runtimeUnavailable=0,unclassified=0,overLimit=0,total=0;
   let complete=false,failure="";
   setMessage("Consultando Internet Archive · "+label+" · hasta "+(maxBatches*20)+" fichas…");
   try{
@@ -460,6 +460,8 @@ export default function AdminPage(){
     inserted+=Number(data.newlyInsertedThisBatch??data.importedThisBatch)||0;
     reclassified+=Number(data.reclassifiedThisBatch)||0;
     runtimeChecked+=Number(data.runtimeCheckedThisBatch)||0;
+    runtimeTimeouts+=Number(data.runtimeTimeoutsThisBatch)||0;
+    runtimeUnavailable+=Number(data.runtimeUnavailableThisBatch)||0;
     unclassified+=Number(data.unclassifiedThisBatch)||0;
     overLimit+=Number(data.overShortLimitThisBatch)||0;
     total=Number(data.importedSoFar)||total;
@@ -487,7 +489,7 @@ export default function AdminPage(){
     :complete
      ?" Importación de esta sección completada."
      :" Se procesaron "+batches+" lote(s). Pulsa de nuevo para continuar.";
-   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" duraciones verificadas · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+continuation+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
+   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" fichas consultadas para duración · "+runtimeTimeouts+" consultas agotaron tiempo · "+runtimeUnavailable+" no disponibles · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+continuation+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
   }catch(error){
    if(batches>0){try{await load()}catch{}}
    const reason=error instanceof Error?error.message:"Error de conexión con Internet Archive.";
