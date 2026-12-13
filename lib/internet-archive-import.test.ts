@@ -5,6 +5,7 @@ import {
   getInternetArchiveCommercialLicense,
   parseInternetArchiveRuntimeSeconds,
   parseInternetArchiveSearchPage,
+  parseInternetArchiveItemRuntimeSeconds,
 } from "./internet-archive-import.ts";
 
 test("recognizes only the curated Creative Commons and public-domain declarations", () => {
@@ -133,4 +134,19 @@ test("rejects records without a safe identifier or title", () => {
   };
   assert.equal(buildInternetArchiveCatalogRow({ ...base, identifier: "../other" }), null);
   assert.equal(buildInternetArchiveCatalogRow({ ...base, title: "" }), null);
+});
+test("parses human-readable Archive runtimes and video-file lengths", () => {
+  assert.equal(parseInternetArchiveRuntimeSeconds("27 min 13 sec"), 1633);
+  assert.equal(parseInternetArchiveRuntimeSeconds("1 hr 2 min"), 3720);
+  assert.equal(parseInternetArchiveRuntimeSeconds("45 seconds"), 45);
+  assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: { runtime: "00:12:34" } }), 754);
+  assert.equal(parseInternetArchiveItemRuntimeSeconds({
+    metadata: {},
+    files: [
+      { name: "cover.jpg", format: "JPEG", length: "00:00:01" },
+      { name: "film.mp4", format: "MPEG4", length: "00:18:30" },
+      { name: "film.mpg", format: "MPEG2", length: "00:18:29" },
+    ],
+  }), 1110);
+  assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: {}, files: [{ name: "book.mp3", format: "MP3", length: "00:30:00" }] }), null);
 });
