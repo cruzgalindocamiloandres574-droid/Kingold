@@ -442,35 +442,56 @@ export default function AdminPage(){
   if(!supabase||archiveSyncBusy)return;
   setArchiveSyncBusy(true);
   const label=section==="documentary"?"documentales":"cortometrajes";
-  setMessage("Consultando Internet Archive · Prelinger · "+label+"…");
+  const maxBatches=3;
+  let batches=0,fetched=0,eligible=0,inserted=0,reclassified=0,runtimeChecked=0,unclassified=0,overLimit=0,total=0;
+  let complete=false,failure="";
+  setMessage("Consultando Internet Archive · "+label+" · hasta "+(maxBatches*20)+" fichas…");
   try{
-   const response=await fetch("/api/catalog/archive-sync?section="+encodeURIComponent(section),{method:"POST"});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok){
-    setMessage(data.error||"No se pudo importar desde Internet Archive.");
+   for(let batch=0;batch<maxBatches;batch++){
+    const response=await fetch("/api/catalog/archive-sync?section="+encodeURIComponent(section),{method:"POST"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+     failure=data.error||"No se pudo importar desde Internet Archive.";
+     break;
+    }
+    batches+=1;
+    fetched+=Number(data.fetchedThisBatch)||0;
+    eligible+=Number(data.eligibleThisBatch)||0;
+    inserted+=Number(data.newlyInsertedThisBatch??data.importedThisBatch)||0;
+    reclassified+=Number(data.reclassifiedThisBatch)||0;
+    runtimeChecked+=Number(data.runtimeCheckedThisBatch)||0;
+    unclassified+=Number(data.unclassifiedThisBatch)||0;
+    overLimit+=Number(data.overShortLimitThisBatch)||0;
+    total=Number(data.importedSoFar)||total;
+    complete=Boolean(data.complete);
+    setMessage("Internet Archive · "+label+" · lote "+batches+"/"+maxBatches+" · "+fetched+" fichas consultadas · "+inserted+" nuevas · "+reclassified+" reclasificadas…");
+    if(complete)break;
+    if(batch+1<maxBatches)await new Promise(resolve=>setTimeout(resolve,500));
+   }
+   if(batches>0)await load();
+   if(batches===0){
+    setMessage(failure||"No se pudo importar desde Internet Archive.");
     return;
    }
-   await load();
-   const fetched=Number(data.fetchedThisBatch)||0;
-   const eligible=Number(data.eligibleThisBatch)||0;
-   const inserted=Number(data.newlyInsertedThisBatch??data.importedThisBatch)||0;
-   const reclassified=Number(data.reclassifiedThisBatch)||0;
-   const runtimeChecked=Number(data.runtimeCheckedThisBatch)||0;
-   const unclassified=Number(data.unclassifiedThisBatch)||0;
-   const overLimit=Number(data.overShortLimitThisBatch)||0;
-   const total=Number(data.importedSoFar)||0;
    const detail=eligible===0
     ?(section==="short"
       ?(unclassified>0
         ?"No se pudo confirmar la duración de "+unclassified+" fichas; se dejaron sin clasificar. "+overLimit+" superan los 30 minutos."
         :"Las "+overLimit+" fichas verificadas superan los 30 minutos y se clasifican como documentales.")
-      :"No se encontró ninguna ficha con identificador y título válidos en este lote.")
+      :"No se encontró ninguna ficha con identificador y título válidos en estos lotes.")
     :inserted===0&&reclassified===0
-     ?"Las fichas válidas de este lote ya estaban registradas; no se añadieron duplicados."
+     ?"Las fichas válidas ya estaban registradas; no se añadieron duplicados."
      :"Las fichas nuevas quedaron guardadas en el catálogo.";
-   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" duraciones verificadas · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
-  }catch{
-   setMessage("No se pudo conectar con Internet Archive. El cursor no se avanzó.");
+   const continuation=failure
+    ?" Se detuvo tras "+batches+" lote(s): "+failure
+    :complete
+     ?" Importación de esta sección completada."
+     :" Se procesaron "+batches+" lote(s). Pulsa de nuevo para continuar.";
+   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" duraciones verificadas · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+continuation+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
+  }catch(error){
+   if(batches>0){try{await load()}catch{}}
+   const reason=error instanceof Error?error.message:"Error de conexión con Internet Archive.";
+   setMessage("Importación de "+label+" detenida tras "+batches+" lote(s): "+fetched+" fichas consultadas, "+inserted+" nuevas, "+total+" acumuladas. "+reason+" El checkpoint conserva el avance confirmado.");
   }finally{setArchiveSyncBusy(false)}
  }
 
