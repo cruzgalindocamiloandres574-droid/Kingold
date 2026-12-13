@@ -214,6 +214,12 @@ export async function POST(request: NextRequest) {
     const unclassifiedThisBatch = section === "short"
       ? sourceRecords.filter((record) => parseInternetArchiveRuntimeSeconds(record.runtime) === null).length
       : 0;
+    const overShortLimitThisBatch = section === "short"
+      ? sourceRecords.filter((record) => {
+        const seconds = parseInternetArchiveRuntimeSeconds(record.runtime);
+        return seconds !== null && seconds >= 30 * 60;
+      }).length
+      : 0;
 
     let insertedCount = 0;
     let reclassifiedCount = 0;
@@ -289,9 +295,11 @@ export async function POST(request: NextRequest) {
       fetchedThisBatch: page.docs.length,
       eligibleThisBatch: rows.length,
       importedThisBatch: insertedCount + reclassifiedCount,
+      newlyInsertedThisBatch: insertedCount,
       reclassifiedThisBatch: reclassifiedCount,
       runtimeCheckedThisBatch: runtimeResolution.checked,
       unclassifiedThisBatch,
+      overShortLimitThisBatch,
       skippedThisBatch: page.docs.length - insertedCount - reclassifiedCount,
       importedSoFar: total,
       offset,
