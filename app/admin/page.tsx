@@ -544,7 +544,7 @@ export default function AdminPage(){
   }finally{setMediaUploadBusy(false)}
  }
  async function remove(id:string){if(!supabase||!window.confirm("¿Eliminar esta película del catálogo?"))return;const {error}=await supabase.from("movies").delete().eq("id",id);if(error){setMessage(error.message);return}setMessage("Película eliminada.");await load()}
- if(allowed===false)return <main className="section"><Link href="/">← NOIR VAULT</Link><h1>Administración</h1><p>{message}</p><a className="btn" href="/login">INICIAR SESIÓN</a></main>;
+ if(allowed===false)return <main className="section"><Link href="/">← NOIR VAULT</Link><h1>Administración</h1><p>{message}</p><a className="btn" href="/login?next=%2Fadmin">INICIAR SESIÓN</a></main>;
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2><p style={{opacity:.8}}>Fichas de Internet Archive importadas y pendientes de revisión: <strong>{archivePendingCount.toLocaleString("es-CO")}</strong>. Son metadatos internos, no archivos de vídeo reproducibles.</p>
