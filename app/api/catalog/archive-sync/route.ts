@@ -292,7 +292,12 @@ export async function POST(request: NextRequest) {
         }
       }
       if (newRows.length > 0) {
-        const inserted = await db.from("movies").insert(newRows).select("id");
+        // The preflight title lookup improves reclassification, but it cannot
+        // prevent a concurrent writer from inserting the same title. Let the
+        // unique index arbitrate atomically and skip exact-title conflicts.
+        const inserted = await db.from("movies")
+          .upsert(newRows, { onConflict: "title", ignoreDuplicates: true })
+          .select("id");
         if (inserted.error) throw inserted.error;
         insertedCount = inserted.data?.length || 0;
       }
@@ -357,16 +362,32 @@ export async function POST(request: NextRequest) {
       rights: "Se guardan únicamente fichas internas de metadatos. No se publican ni se conectan archivos de vídeo/audio hasta verificar los derechos de la copia exacta, el permiso comercial y el derecho de reutilizar sus descripciones en Colombia.",
     });
   } catch (error) {
+    const errorRecord = error && typeof error === "object"
+      ? error as Record<string, unknown>
+      : null;
+    const rawMessage = error instanceof Error
+      ? error.message
+      : errorRecord
+        ? [errorRecord.message, errorRecord.details, errorRecord.hint, errorRecord.code]
+          .filter((value): value is string | number => typeof value === "string" || typeof value === "number")
+          .map(String)
+          .join(" · ")
+        : String(error || "");
+    const safeMessage = safeProviderError(rawMessage) || "No se pudo completar la importación de Internet Archive.";
+    const errorName = error instanceof Error
+      ? error.name
+      : typeof errorRecord?.name === "string" ? errorRecord.name : "ProviderError";
+    const errorCode = typeof errorRecord?.code === "string" ? errorRecord.code : undefined;
     console.error("[catalog-sync:internet-archive] import failed", {
       section,
-      errorName: error instanceof Error ? error.name : "UnknownError",
-      message: error instanceof Error ? safeProviderError(error.message) : "Unknown error",
+      errorName,
+      ...(errorCode ? { errorCode } : {}),
+      message: safeMessage,
     });
     return NextResponse.json(
       {
-        error: error instanceof Error
-          ? safeProviderError(error.message)
-          : "No se pudo completar la importación de Internet Archive.",
+        error: safeMessage,
+        ...(errorCode ? { code: errorCode } : {}),
       },
       { status: 502 },
     );
