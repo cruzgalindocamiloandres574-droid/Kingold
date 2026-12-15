@@ -789,7 +789,14 @@ async function runCatalogSync(request: NextRequest) {
       });
     };
 
-    const requestedSource = new URL(request.url).searchParams.get("source") || SOURCE;
+    const requestUrl = new URL(request.url);
+    // Vercel Cron targets this dedicated route path. Keep the existing query
+    // parameter for manual admin runs, but infer LibriVox from the scheduled
+    // path so the cron cannot accidentally run the film importer.
+    const routeSource = requestUrl.pathname.replace(/\\/+$/, "").endsWith("/api/catalog/sync/librivox")
+      ? LIBRIVOX_SOURCE
+      : SOURCE;
+    const requestedSource = requestUrl.searchParams.get("source") || routeSource;
     importSource = requestedSource === LIBRIVOX_SOURCE
       ? LIBRIVOX_SOURCE
       : requestedSource === "librivox-tracks"
