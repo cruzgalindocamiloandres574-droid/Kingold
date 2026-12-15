@@ -258,7 +258,7 @@ export async function POST(request: NextRequest) {
       ? error as Record<string, unknown>
       : {};
     const clean = (value: unknown) => typeof value === "string"
-      ? value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 220)
+      ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 220)
       : "";
     const message = clean(error instanceof Error ? error.message : record.message)
       || "Error no identificado en la importación.";
