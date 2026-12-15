@@ -441,6 +441,58 @@ async function runCatalogSync(request: NextRequest) {
           },
         });
       }
+      if (response.status === 404) {
+        // LibriVox documents this exact 404 body as the end-of-catalog result.
+        // Treat only that response as successful completion; unrelated 404s
+        // remain errors and never move the provider checkpoint.
+        const endOfCatalog = (() => {
+          try {
+            const payload = JSON.parse(responseText) as { error?: unknown };
+            return typeof payload.error === "string"
+              && payload.error.trim().toLowerCase() === "audiobooks could not be found";
+          } catch {
+            return false;
+          }
+        })();
+        if (endOfCatalog) {
+          const count = await db.from("movies")
+            .select("id", { count: "exact", head: true })
+            .eq("content_metadata->>catalog_provider", LIBRIVOX_SOURCE);
+          if (count.error) throw count.error;
+          const total = count.count || 0;
+          const completed = await db.from("catalog_import_state").update({
+            completed: true,
+            total_imported: total,
+            updated_at: new Date().toISOString(),
+          })
+            .eq("source", LIBRIVOX_SOURCE)
+            .eq("next_offset", offset)
+            .eq("completed", false)
+            .eq("total_imported", observedTotal)
+            .eq("updated_at", lockUntil)
+            .select("source")
+            .maybeSingle();
+          if (completed.error) throw completed.error;
+          if (!completed.data) {
+            return NextResponse.json(
+              {
+                error: "El checkpoint de LibriVox cambió al confirmar el final del catálogo. Actualiza el panel.",
+                code: "stale-checkpoint",
+                importedSoFar: total,
+              },
+              { status: 409 },
+            );
+          }
+          checkpointCommitted = true;
+          return NextResponse.json({
+            source: "LibriVox",
+            complete: true,
+            importedSoFar: total,
+            nextOffset: offset,
+            message: "LibriVox confirmó que no quedan más audiolibros en el catálogo.",
+          });
+        }
+      }
       if (!response.ok) {
         throw new Error(formatLibriVoxHttpError(response.status, responseText));
       }
@@ -789,14 +841,7 @@ async function runCatalogSync(request: NextRequest) {
       });
     };
 
-    const requestUrl = new URL(request.url);
-    // Vercel Cron targets this dedicated route path. Keep the existing query
-    // parameter for manual admin runs, but infer LibriVox from the scheduled
-    // path so the cron cannot accidentally run the film importer.
-    const routeSource = requestUrl.pathname.replace(/\\/+$/, "").endsWith("/api/catalog/sync/librivox")
-      ? LIBRIVOX_SOURCE
-      : SOURCE;
-    const requestedSource = requestUrl.searchParams.get("source") || routeSource;
+    const requestedSource = new URL(request.url).searchParams.get("source") || SOURCE;
     importSource = requestedSource === LIBRIVOX_SOURCE
       ? LIBRIVOX_SOURCE
       : requestedSource === "librivox-tracks"
