@@ -37,7 +37,7 @@ const CONTENT_TYPES: { value: ContentType; label: string; eyebrow: string; descr
   { value: "movie", label: "Películas", eyebrow: "01 / CINE", description: "Largometrajes y cortometrajes con fuentes verificadas." },
   { value: "series", label: "Series", eyebrow: "02 / SERIES", description: "Historias organizadas por temporadas y episodios." },
   { value: "anime", label: "Anime", eyebrow: "03 / ANIME", description: "Animación japonesa y otras escuelas de animación." },
-  { value: "manga", label: "Manga", eyebrow: "04 / MANGA", description: "Lectura por tomos y capítulos desde fuentes autorizadas." },
+  { value: "manga", label: "Manga y cómics", eyebrow: "04 / LECTURA", description: "Manga y cómics digitales de autores y editoriales autorizados." },
   { value: "podcast", label: "Podcasts", eyebrow: "05 / PODCAST", description: "Conversaciones, cultura, ficción sonora y audio." },
   { value: "documentary", label: "Documentales", eyebrow: "06 / DOCS", description: "Historias reales, ciencia, cultura y naturaleza." },
   { value: "audiobook", label: "Audiolibros", eyebrow: "07 / BOOKS", description: "Literatura narrada y libros en audio." },
@@ -45,7 +45,7 @@ const CONTENT_TYPES: { value: ContentType; label: string; eyebrow: string; descr
   { value: "short", label: "Cortometrajes", eyebrow: "09 / SHORTS", description: "Piezas breves, experimentales y de autor." },
 ];
 const CONTENT_LABELS: Record<ContentType, string> = {
-  movie: "Películas", series: "Series", anime: "Anime", manga: "Manga", podcast: "Podcasts",
+  movie: "Películas", series: "Series", anime: "Anime", manga: "Manga y cómics", podcast: "Podcasts",
   documentary: "Documentales", audiobook: "Audiolibros", concert: "Películas de concierto", short: "Cortometrajes",
 };
 
