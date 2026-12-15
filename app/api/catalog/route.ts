@@ -181,8 +181,15 @@ export async function GET(request: NextRequest) {
     if (!hasPremiumAccess) {
       query = query.eq("requires_premium", false);
     }
+    // Manga episodes with explicit sequence numbers must stay in reading order.
+    // Metadata-only manga without an episode number follow the verified readers.
+    if (type === "manga") {
+      query = query
+        .order("status", { ascending: true })
+        .order("episode_number", { ascending: true, nullsFirst: false })
+        .order("title", { ascending: true });
     // Series episodes must follow season and episode numbering, not popularity.
-    if (type === "series" || type === "anime") {
+    } else if (type === "series" || type === "anime") {
       query = query
         .order("status", { ascending: true })
         // Keep each show's episodes together before sorting seasons and episode numbers.
