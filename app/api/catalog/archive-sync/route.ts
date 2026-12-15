@@ -42,7 +42,7 @@ async function enrichShortFilmRuntimes(records: InternetArchiveRecord[]) {
             "User-Agent": "NOIRVAULT/7.0 (archival short-film runtime verification)",
           },
           cache: "no-store",
-          signal: AbortSignal.timeout(4500),
+          signal: AbortSignal.timeout(2500),
         });
       } catch (error) {
         if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
@@ -238,15 +238,11 @@ export async function POST(request: NextRequest) {
     const runtimeResolution = section === "short"
       ? await enrichShortFilmRuntimes(page.docs)
       : { records: page.docs, checked: 0, timedOut: 0, unavailable: 0 };
-    if (
-      section === "short"
-      && runtimeResolution.timedOut >= Math.max(1, Math.ceil(page.docs.length / 2))
-    ) {
-      throw new Error(
-        "Internet Archive agotó el tiempo al consultar " + runtimeResolution.timedOut
-        + " de " + page.docs.length + " duraciones. El checkpoint de este lote se conservó para reintentarlo sin perder fichas.",
-      );
-    }
+    // A slow item metadata request must not cancel the entire catalogue page.
+    // Entries whose runtime remains unknown are classified as documentary
+    // metadata and stay unpublished until an editor verifies their duration
+    // and rights. The cursor can safely advance because the provider page was
+    // parsed and all usable records are retained for the appropriate section.
     const sourceRecords = runtimeResolution.records;
     const seenTitles = new Set<string>();
     const rows = sourceRecords.flatMap((record) => {
