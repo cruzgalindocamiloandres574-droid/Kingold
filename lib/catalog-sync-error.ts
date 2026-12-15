@@ -40,10 +40,18 @@ export function summarizeCatalogSyncError(
         ? record.name
         : "UnknownError";
 
+  const rawDetails = typeof record.details === "string" ? record.details : "";
+  const rawHint = typeof record.hint === "string" ? record.hint : "";
+  const diagnosticMessage = [
+    rawMessage,
+    rawDetails ? "Details: " + rawDetails : "",
+    rawHint ? "Hint: " + rawHint : "",
+  ].filter(Boolean).join(" · ");
+
   const summary: CatalogSyncErrorSummary = {
     source,
     errorName: rawName.slice(0, 80),
-    message: redactSensitiveValues(rawMessage),
+    message: redactSensitiveValues(diagnosticMessage),
   };
 
   if (typeof record.code === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(record.code)) {
