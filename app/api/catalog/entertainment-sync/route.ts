@@ -205,9 +205,16 @@ export async function POST(request: NextRequest) {
         : { data: [], error: null };
       if (titles.error) throw titles.error;
       const safeRows = filterWikidataRowsWithoutTitleConflicts(candidates, titles.data || []);
+      let insertedCount = 0;
       if (safeRows.length) {
-        const inserted = await db.from("movies").insert(safeRows);
+        // QID is the stable provider identity. Ignore a record that another
+        // request may have inserted after the preflight lookup, rather than
+        // failing the entire page and leaving its checkpoint stuck.
+        const inserted = await db.from("movies")
+          .upsert(safeRows, { onConflict: "wikidata_id", ignoreDuplicates: true })
+          .select("id");
         if (inserted.error) throw inserted.error;
+        insertedCount = inserted.data?.length || 0;
       }
 
       const count = await db.from("movies").select("id", { count: "exact", head: true })
@@ -232,8 +239,8 @@ export async function POST(request: NextRequest) {
         section,
         source: "Wikidata CC0",
         fetchedThisBatch: parsed.fetchedCount,
-        importedThisBatch: safeRows.length,
-        skippedExistingOrConflicting: parsed.bindings.length - safeRows.length,
+        importedThisBatch: insertedCount,
+        skippedExistingOrConflicting: parsed.bindings.length - insertedCount,
         importedSoFar,
         nextOffset,
         complete,
@@ -247,13 +254,30 @@ export async function POST(request: NextRequest) {
       }
     }
   } catch (error) {
+    const record = error !== null && typeof error === "object"
+      ? error as Record<string, unknown>
+      : {};
+    const clean = (value: unknown) => typeof value === "string"
+      ? value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 220)
+      : "";
+    const message = clean(error instanceof Error ? error.message : record.message)
+      || "Error no identificado en la importación.";
+    const details = clean(record.details);
+    const hint = clean(record.hint);
+    const code = typeof record.code === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(record.code)
+      ? record.code
+      : undefined;
+    const diagnostic = [message, details, hint].filter(Boolean).join(" · ").slice(0, 520);
     console.error("[entertainment-sync] import failed", {
       section,
-      message: error instanceof Error ? error.message : "Unknown error",
+      errorName: error instanceof Error ? error.name : "ProviderOrDatabaseError",
+      ...(code ? { code } : {}),
+      diagnostic,
     });
     return NextResponse.json({
       error: "No se pudo completar la importación de " + section + ".",
-      detail: error instanceof Error ? error.message : "Error de conexión con Wikidata.",
+      detail: diagnostic,
+      ...(code ? { code } : {}),
     }, { status: 502 });
   }
 }
