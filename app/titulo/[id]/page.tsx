@@ -194,6 +194,7 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
   const sourcePageUrl = safeHttpsUrl(movie.catalog_source ?? metadata.source_page_url);
   const subtitleNote = typeof metadata.subtitle_note === "string" ? metadata.subtitle_note : null;
   const subtitleCredit = typeof metadata.subtitle_credit === "string" ? metadata.subtitle_credit : null;
+  const attributionRequirement = typeof metadata.attribution_requirement === "string" ? metadata.attribution_requirement : null;
   const contentAdvisory = typeof metadata.content_advisory === "string" ? metadata.content_advisory : null;
   const ageGuidance = typeof metadata.age_guidance === "string" ? metadata.age_guidance : null;
   const externalEmbedUrl = getSafeExternalEmbedUrl(metadata.external_embed_url);
@@ -269,7 +270,8 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
           <div className="attributionBlock">
             <strong>CRÉDITOS Y LICENCIA</strong>
             <span>{movie.creator || "Autoría por confirmar"}{movie.credit ? ` · ${movie.credit}` : ""}</span>
-            <span>{movie.license || "Licencia por confirmar"} · Consulta las condiciones de atribución.</span>
+            <span>{movie.license || "Licencia por confirmar"}</span>
+            {attributionRequirement && <span><strong>Atribución requerida:</strong> {attributionRequirement}</span>}
             {licensePageUrl && <a href={licensePageUrl} target="_blank" rel="noreferrer">LEER LICENCIA ↗</a>}
             {sourcePageUrl && <a href={sourcePageUrl} target="_blank" rel="noreferrer">ARCHIVO Y FUENTE ↗</a>}
           </div>
