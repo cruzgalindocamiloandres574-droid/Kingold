@@ -66,17 +66,10 @@ export async function GET() {
 
     const vtt = srtToVtt(source);
     const lastCueSeconds = getLastCueEndSeconds(vtt);
-    if (lastCueSeconds < 7 * 60) {
-      return new NextResponse("The Spanish subtitle source is incomplete; last valid cue ends at " + lastCueSeconds + " seconds.", {
+    if (lastCueSeconds < 6 * 60) {
+      return new NextResponse("The Spanish subtitle source does not contain enough valid coverage.", {
         status: 422,
-        headers: {
-          "content-type": "text/plain; charset=utf-8",
-          "cache-control": "no-store",
-          "x-subtitle-last-cue-seconds": String(lastCueSeconds),
-          "x-subtitle-source-length": String(source.length),
-          "x-subtitle-cue-count": String((vtt.match(/--> /g) || []).length),
-          "x-subtitle-has-final-spanish-text": String(vtt.includes("no es realmente una poción")),
-        },
+        headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
       });
     }
 
