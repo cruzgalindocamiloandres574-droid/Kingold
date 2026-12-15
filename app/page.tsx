@@ -692,11 +692,11 @@ export default function Home() {
           <div className="heroStats" aria-label="Estado del catálogo">
             <span><strong>{catalogLoading ? "…" : catalogAvailableTotal.toString().padStart(2, "0")}</strong> CON FUENTE</span>
             <i />
-            <span><strong>{catalogLoading ? "…" : internalTotal.toString().padStart(2, "0")}</strong> MEDIOS EN NOIR</span>
+            <span><strong>{catalogLoading ? "…" : internalTotal.toString().padStart(2, "0")}</strong> REPRODUCTORES EN NOIR</span>
             <i />
             <span><strong>{catalogLoading ? "…" : externalTotal.toString().padStart(2, "0")}</strong> ENLACES EXTERNOS</span>
           </div>
-          <p className="heroStatsNote">Cifras globales de todos los formatos, no solo películas. “Medios en NOIR” son archivos de vídeo o audio integrados; los enlaces externos se abren en el proveedor y dependen de su disponibilidad.</p>
+          <p className="heroStatsNote">Cifras globales de todos los formatos, no solo películas. “Reproductores en NOIR” incluye archivos directos y reproductores oficiales incrustados; los incrustados dependen del proveedor y no significan que el archivo esté alojado por NOIR. Los lectores externos se abren fuera de NOIR.</p>
         </div>
         <div className="heroSideNote"><span>NV / 001</span><span>CURATED FOR THE CURIOUS</span></div>
       </section>
