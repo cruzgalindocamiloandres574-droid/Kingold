@@ -384,7 +384,7 @@ export default function Home() {
   // so it always searches the full playable inventory under the viewer's RLS.
   useEffect(() => {
     let active = true;
-    void fetch("/api/catalog?playback=internal&page=1", { cache: "no-store" })
+    void fetch("/api/catalog?type=movie&playback=internal&page=1", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("featured_catalog");
         return response.json();
