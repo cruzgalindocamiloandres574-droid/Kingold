@@ -194,6 +194,7 @@ export default function Home() {
   const [selected, setSelected] = useState<Film | null>(null);
   const [contentConsentId, setContentConsentId] = useState<string | null>(null);
   const [sourceIndex, setSourceIndex] = useState(0);
+  const [embedFallbackActive, setEmbedFallbackActive] = useState(false);
   const [selectedAudioIndex, setSelectedAudioIndex] = useState(0);
   const [activeAudioChapterIndex, setActiveAudioChapterIndex] = useState(0);
   const [selectedSubtitleIndex, setSelectedSubtitleIndex] = useState(-1);
@@ -248,6 +249,7 @@ export default function Home() {
       : 0;
     activeAudioTrackIndexRef.current = initialTrackIndex;
     setSourceIndex(0);
+    setEmbedFallbackActive(false);
     setSelectedAudioIndex(initialTrackIndex);
     setActiveAudioChapterIndex(0);
     setSelectedSubtitleIndex(film.subtitleTracks?.findIndex((track) => track.isDefault) ?? -1);
@@ -294,6 +296,7 @@ export default function Home() {
   const closePlayer = useCallback(() => {
     openFilmRequestRef.current += 1;
     setSelected(null);
+    setEmbedFallbackActive(false);
     setResumeAt(0);
   }, []);
 
@@ -420,7 +423,7 @@ export default function Home() {
     syncSubtitleMode();
     video.addEventListener("loadedmetadata", syncSubtitleMode);
     return () => video.removeEventListener("loadedmetadata", syncSubtitleMode);
-  }, [selected, selectedSubtitleIndex, videoAttempt, selectedAudioIndex, sourceIndex]);
+  }, [selected, selectedSubtitleIndex, videoAttempt, selectedAudioIndex, sourceIndex, embedFallbackActive]);
 
   useEffect(() => {
     if (!pendingWatchId || catalogLoading) return;
@@ -632,6 +635,13 @@ export default function Home() {
       setVideoState("loading");
       return;
     }
+    // If both direct sources fail, try the title's official provider embed.
+    if (selected?.externalEmbedUrl && !embedFallbackActive) {
+      setEmbedFallbackActive(true);
+      setVideoAttempt((attempt) => attempt + 1);
+      setVideoState("loading");
+      return;
+    }
     const failedElement = videoRef.current;
     const mediaError = failedElement?.error;
     setVideoDiagnostic({
@@ -656,7 +666,7 @@ export default function Home() {
   // Audio tracks are independent audio files. Never pass one to the
   // <video> element: doing so makes alternate MP3/M4A tracks fail with
   // MEDIA_ERR_SRC_NOT_SUPPORTED. Video fallback selection stays separate.
-  const activeVideoUrl = selected
+  const activeVideoUrl = selected && !embedFallbackActive
     ? sourceIndex === 1 && selected.videoUrl && selected.fallbackVideoUrl
       ? selected.fallbackVideoUrl
       : selected.videoUrl || selected.fallbackVideoUrl
@@ -985,7 +995,7 @@ export default function Home() {
                 </div>
               )}
               {(activeVideoUrl || activeAudioUrl || selected.externalEmbedUrl) && videoState === "loading" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoLoading"><span className="loadingRing" /><strong>Preparando la reproducción</strong><small>{sourceIndex === 1 ? "Usando una fuente alternativa de respaldo para el mismo contenido" : "Conectando con la fuente multimedia"}</small></div>}
-              {(activeVideoUrl || activeAudioUrl || selected.externalEmbedUrl) && videoState === "error" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoError"><strong>No se pudo iniciar esta fuente.</strong><span>Comprueba tu conexión o abre la fuente original.</span><a href={selected.sourcePageUrl || selected.readerUrl || selected.externalEmbedUrl || activeAudioUrl || activeVideoUrl} target="_blank" rel="noreferrer">ABRIR FUENTE ORIGINAL ↗</a><button onClick={() => { setVideoDiagnostic(null); setSourceIndex(0); setSelectedAudioIndex(0); setVideoAttempt((attempt) => attempt + 1); setVideoState("loading"); }}>VOLVER A INTENTAR</button>{videoDiagnostic && <details className="videoDiagnostics"><summary>DETALLES TÉCNICOS</summary><p>Código del navegador: {videoDiagnostic.code || "no disponible"} · {videoDiagnostic.code === 1 ? "Reproducción cancelada" : videoDiagnostic.code === 2 ? "Error de red" : videoDiagnostic.code === 3 ? "Error al decodificar el medio" : videoDiagnostic.code === 4 ? "Formato o códec no compatible" : "Error no identificado"}</p><p>Archivo: <code>{videoDiagnostic.source.split("/").pop()?.split("?")[0] || videoDiagnostic.source}</code></p>{videoDiagnostic.message !== "El navegador no proporcionó más detalles." && <p>{videoDiagnostic.message}</p>}</details>}</div>}
+              {(activeVideoUrl || activeAudioUrl || selected.externalEmbedUrl) && videoState === "error" && (!selected.contentAdvisory || contentConsentId === selected.id) && <div className="videoError"><strong>No se pudo iniciar esta fuente.</strong><span>Comprueba tu conexión o abre la fuente original.</span><a href={selected.sourcePageUrl || selected.readerUrl || selected.externalEmbedUrl || activeAudioUrl || activeVideoUrl} target="_blank" rel="noreferrer">ABRIR FUENTE ORIGINAL ↗</a><button onClick={() => { setVideoDiagnostic(null); setEmbedFallbackActive(false); setSourceIndex(0); setSelectedAudioIndex(0); setVideoAttempt((attempt) => attempt + 1); setVideoState("loading"); }}>VOLVER A INTENTAR</button>{videoDiagnostic && <details className="videoDiagnostics"><summary>DETALLES TÉCNICOS</summary><p>Código del navegador: {videoDiagnostic.code || "no disponible"} · {videoDiagnostic.code === 1 ? "Reproducción cancelada" : videoDiagnostic.code === 2 ? "Error de red" : videoDiagnostic.code === 3 ? "Error al decodificar el medio" : videoDiagnostic.code === 4 ? "Formato o códec no compatible" : "Error no identificado"}</p><p>Archivo: <code>{videoDiagnostic.source.split("/").pop()?.split("?")[0] || videoDiagnostic.source}</code></p>{videoDiagnostic.message !== "El navegador no proporcionó más detalles." && <p>{videoDiagnostic.message}</p>}</details>}</div>}
             </div>
             <div className="playerInfo">
               <div className="playerMeta"><span>{selected.year || "—"}</span><i>·</i><span>{selected.genre}</span><i>·</i><span>{selected.duration}</span>{selected.seasonNumber && selected.episodeNumber ? <><i>·</i><span>T{selected.seasonNumber} · E{selected.episodeNumber}</span></> : null}<span className="licenseTag">{selected.license || "DERECHOS POR VERIFICAR"}</span></div>
@@ -1075,6 +1085,7 @@ export default function Home() {
                     const currentSeconds = videoRef.current?.currentTime ?? resumeAt;
                     if (currentSeconds > 0) setResumeAt(currentSeconds);
                     setSelectedAudioIndex(0);
+                    setEmbedFallbackActive(false);
                     setSourceIndex(sourceIndex === 0 ? 1 : 0);
                     setVideoAttempt((attempt) => attempt + 1);
                     setVideoState("loading");
