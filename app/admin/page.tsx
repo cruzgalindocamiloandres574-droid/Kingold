@@ -521,7 +521,7 @@ export default function AdminPage(){
    const data=await response.json().catch(()=>({}));
    if(!response.ok)throw new Error(data.error||"No se pudo revisar el siguiente lote.");
    try{await load()}catch{}
-   setMessage("Revisión Prelinger: "+(Number(data.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(data.checked)||0)+" respuestas válidas · "+(Number(data.newlyClassifiedShorts)||0)+" clasificadas como cortometrajes · "+(Number(data.confirmedDocumentaries)||0)+" confirmadas como documentales · "+(Number(data.unresolved)||0)+" sin duración · "+(Number(data.unavailable)||0)+" fuentes no disponibles · "+(Number(data.timedOut)||0)+" tiempos agotados. Pendientes totales: "+(Number(data.remainingPending)||0)+". Las fichas siguen ocultas y sin reproducción; pulsa de nuevo para revisar el siguiente lote.");
+   setMessage("Revisión Prelinger: "+(Number(data.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(data.checked)||0)+" respuestas válidas · "+(Number(data.newlyClassifiedShorts)||0)+" clasificadas como cortometrajes · "+(Number(data.confirmedDocumentaries)||0)+" confirmadas como documentales · "+(Number(data.unresolved)||0)+" sin duración · "+(Number(data.unavailable)||0)+" fuentes no disponibles · "+(Number(data.timedOut)||0)+" tiempos agotados · "+(Number(data.updateConflicts)||0)+" fichas sin actualizar. Pendientes totales: "+(Number(data.remainingPending)||0)+". Las fichas siguen ocultas y sin reproducción; pulsa de nuevo para revisar el siguiente lote.");
   }catch(error){
    setMessage("Revisión de duraciones detenida: "+(error instanceof Error?error.message:"Error de conexión. No se publicaron fichas."));
   }finally{
