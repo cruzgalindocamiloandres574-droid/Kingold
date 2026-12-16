@@ -55,6 +55,9 @@ export async function POST(request: NextRequest) {
     .eq("content_type", "documentary")
     .eq("content_metadata->>catalog_provider", "internet_archive")
     .eq("content_metadata->>runtime_review_required", "true")
+    // Avoid retrying the same unavailable items inside a multi-batch admin run.
+    // Failed checks become eligible again after 24 hours.
+    .or("content_metadata->>runtime_review_attempted_at.is.null,content_metadata->>runtime_review_attempted_at.lt." + new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
     .order("title", { ascending: true })
     .limit(BATCH_SIZE);
 
@@ -63,6 +66,16 @@ export async function POST(request: NextRequest) {
   }
 
   const rows = (pending.data || []) as PendingRuntimeRow[];
+  const attemptAt = new Date().toISOString();
+  const markAttempt = async (row: PendingRuntimeRow, metadata: Record<string, unknown>) => {
+    await db.from("movies").update({
+      content_metadata: { ...metadata, runtime_review_attempted_at: attemptAt },
+    })
+      .eq("id", row.id)
+      .eq("published", false)
+      .eq("content_type", "documentary")
+      .eq("content_metadata->>runtime_review_required", "true");
+  };
   let checked = 0;
   let newlyClassifiedShorts = 0;
   let confirmedDocumentaries = 0;
@@ -78,6 +91,7 @@ export async function POST(request: NextRequest) {
       const providerId = safeProviderId(metadata.provider_id);
       if (!providerId) {
         unresolved += 1;
+        await markAttempt(row, metadata);
         return;
       }
 
@@ -97,15 +111,18 @@ export async function POST(request: NextRequest) {
         } else {
           unavailable += 1;
         }
+        await markAttempt(row, metadata);
         return;
       }
 
       if (response.status === 429) {
         unavailable += 1;
+        await markAttempt(row, metadata);
         return;
       }
       if (!response.ok) {
         unavailable += 1;
+        await markAttempt(row, metadata);
         return;
       }
 
@@ -114,6 +131,7 @@ export async function POST(request: NextRequest) {
       checked += 1;
       if (seconds === null) {
         unresolved += 1;
+        await markAttempt(row, metadata);
         return;
       }
 
@@ -122,7 +140,8 @@ export async function POST(request: NextRequest) {
         ...metadata,
         runtime_seconds: seconds,
         runtime_review_required: false,
-        runtime_reviewed_at: new Date().toISOString(),
+        runtime_reviewed_at: attemptAt,
+        runtime_review_attempted_at: attemptAt,
         runtime_review_source: "Internet Archive Item Metadata API",
         runtime_classification_rule: "Cortometraje: menos de 1800 segundos; documental: 1800 segundos o más.",
       };
