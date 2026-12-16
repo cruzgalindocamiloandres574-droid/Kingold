@@ -137,6 +137,8 @@ test("rejects records without a safe identifier or title", () => {
 });
 test("parses human-readable Archive runtimes and video-file lengths", () => {
   assert.equal(parseInternetArchiveRuntimeSeconds("27 min 13 sec"), 1633);
+  assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: { length: "00:22:00" } }), 1320);
+  assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: { duration: "00:24:30" } }), 1470);
   assert.equal(parseInternetArchiveRuntimeSeconds("1 hr 2 min"), 3720);
   assert.equal(parseInternetArchiveRuntimeSeconds("45 seconds"), 45);
   assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: { runtime: "00:12:34" } }), 754);
@@ -148,5 +150,9 @@ test("parses human-readable Archive runtimes and video-file lengths", () => {
       { name: "film.mpg", format: "MPEG2", length: "00:18:29" },
     ],
   }), 1110);
+  assert.equal(parseInternetArchiveItemRuntimeSeconds({
+    metadata: {},
+    files: [{ name: "film.flv", format: "Flash Video", length: "00:19:00" }],
+  }), 1140);
   assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: {}, files: [{ name: "book.mp3", format: "MP3", length: "00:30:00" }] }), null);
 });
