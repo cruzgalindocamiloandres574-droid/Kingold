@@ -19,6 +19,29 @@ test("preview callback stays on the current Vercel preview origin", () => {
   );
 });
 
+test("uses the stable branch-scoped site URL instead of a one-off preview deployment URL", () => {
+  assert.equal(
+    buildAuthCallbackUrl(
+      "https://noir-vault-carmqcjhx-cruzgalindocamiloandres574-8998.vercel.app",
+      "/cuenta",
+      "https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app",
+    ),
+    "https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/auth/confirm?next=%2Fcuenta",
+  );
+});
+
+test("falls back to the current origin when no canonical site URL is configured", () => {
+  assert.equal(
+    buildAuthCallbackUrl("https://preview.example.com", "/cuenta"),
+    "https://preview.example.com/auth/confirm?next=%2Fcuenta",
+  );
+});
+
+test("rejects insecure or credential-bearing configured site URLs", () => {
+  assert.throws(() => buildAuthCallbackUrl("https://preview.example.com", "/cuenta", "http://preview.example.com"));
+  assert.throws(() => buildAuthCallbackUrl("https://preview.example.com", "/cuenta", "https://user:pass@example.com"));
+});
+
 test("local development callback supports localhost", () => {
   assert.equal(
     buildAuthCallbackUrl("http://localhost:3000", "/restablecer"),
