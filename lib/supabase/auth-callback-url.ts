@@ -1,10 +1,15 @@
 /**
- * Build auth callback URLs from the origin the user is actually visiting.
- * Preview deployments must not inherit NEXT_PUBLIC_SITE_URL from Production:
- * that can send confirmation and recovery emails to an older production build.
+ * Keep confirmation and recovery links on the stable URL configured for this
+ * deployment when available. Branch-scoped NEXT_PUBLIC_SITE_URL values keep
+ * preview links away from one-off Vercel deployment URLs that Auth may reject.
+ * Fall back to the current origin for local development or unset environments.
  */
-export function buildAuthCallbackUrl(currentOrigin: string, nextPath: string): string {
-  const origin = new URL(currentOrigin);
+export function buildAuthCallbackUrl(
+  currentOrigin: string,
+  nextPath: string,
+  configuredSiteUrl?: string,
+): string {
+  const origin = new URL(configuredSiteUrl?.trim() || currentOrigin);
   if (
     origin.username
     || origin.password
