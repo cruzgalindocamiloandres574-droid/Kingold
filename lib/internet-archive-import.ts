@@ -157,14 +157,19 @@ export function parseInternetArchiveRuntimeSeconds(value: unknown): number | nul
 export function parseInternetArchiveItemRuntimeSeconds(payload: unknown): number | null {
   if (!isRecord(payload)) return null;
   const metadata = isRecord(payload.metadata) ? payload.metadata : null;
-  const metadataRuntime = parseInternetArchiveRuntimeSeconds(metadata?.runtime);
+  // Internet Archive commonly exposes runtime in metadata.runtime, but some
+  // audiovisual items use length or duration instead. Treat those documented
+  // duration fields as equivalent before inspecting individual media files.
+  const metadataRuntime = parseInternetArchiveRuntimeSeconds(metadata?.runtime)
+    ?? parseInternetArchiveRuntimeSeconds(metadata?.length)
+    ?? parseInternetArchiveRuntimeSeconds(metadata?.duration);
   if (metadataRuntime !== null) return metadataRuntime;
 
   const files = Array.isArray(payload.files) ? payload.files.filter(isRecord) : [];
   const videoLengths = files.flatMap((file) => {
     const name = firstText(file.name).toLowerCase();
     const format = firstText(file.format).toLowerCase();
-    const isVideo = /\.(?:mp4|m4v|mkv|webm|ogv|avi|mpg|mpeg|mov)$/.test(name)
+    const isVideo = /\.(?:mp4|m4v|mkv|webm|ogv|avi|mpg|mpeg|mov|flv|f4v|m2ts|mts|ts)$/.test(name)
       || /(?:mpeg|h\.264|h264|webm|matroska|quicktime|video)/.test(format);
     if (!isVideo) return [];
     const seconds = parseInternetArchiveRuntimeSeconds(file.length);
