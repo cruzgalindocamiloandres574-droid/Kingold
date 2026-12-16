@@ -28,7 +28,7 @@ export default function RecoverAccount() {
     try {
       const supabase = createBrowserClient(url, key);
       // Keep recovery on the deployment where the request was initiated.
-      const callbackUrl = buildAuthCallbackUrl(window.location.origin, "/restablecer");
+      const callbackUrl = buildAuthCallbackUrl(window.location.origin, "/restablecer", process.env.NEXT_PUBLIC_SITE_URL);
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
         redirectTo: callbackUrl.toString(),
       });
