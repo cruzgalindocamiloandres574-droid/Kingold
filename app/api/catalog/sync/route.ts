@@ -1005,6 +1005,7 @@ async function runCatalogSync(request: NextRequest) {
       // leave the main film importer stuck on a permanently empty final page.
       const wikidataCount = await db.from("movies")
         .select("id", { count: "exact", head: true })
+        .eq("content_type", "movie")
         .not("wikidata_id", "is", null);
       if (wikidataCount.error) throw wikidataCount.error;
       const importedSoFar = wikidataCount.count || 0;
@@ -1146,6 +1147,7 @@ async function runCatalogSync(request: NextRequest) {
     // success and reconciles rows inserted by a request that lost the CAS race.
     const wikidataCount = await db.from("movies")
       .select("id", { count: "exact", head: true })
+      .eq("content_type", "movie")
       .not("wikidata_id", "is", null);
     if (wikidataCount.error) throw wikidataCount.error;
     const importedSoFar = wikidataCount.count || 0;
