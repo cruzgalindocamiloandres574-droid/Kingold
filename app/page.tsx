@@ -671,7 +671,9 @@ export default function Home() {
       ? selected.fallbackVideoUrl
       : selected.videoUrl || selected.fallbackVideoUrl
     : undefined;
-  const activeAudioUrl = selected?.audioTracks?.[selectedAudioIndex]?.url || selected?.audioUrl;
+  const activeAudioUrl = !embedFallbackActive
+    ? selected?.audioTracks?.[selectedAudioIndex]?.url || selected?.audioUrl
+    : undefined;
 
   return (
     <main className="noirSite">
