@@ -43,7 +43,7 @@ export default function Register() {
       const requestedNext = params.get("next");
       const safeNext = getSafeNext(requestedNext, window.location.origin);
       // Keep confirmation on the deployment where the signup was initiated.
-      const callbackUrl = buildAuthCallbackUrl(window.location.origin, safeNext);
+      const callbackUrl = buildAuthCallbackUrl(window.location.origin, safeNext, process.env.NEXT_PUBLIC_SITE_URL);
 
       const supabase = createBrowserClient(url, key);
       const { data, error } = await supabase.auth.signUp({
