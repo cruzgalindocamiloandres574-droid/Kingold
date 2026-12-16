@@ -588,7 +588,7 @@ export default function AdminPage(){
  </section>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Meta por sección</h2>
-  <p style={{opacity:.8}}>Objetivo de 10.000 fichas de catálogo por sección. El total incluye metadatos en preparación. La cifra "marcadas disponibles" solo cuenta fichas con estado available; no sustituye la revisión de fuente, derechos y reproducción.</p>
+  <p style={{opacity:.8}}>Objetivo de 10.000 fichas de catálogo por sección. El total incluye metadatos en preparación. La cifra de fichas «marcadas disponibles» solo cuenta registros con estado available; no sustituye la revisión de fuente, derechos y reproducción.</p>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:14}}>
    {sectionCounts.map((section)=> <div key={section.value} style={{padding:13,border:"1px solid #39332a",borderRadius:8}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"baseline"}}><strong>{section.label}</strong><small>{section.count.toLocaleString("es-CO")} / 10.000 fichas</small></div><small style={{display:"block",marginTop:6,color:"#c7a675"}}>{(sectionAvailableCounts.find((entry)=>entry.value===section.value)?.count||0).toLocaleString("es-CO")} marcadas disponibles</small>
