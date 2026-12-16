@@ -889,7 +889,7 @@ export default function Home() {
                   ))}
                   Tu navegador no puede reproducir este formato de vídeo.
                 </video>
-                {(selected.subtitleTracks || []).length > 0 && (
+                {!embedFallbackActive && (selected.subtitleTracks || []).length > 0 && (
                   <p className="playerLanguageNote">
                     {selected.subtitleNote || "Subtítulos disponibles en el idioma indicado por el selector del reproductor."}
                     {selected.subtitleCredit ? " · " + selected.subtitleCredit : ""}
