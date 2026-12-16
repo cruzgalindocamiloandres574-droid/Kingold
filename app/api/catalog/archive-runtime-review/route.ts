@@ -67,14 +67,18 @@ export async function POST(request: NextRequest) {
 
   const rows = (pending.data || []) as PendingRuntimeRow[];
   const attemptAt = new Date().toISOString();
+  let updateConflicts = 0;
   const markAttempt = async (row: PendingRuntimeRow, metadata: Record<string, unknown>) => {
-    await db.from("movies").update({
+    const marked = await db.from("movies").update({
       content_metadata: { ...metadata, runtime_review_attempted_at: attemptAt },
     })
       .eq("id", row.id)
       .eq("published", false)
       .eq("content_type", "documentary")
-      .eq("content_metadata->>runtime_review_required", "true");
+      .eq("content_metadata->>runtime_review_required", "true")
+      .select("id")
+      .maybeSingle();
+    if (marked.error || !marked.data) updateConflicts += 1;
   };
   let checked = 0;
   let newlyClassifiedShorts = 0;
@@ -82,7 +86,6 @@ export async function POST(request: NextRequest) {
   let unresolved = 0;
   let unavailable = 0;
   let timedOut = 0;
-  let updateConflicts = 0;
 
   for (let start = 0; start < rows.length; start += CONCURRENCY) {
     const group = rows.slice(start, start + CONCURRENCY);
