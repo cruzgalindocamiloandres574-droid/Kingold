@@ -1,0 +1,181 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { isSameOriginWrite } from "@/lib/same-origin-write";
+import { parseInternetArchiveItemRuntimeSeconds } from "@/lib/internet-archive-import";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const BATCH_SIZE = 20;
+const CONCURRENCY = 4;
+const METADATA_URL = "https://archive.org/metadata/";
+
+type PendingRuntimeRow = {
+  id: string;
+  title: string;
+  content_metadata: unknown;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function safeProviderId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const id = value.trim();
+  return /^[a-z0-9][a-z0-9._-]{1,99}$/i.test(id) ? id : null;
+}
+
+export async function POST(request: NextRequest) {
+  if (!isSameOriginWrite(request.headers.get("origin"), request.url)) {
+    return NextResponse.json(
+      { error: "La revisión manual solo acepta solicitudes del mismo origen." },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const db = await createClient();
+  const { data: { user }, error: authError } = await db.auth.getUser();
+  if (!user || authError) {
+    return NextResponse.json({ error: "Debes iniciar sesión con una cuenta administradora." }, { status: 401 });
+  }
+
+  const { data: profile, error: profileError } = await db
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError || profile?.role !== "admin") {
+    return NextResponse.json({ error: "Esta acción requiere una cuenta administradora." }, { status: 403 });
+  }
+
+  const pending = await db.from("movies")
+    .select("id,title,content_metadata", { count: "exact" })
+    .eq("published", false)
+    .eq("content_type", "documentary")
+    .eq("content_metadata->>catalog_provider", "internet_archive")
+    .eq("content_metadata->>runtime_review_required", "true")
+    .order("title", { ascending: true })
+    .limit(BATCH_SIZE);
+
+  if (pending.error) {
+    return NextResponse.json({ error: "No se pudo consultar la cola de duraciones pendientes." }, { status: 500 });
+  }
+
+  const rows = (pending.data || []) as PendingRuntimeRow[];
+  let checked = 0;
+  let newlyClassifiedShorts = 0;
+  let confirmedDocumentaries = 0;
+  let unresolved = 0;
+  let unavailable = 0;
+  let timedOut = 0;
+  let updateConflicts = 0;
+
+  for (let start = 0; start < rows.length; start += CONCURRENCY) {
+    const group = rows.slice(start, start + CONCURRENCY);
+    await Promise.all(group.map(async (row) => {
+      const metadata = isRecord(row.content_metadata) ? row.content_metadata : {};
+      const providerId = safeProviderId(metadata.provider_id);
+      if (!providerId) {
+        unresolved += 1;
+        return;
+      }
+
+      let response: Response;
+      try {
+        response = await fetch(METADATA_URL + encodeURIComponent(providerId), {
+          headers: {
+            Accept: "application/json",
+            "User-Agent": "NOIRVAULT/7.0 (archival runtime review)",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+      } catch (error) {
+        if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) {
+          timedOut += 1;
+        } else {
+          unavailable += 1;
+        }
+        return;
+      }
+
+      if (response.status === 429) {
+        unavailable += 1;
+        return;
+      }
+      if (!response.ok) {
+        unavailable += 1;
+        return;
+      }
+
+      const payload: unknown = await response.json().catch(() => null);
+      const seconds = parseInternetArchiveItemRuntimeSeconds(payload);
+      checked += 1;
+      if (seconds === null) {
+        unresolved += 1;
+        return;
+      }
+
+      const isShort = seconds < 30 * 60;
+      const nextMetadata = {
+        ...metadata,
+        runtime_seconds: seconds,
+        runtime_review_required: false,
+        runtime_reviewed_at: new Date().toISOString(),
+        runtime_review_source: "Internet Archive Item Metadata API",
+        runtime_classification_rule: "Cortometraje: menos de 1800 segundos; documental: 1800 segundos o más.",
+      };
+      const update = await db.from("movies").update({
+        content_type: isShort ? "short" : "documentary",
+        genre: isShort ? "Cortometraje de archivo" : "Documental de archivo",
+        runtime_minutes: Math.max(1, Math.round(seconds / 60)),
+        duration: Math.max(1, Math.round(seconds / 60)) + " min",
+        content_metadata: nextMetadata,
+      })
+        .eq("id", row.id)
+        .eq("published", false)
+        .eq("content_type", "documentary")
+        .eq("content_metadata->>runtime_review_required", "true")
+        .select("id")
+        .maybeSingle();
+
+      if (update.error || !update.data) {
+        updateConflicts += 1;
+        return;
+      }
+      if (isShort) newlyClassifiedShorts += 1;
+      else confirmedDocumentaries += 1;
+    }));
+
+    if (start + CONCURRENCY < rows.length) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+
+  const remaining = await db.from("movies")
+    .select("id", { count: "exact", head: true })
+    .eq("published", false)
+    .eq("content_type", "documentary")
+    .eq("content_metadata->>catalog_provider", "internet_archive")
+    .eq("content_metadata->>runtime_review_required", "true");
+
+  if (remaining.error) {
+    return NextResponse.json({ error: "La revisión se ejecutó, pero no se pudo actualizar el contador pendiente." }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    source: "Internet Archive · Prelinger",
+    fetchedThisBatch: rows.length,
+    checked,
+    newlyClassifiedShorts,
+    confirmedDocumentaries,
+    unresolved,
+    unavailable,
+    timedOut,
+    updateConflicts,
+    remainingPending: remaining.count || 0,
+    complete: (remaining.count || 0) === 0,
+    playback: "Solo se revisó la duración y clasificación. Todas las fichas permanecen ocultas y sin reproducción directa; no se cambiaron los permisos de derechos.",
+  });
+}
