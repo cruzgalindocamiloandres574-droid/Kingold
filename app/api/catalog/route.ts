@@ -172,7 +172,7 @@ export async function GET(request: NextRequest) {
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
     let query = db.from("movies")
-      .select(CATALOG_SELECT, { count: "planned" })
+      .select(CATALOG_SELECT)
       .eq("published", true);
     if (!isCatalogAdmin) {
       query = query
@@ -207,7 +207,7 @@ export async function GET(request: NextRequest) {
     // Stable unique tie-breaker prevents records from moving between pages
     // when status, popularity, and release year are identical.
     query = query.order("id", { ascending: true });
-    query = query.range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+    query = query.range((page - 1) * PAGE_SIZE, (page - 1) * PAGE_SIZE + PAGE_SIZE);
     if (type && allowedTypes.has(type)) query = query.eq("content_type", type);
     if (featureOnly) query = query.gte("runtime_minutes", 60);
     if (searchTerms.length) {
@@ -225,31 +225,15 @@ export async function GET(request: NextRequest) {
     if (playback === "external") query = query.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).eq("has_playable_audio_track", false).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
     if (playback === "soon") query = query.contains("content_metadata", { catalog_availability: "upcoming" });
     if (playback === "pending") query = query.contains("content_metadata", { catalog_availability: "source_pending" });
-    // Summary counts follow the selected format and are filtered by the same RLS
-    // entitlement as results, so anonymous viewers cannot infer premium inventory.
-    const countByStatus = (status: "available" | "soon") => {
-      let countQuery = db.from("movies")
-        .select("id", { count: "planned", head: true })
-        .eq("published", true)
-        .eq("status", status);
-      if (!isCatalogAdmin) {
-        countQuery = countQuery
-          .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
-      }
-      if (!hasPremiumAccess) {
-        countQuery = countQuery.eq("requires_premium", false);
-      }
-      if (type && allowedTypes.has(type)) countQuery = countQuery.eq("content_type", type);
-      return countQuery;
-    };
-    // Fetch the requested page and a fast planner-based total in one request.
-    // PostgREST applies the range to rows while preserving the estimated count.
+    // Fetch one sentinel row beyond the visible page. Counts on this complex
+    // rights-filtered query were both expensive and inaccurate: planner
+    // estimates could be smaller than the actual rows, making PostgREST reject
+    // valid later-page ranges with HTTP 416.
     const pageResult = await query;
     if (pageResult.error) throw pageResult.error;
-    const total = pageResult.count || 0;
-    const totalPages = Math.ceil(total / PAGE_SIZE);
     const fetchedRows = pageResult.data || [];
-    let pageRows: NonNullable<Awaited<typeof query>["data"]> = isCatalogAdmin
+    const hasMore = fetchedRows.length > PAGE_SIZE;
+    const visibleRows = isCatalogAdmin
       ? fetchedRows
       : fetchedRows.filter((candidate) => {
         const metadata = candidate.content_metadata && typeof candidate.content_metadata === "object" && !Array.isArray(candidate.content_metadata)
@@ -269,57 +253,22 @@ export async function GET(request: NextRequest) {
           isAdmin: false,
         });
       });
-
-    // Run summary counts sequentially. Each count applies the same RLS and
-    // rights filters across the catalogue; parallel scans can overwhelm the
-    // free database tier when the homepage requests all content types.
-    const availableResult = await countByStatus("available")
-      .or([DIRECT_MEDIA_FILTER, "reader_url.not.is.null", SAFE_EXTERNAL_EMBED_FILTER].join(","));
-    if (availableResult.error) throw availableResult.error;
-
-    // Count direct media and approved embeds together so titles that expose
-    // both do not get counted twice, and avoid a second full-catalog scan.
-    const internalResult = await countByStatus("available")
-      .or([DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(","));
-    if (internalResult.error) throw internalResult.error;
-
-    const externalResult = await countByStatus("available")
-      .is("video_url", null)
-      .is("fallback_video_url", null)
-      .is("audio_url", null)
-      .eq("has_playable_audio_track", false)
-      .not("reader_url", "is", null)
-      .is("content_metadata->>external_embed_url", null);
-    if (externalResult.error) throw externalResult.error;
-
-    const upcomingResult = await countByStatus("soon")
-      .contains("content_metadata", { catalog_availability: "upcoming" });
-    const upcomingCountAvailable = !upcomingResult.error;
-    if (upcomingResult.error) {
-      console.warn("Catalog upcoming summary count unavailable", upcomingResult.error);
-    }
-
-    const pendingResult = await countByStatus("soon")
-      .contains("content_metadata", { catalog_availability: "source_pending" });
-    const pendingCountAvailable = !pendingResult.error;
-    if (pendingResult.error) {
-      console.warn("Catalog pending summary count unavailable", pendingResult.error);
-    }
-
-    pageRows = await attachSignedStorageMedia(db, pageRows);
+    const pageRows = visibleRows.slice(0, PAGE_SIZE);
+    const signedRows = await attachSignedStorageMedia(db, pageRows);
     return NextResponse.json({
-      results: pageRows,
-      total,
-      availableTotal: availableResult.count || 0,
-      internalTotal: internalResult.count || 0,
-      externalTotal: externalResult.count || 0,
-      upcomingTotal: upcomingCountAvailable ? upcomingResult.count || 0 : null,
-      pendingTotal: pendingCountAvailable ? pendingResult.count || 0 : null,
-      upcomingCountAvailable,
-      pendingCountAvailable,
+      results: signedRows,
       page,
       pageSize: PAGE_SIZE,
-      totalPages,
+      hasMore,
+      total: null,
+      totalPages: null,
+      availableTotal: null,
+      internalTotal: null,
+      externalTotal: null,
+      upcomingTotal: null,
+      pendingTotal: null,
+      upcomingCountAvailable: false,
+      pendingCountAvailable: false,
     }, { headers: PRIVATE_CATALOG_HEADERS });
   } catch (error) {
     console.error("Catalog API error", error);
