@@ -60,8 +60,11 @@ async function enrichShortFilmRuntimes(records: InternetArchiveRecord[]) {
         return record;
       }
       if (response.status === 429) {
-        const retryAfter = response.headers.get("Retry-After") || "5";
-        throw new Error("Internet Archive limitó la consulta de duración. Espera " + retryAfter + " segundos y vuelve a intentar.");
+        // A throttled item-metadata request must not discard the entire
+        // catalogue page. Keep its runtime unresolved; the admin review queue
+        // can retry it later without blocking the import checkpoint.
+        unavailable += 1;
+        return record;
       }
       if (!response.ok) {
         unavailable += 1;
@@ -307,12 +310,16 @@ export async function POST(request: NextRequest) {
 
     const nextOffset = offset + page.docs.length;
     const complete = page.docs.length < INTERNET_ARCHIVE_IMPORT_BATCH_SIZE || nextOffset >= page.total;
+    // The exact count scanned the full provider catalogue after every
+    // batch and could time out on the free database tier. An estimated count
+    // keeps progress inexpensive; catalog section totals are shown separately
+    // by the admin dashboard.
     const totalResult = await db.from("movies")
-      .select("id", { count: "exact", head: true })
+      .select("id", { count: "estimated", head: true })
       .eq("content_type", section)
       .contains("content_metadata", { catalog_provider: "internet_archive" });
     if (totalResult.error) throw totalResult.error;
-    const total = totalResult.count || 0;
+    const total = totalResult.count ?? previousTotal + insertedCount + reclassifiedCount;
 
     const updated = await db.from("catalog_import_state").update({
       next_offset: nextOffset,
