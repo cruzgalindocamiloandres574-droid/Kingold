@@ -172,7 +172,7 @@ export async function GET(request: NextRequest) {
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
     let query = db.from("movies")
-      .select(CATALOG_SELECT, { count: "estimated" })
+      .select(CATALOG_SELECT, { count: "planned" })
       .eq("published", true);
     if (!isCatalogAdmin) {
       query = query
@@ -229,7 +229,7 @@ export async function GET(request: NextRequest) {
     // entitlement as results, so anonymous viewers cannot infer premium inventory.
     const countByStatus = (status: "available" | "soon") => {
       let countQuery = db.from("movies")
-        .select("id", { count: "estimated", head: true })
+        .select("id", { count: "planned", head: true })
         .eq("published", true)
         .eq("status", status);
       if (!isCatalogAdmin) {
@@ -242,8 +242,8 @@ export async function GET(request: NextRequest) {
       if (type && allowedTypes.has(type)) countQuery = countQuery.eq("content_type", type);
       return countQuery;
     };
-    // Fetch the requested page and its exact filtered total in one request.
-    // PostgREST applies the range to rows while preserving the full count.
+    // Fetch the requested page and a fast planner-based total in one request.
+    // PostgREST applies the range to rows while preserving the estimated count.
     const pageResult = await query;
     if (pageResult.error) throw pageResult.error;
     const total = pageResult.count || 0;
