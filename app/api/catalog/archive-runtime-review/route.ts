@@ -49,15 +49,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Esta acción requiere una cuenta administradora." }, { status: 403 });
   }
 
+  // Read only one bounded batch. A global exact count over the filtered
+  // metadata queue is unnecessary for processing and can time out on the free
+  // database tier. Failed checks become eligible again after 24 hours.
+  const retryBefore = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const pending = await db.from("movies")
-    .select("id,title,content_metadata", { count: "exact" })
+    .select("id,title,content_metadata")
     .eq("published", false)
     .eq("content_type", "documentary")
     .eq("content_metadata->>catalog_provider", "internet_archive")
     .eq("content_metadata->>runtime_review_required", "true")
-    // Avoid retrying the same unavailable items inside a multi-batch admin run.
-    // Failed checks become eligible again after 24 hours.
-    .or("content_metadata->>runtime_review_attempted_at.is.null,content_metadata->>runtime_review_attempted_at.lt." + new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
+    .or("content_metadata->>runtime_review_attempted_at.is.null,content_metadata->>runtime_review_attempted_at.lt." + retryBefore)
     .order("title", { ascending: true })
     .limit(BATCH_SIZE);
 
@@ -175,16 +177,29 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const remaining = await db.from("movies")
-    .select("id", { count: "exact", head: true })
+  const pendingBase = () => db.from("movies")
+    .select("id")
     .eq("published", false)
     .eq("content_type", "documentary")
     .eq("content_metadata->>catalog_provider", "internet_archive")
     .eq("content_metadata->>runtime_review_required", "true");
 
-  if (remaining.error) {
-    return NextResponse.json({ error: "La revisión se ejecutó, pero no se pudo actualizar el contador pendiente." }, { status: 500 });
+  // Use one-row existence checks instead of two exact counts. This keeps the
+  // action bounded and distinguishes work still pending from items cooling
+  // down after a provider timeout or unavailable response.
+  const [remaining, eligibleRemaining] = await Promise.all([
+    pendingBase().limit(1),
+    pendingBase()
+      .or("content_metadata->>runtime_review_attempted_at.is.null,content_metadata->>runtime_review_attempted_at.lt." + retryBefore)
+      .limit(1),
+  ]);
+
+  if (remaining.error || eligibleRemaining.error) {
+    return NextResponse.json({ error: "La revisión se ejecutó, pero no se pudo comprobar la cola pendiente." }, { status: 500 });
   }
+
+  const hasRemainingPending = (remaining.data || []).length > 0;
+  const hasEligiblePending = (eligibleRemaining.data || []).length > 0;
 
   return NextResponse.json({
     source: "Internet Archive · Prelinger",
@@ -196,8 +211,9 @@ export async function POST(request: NextRequest) {
     unavailable,
     timedOut,
     updateConflicts,
-    remainingPending: remaining.count || 0,
-    complete: (remaining.count || 0) === 0,
+    hasRemainingPending,
+    hasEligiblePending,
+    complete: !hasRemainingPending,
     playback: "Solo se revisó la duración y clasificación. Todas las fichas permanecen ocultas y sin reproducción directa; no se cambiaron los permisos de derechos.",
   });
 }
