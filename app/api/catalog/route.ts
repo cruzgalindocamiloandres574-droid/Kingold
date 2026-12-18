@@ -225,34 +225,6 @@ export async function GET(request: NextRequest) {
     if (playback === "external") query = query.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).eq("has_playable_audio_track", false).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
     if (playback === "soon") query = query.contains("content_metadata", { catalog_availability: "upcoming" });
     if (playback === "pending") query = query.contains("content_metadata", { catalog_availability: "source_pending" });
-    // Count the filtered result set independently so an out-of-range page can
-    // return an empty list instead of requesting an impossible PostgREST range.
-    let totalQuery = db.from("movies")
-      .select("id", { count: "exact", head: true })
-      .eq("published", true);
-    if (!isCatalogAdmin) {
-      totalQuery = totalQuery
-        .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER);
-    }
-    if (!hasPremiumAccess) {
-      totalQuery = totalQuery.eq("requires_premium", false);
-    }
-    if (type && allowedTypes.has(type)) totalQuery = totalQuery.eq("content_type", type);
-    if (featureOnly) totalQuery = totalQuery.gte("runtime_minutes", 60);
-    if (searchTerms.length) {
-      const pattern = `%${searchTerms.join("%")}%`;
-      totalQuery = totalQuery.or(`title.ilike.${pattern},synopsis.ilike.${pattern},genre.ilike.${pattern}`);
-    }
-    if (genre && genre !== "Todo") totalQuery = totalQuery.ilike("genre", `%${genre.replace(/[%_,]/g, " ")}%`);
-    if (year && /^\d{4}$/.test(year)) totalQuery = totalQuery.eq("release_year", Number(year));
-    if (language && /^[a-z]{2}$/.test(language)) totalQuery = totalQuery.eq("original_language", language);
-    if (audio === "latin") totalQuery = totalQuery.eq("has_latin_spanish", true);
-    if (audio === "spanish") totalQuery = totalQuery.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
-    if (playback === "internal") totalQuery = totalQuery.eq("status", "available").or(PLAYABLE_MEDIA_FILTER);
-    if (playback === "external") totalQuery = totalQuery.eq("status", "available").is("video_url", null).is("fallback_video_url", null).is("audio_url", null).eq("has_playable_audio_track", false).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null);
-    if (playback === "soon") totalQuery = totalQuery.contains("content_metadata", { catalog_availability: "upcoming" });
-    if (playback === "pending") totalQuery = totalQuery.contains("content_metadata", { catalog_availability: "source_pending" });
-
     // Summary counts follow the selected format and are filtered by the same RLS
     // entitlement as results, so anonymous viewers cannot infer premium inventory.
     const countByStatus = (status: "available" | "soon") => {
@@ -270,63 +242,71 @@ export async function GET(request: NextRequest) {
       if (type && allowedTypes.has(type)) countQuery = countQuery.eq("content_type", type);
       return countQuery;
     };
-    const [totalResult, availableResult, internalResult, embedResult, externalResult, upcomingResult, pendingResult] = await Promise.all([
-      totalQuery,
-      countByStatus("available")
-        .or([DIRECT_MEDIA_FILTER, "reader_url.not.is.null", SAFE_EXTERNAL_EMBED_FILTER].join(",")),
-      countByStatus("available")
-        .or(DIRECT_MEDIA_FILTER),
-      countByStatus("available")
-        .is("video_url", null)
-        .is("fallback_video_url", null)
-        .is("audio_url", null)
-        .eq("has_playable_audio_track", false)
-        .or(SAFE_EXTERNAL_EMBED_FILTER),
-      countByStatus("available")
-        .is("video_url", null)
-        .is("fallback_video_url", null)
-        .is("audio_url", null)
-        .eq("has_playable_audio_track", false)
-        .not("reader_url", "is", null)
-        .is("content_metadata->>external_embed_url", null),
-      countByStatus("soon")
-        .contains("content_metadata", { catalog_availability: "upcoming" }),
-      countByStatus("soon")
-        .contains("content_metadata", { catalog_availability: "source_pending" }),
-    ]);
-    if (totalResult.error) throw totalResult.error;
-    const total = totalResult.count || 0;
+    // Fetch the requested page and its exact filtered total in one request.
+    // PostgREST applies the range to rows while preserving the full count.
+    const pageResult = await query;
+    if (pageResult.error) throw pageResult.error;
+    const total = pageResult.count || 0;
     const totalPages = Math.ceil(total / PAGE_SIZE);
-
-    // Avoid sending an out-of-range PostgREST request when a client asks for
-    // a page beyond the filtered total (for example, after catalog changes).
-    let pageRows: NonNullable<Awaited<typeof query>["data"]> = [];
-    if (page <= totalPages) {
-      const pageResult = await query;
-      if (pageResult.error) throw pageResult.error;
-      const fetchedRows = pageResult.data || [];
-      pageRows = isCatalogAdmin
-        ? fetchedRows
-        : fetchedRows.filter((candidate) => {
-          const metadata = candidate.content_metadata && typeof candidate.content_metadata === "object" && !Array.isArray(candidate.content_metadata)
-            ? candidate.content_metadata as Record<string, unknown>
-            : null;
-          const playable = Boolean(
-            getSafeVideoUrl(candidate.video_url)
-              || getSafeVideoUrl(candidate.fallback_video_url)
-              || getSafeAudioUrl(candidate.audio_url)
-              || hasSafeAudioTrack(candidate.audio_tracks)
-              || getSafeExternalEmbedUrl(metadata?.external_embed_url)
-              || Boolean(parseNoirStorageReference(metadata)),
-          );
-          return !shouldHidePlayableMediaForNonAdmin({
-            metadata,
-            hasPlayableMedia: playable,
-            isAdmin: false,
-          });
+    const fetchedRows = pageResult.data || [];
+    let pageRows: NonNullable<Awaited<typeof query>["data"]> = isCatalogAdmin
+      ? fetchedRows
+      : fetchedRows.filter((candidate) => {
+        const metadata = candidate.content_metadata && typeof candidate.content_metadata === "object" && !Array.isArray(candidate.content_metadata)
+          ? candidate.content_metadata as Record<string, unknown>
+          : null;
+        const playable = Boolean(
+          getSafeVideoUrl(candidate.video_url)
+            || getSafeVideoUrl(candidate.fallback_video_url)
+            || getSafeAudioUrl(candidate.audio_url)
+            || hasSafeAudioTrack(candidate.audio_tracks)
+            || getSafeExternalEmbedUrl(metadata?.external_embed_url)
+            || Boolean(parseNoirStorageReference(metadata)),
+        );
+        return !shouldHidePlayableMediaForNonAdmin({
+          metadata,
+          hasPlayableMedia: playable,
+          isAdmin: false,
         });
-      pageRows = await attachSignedStorageMedia(db, pageRows);
-    }
+      });
+
+    // Run summary counts sequentially. Each count applies the same RLS and
+    // rights filters across the catalogue; parallel scans can overwhelm the
+    // free database tier when the homepage requests all content types.
+    const availableResult = await countByStatus("available")
+      .or([DIRECT_MEDIA_FILTER, "reader_url.not.is.null", SAFE_EXTERNAL_EMBED_FILTER].join(","));
+    if (availableResult.error) throw availableResult.error;
+
+    const internalResult = await countByStatus("available")
+      .or(DIRECT_MEDIA_FILTER);
+    if (internalResult.error) throw internalResult.error;
+
+    const embedResult = await countByStatus("available")
+      .is("video_url", null)
+      .is("fallback_video_url", null)
+      .is("audio_url", null)
+      .eq("has_playable_audio_track", false)
+      .or(SAFE_EXTERNAL_EMBED_FILTER);
+    if (embedResult.error) throw embedResult.error;
+
+    const externalResult = await countByStatus("available")
+      .is("video_url", null)
+      .is("fallback_video_url", null)
+      .is("audio_url", null)
+      .eq("has_playable_audio_track", false)
+      .not("reader_url", "is", null)
+      .is("content_metadata->>external_embed_url", null);
+    if (externalResult.error) throw externalResult.error;
+
+    const upcomingResult = await countByStatus("soon")
+      .contains("content_metadata", { catalog_availability: "upcoming" });
+    if (upcomingResult.error) throw upcomingResult.error;
+
+    const pendingResult = await countByStatus("soon")
+      .contains("content_metadata", { catalog_availability: "source_pending" });
+    if (pendingResult.error) throw pendingResult.error;
+
+    pageRows = await attachSignedStorageMedia(db, pageRows);
     if (availableResult.error) throw availableResult.error;
     if (internalResult.error) throw internalResult.error;
     if (embedResult.error) throw embedResult.error;
