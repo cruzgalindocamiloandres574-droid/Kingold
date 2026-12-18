@@ -201,19 +201,12 @@ export default function Home() {
   const [audioFilter, setAudioFilter] = useState<"all" | "latin" | "spanish">("all");
   const [playbackFilter, setPlaybackFilter] = useState<"all" | "internal" | "external" | "soon" | "pending">("all");
   const [featureOnly, setFeatureOnly] = useState(false);
-  const [internalTotal, setInternalTotal] = useState(0);
-  const [externalTotal, setExternalTotal] = useState(0);
-  const [upcomingTotal, setUpcomingTotal] = useState(0);
-  const [pendingTotal, setPendingTotal] = useState(0);
-  const [upcomingCountAvailable, setUpcomingCountAvailable] = useState(true);
-  const [pendingCountAvailable, setPendingCountAvailable] = useState(true);
   const [videoState, setVideoState] = useState<"loading" | "ready" | "error">("loading");
   const [videoAttempt, setVideoAttempt] = useState(0);
   const [videoDiagnostic, setVideoDiagnostic] = useState<{ code: number; message: string; source: string } | null>(null);
   const [catalogPage, setCatalogPage] = useState(1);
   const [catalogTotal, setCatalogTotal] = useState(0);
-  const [catalogTotalPages, setCatalogTotalPages] = useState(1);
-  const [catalogAvailableTotal, setCatalogAvailableTotal] = useState(0);
+  const [catalogHasMore, setCatalogHasMore] = useState(false);
   const [featuredFilm, setFeaturedFilm] = useState<Film | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
   const [catalogLoading, setCatalogLoading] = useState(true);
@@ -355,14 +348,9 @@ export default function Home() {
         if (!active) return;
         const databaseFilms: Film[] = (result.results || []).map((movie: Record<string, unknown>) => mapCatalogMovie(movie));
         setCatalogError(null);
-        setCatalogFilms(databaseFilms); setCatalogTotal(Number(result.total || 0)); setCatalogTotalPages(Number(result.totalPages || 1));
-        setCatalogAvailableTotal(Number(result.availableTotal || 0));
-        setInternalTotal(Number(result.internalTotal || 0));
-        setExternalTotal(Number(result.externalTotal || 0));
-        setUpcomingTotal(Number(result.upcomingTotal || 0));
-        setPendingTotal(Number(result.pendingTotal || 0));
-        setUpcomingCountAvailable(result.upcomingCountAvailable !== false);
-        setPendingCountAvailable(result.pendingCountAvailable !== false);
+        setCatalogFilms(databaseFilms);
+        setCatalogTotal(databaseFilms.length);
+        setCatalogHasMore(Boolean(result.hasMore));
         setCatalogLoading(false);
       })
       .catch(() => {
@@ -372,12 +360,7 @@ export default function Home() {
         // Fail closed: never offer static demo media when Supabase/RLS is unavailable.
         setCatalogFilms([]);
         setCatalogTotal(0);
-        setCatalogTotalPages(1);
-        setCatalogAvailableTotal(0);
-        setInternalTotal(0);
-        setExternalTotal(0);
-        setUpcomingTotal(0);
-        setPendingTotal(0);
+        setCatalogHasMore(false);
       });
     return () => { active = false; };
   }, [catalogPage, genre, query, audioFilter, contentType, playbackFilter, featureOnly]);
@@ -706,13 +689,13 @@ export default function Home() {
             <a className="buttonGhost" href="#catalogo">EXPLORAR CARTELERA <span>↓</span></a>
           </div>
           <div className="heroStats" aria-label="Estado del catálogo">
-            <span><strong>{catalogLoading ? "…" : catalogAvailableTotal.toString().padStart(2, "0")}</strong> CON FUENTE</span>
+            <span><strong>FUENTES</strong> IDENTIFICADAS</span>
             <i />
-            <span><strong>{catalogLoading ? "…" : internalTotal.toString().padStart(2, "0")}</strong> REPRODUCTORES EN NOIR</span>
+            <span><strong>DERECHOS</strong> REVISADOS</span>
             <i />
-            <span><strong>{catalogLoading ? "…" : externalTotal.toString().padStart(2, "0")}</strong> ENLACES EXTERNOS</span>
+            <span><strong>FORMATOS</strong> MULTIMEDIA</span>
           </div>
-          <p className="heroStatsNote">Cifras globales de todos los formatos, no solo películas. “Reproductores en NOIR” incluye archivos directos y reproductores oficiales incrustados; los incrustados dependen del proveedor y no significan que el archivo esté alojado por NOIR. Los lectores externos se abren fuera de NOIR.</p>
+          <p className="heroStatsNote">La cartelera consulta las fichas directamente y avanza por páginas. La reproducción y lectura respetan los permisos de cada proveedor.</p>
         </div>
         <div className="heroSideNote"><span>NV / 001</span><span>CURATED FOR THE CURIOUS</span></div>
       </section>
@@ -738,7 +721,7 @@ export default function Home() {
         <div className="contentWrap">
           <div className="sectionIntro">
             <div><div className="sectionOverline">{contentType === "all" ? "LA BIBLIOTECA NOIR" : CONTENT_LABELS[contentType].toUpperCase()}</div><h2>{contentType === "all" ? <>Encuentra tu próxima <em>historia.</em></> : <>Explora <em>{CONTENT_LABELS[contentType]}.</em></>}</h2><p>{contentType === "all" ? "Películas, series, manga, podcasts y más formatos en una biblioteca en crecimiento." : CONTENT_TYPES.find((item) => item.value === contentType)?.description}</p></div>
-            <div className="catalogCounter"><strong>{catalogLoading ? "…" : "≈" + catalogTotal.toLocaleString("es-CO")}</strong><span>TÍTULOS<br />EN CATÁLOGO</span></div>
+            <div className="catalogCounter"><strong>{catalogLoading ? "…" : catalogTotal.toLocaleString("es-CO")}</strong><span>TÍTULOS<br />MOSTRADOS</span></div>
           </div>
 
           <div className="catalogToolbar">
@@ -765,10 +748,10 @@ export default function Home() {
             <div className="playbackFilters" aria-label="Filtrar por tipo de reproducción">
               <span>TIPO DE ACCESO</span>
               <button className={playbackFilter === "all" ? "active" : ""} onClick={() => { setPlaybackFilter("all"); setCatalogPage(1); }}>TODOS</button>
-              <button className={playbackFilter === "internal" ? "active" : ""} onClick={() => { setPlaybackFilter("internal"); setCatalogPage(1); }}>EN NOIR <small>{catalogLoading ? "—" : "≈" + internalTotal}</small></button>
-              <button className={playbackFilter === "external" ? "active" : ""} onClick={() => { setPlaybackFilter("external"); setCatalogPage(1); }}>FUENTES EXTERNAS <small>{catalogLoading ? "—" : "≈" + externalTotal}</small></button>
-              <button className={playbackFilter === "soon" ? "active" : ""} onClick={() => { setPlaybackFilter("soon"); setCatalogPage(1); }}>PRÓXIMAMENTE <small>{catalogLoading || !upcomingCountAvailable ? "—" : "≈" + upcomingTotal}</small></button>
-              <button className={playbackFilter === "pending" ? "active" : ""} onClick={() => { setPlaybackFilter("pending"); setCatalogPage(1); }}>SIN REPRODUCCIÓN <small>{catalogLoading || !pendingCountAvailable ? "—" : "≈" + pendingTotal}</small></button>
+              <button className={playbackFilter === "internal" ? "active" : ""} onClick={() => { setPlaybackFilter("internal"); setCatalogPage(1); }}>EN NOIR</button>
+              <button className={playbackFilter === "external" ? "active" : ""} onClick={() => { setPlaybackFilter("external"); setCatalogPage(1); }}>FUENTES EXTERNAS</button>
+              <button className={playbackFilter === "soon" ? "active" : ""} onClick={() => { setPlaybackFilter("soon"); setCatalogPage(1); }}>PRÓXIMAMENTE</button>
+              <button className={playbackFilter === "pending" ? "active" : ""} onClick={() => { setPlaybackFilter("pending"); setCatalogPage(1); }}>SIN REPRODUCCIÓN</button>
             </div>
           </div>
 
@@ -814,10 +797,10 @@ export default function Home() {
               </div>
             ))}
           </div>
-          {catalogTotalPages > 1 && <div className="catalogPagination"><button disabled={catalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1,p-1))}>← ANTERIORES</button><span>PÁGINA {catalogPage} DE ≈{catalogTotalPages}</span><button disabled={catalogPage >= catalogTotalPages} onClick={() => setCatalogPage((p) => Math.min(catalogTotalPages,p+1))}>SIGUIENTES →</button></div>}
+          {(catalogPage > 1 || catalogHasMore) && <div className="catalogPagination"><button disabled={catalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1,p-1))}>← ANTERIORES</button><span>PÁGINA {catalogPage}</span><button disabled={!catalogHasMore} onClick={() => setCatalogPage((p) => p+1)}>SIGUIENTES →</button></div>}
           {catalogLoading && <div className="noResults" role="status"><strong>CARGANDO CATÁLOGO REAL…</strong><span>Consultando NOIR VAULT en Supabase.</span></div>}
           {visibleFilms.length === 0 && !catalogLoading && <div className="noResults"><strong>{query ? "No encontramos ese título." : "Esta sección está preparando su catálogo."}</strong><span>{query ? "Prueba con otro término de búsqueda." : "Publicaremos contenidos cuando la fuente, el permiso y el formato de reproducción o lectura estén verificados."}</span></div>}
-          <p className="catalogFootnote">Los totales marcados con ≈ son estimaciones rápidas del inventario; las fichas mostradas se consultan directamente y respetan los permisos. La reproducción dentro de NOIR se habilita solo cuando existe una fuente multimedia y los permisos están confirmados. Las fichas con enlace externo permiten consultar al proveedor; la escucha, lectura o reproducción ocurre fuera de NOIR hasta verificar la licencia y el archivo.</p>
+          <p className="catalogFootnote">La cantidad mostrada corresponde únicamente a esta página, no al inventario completo. La reproducción dentro de NOIR se habilita solo cuando existe una fuente multimedia y los permisos están confirmados. Las fichas con enlace externo permiten consultar al proveedor; la escucha, lectura o reproducción ocurre fuera de NOIR hasta verificar la licencia y el archivo.</p>
         </div>
       </section>
 
