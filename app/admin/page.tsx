@@ -535,14 +535,42 @@ export default function AdminPage(){
 
  async function reviewArchiveRuntimes(){
   if(!supabase||archiveRuntimeReviewBusy)return;
+  const maxBatches=3;
   setArchiveRuntimeReviewBusy(true);
-  setMessage("Revisando la duración oficial de hasta 20 fichas de Prelinger…");
+  let fetched=0,checked=0,shorts=0,documentaries=0,unresolved=0,unavailable=0,timedOut=0,conflicts=0,remaining=archiveRuntimePendingCount;
+  let completedBatches=0;
+  let stoppedReason="";
+  setMessage("Iniciando revisión Prelinger: hasta 60 fichas en esta ejecución…");
   try{
-   const response=await fetch("/api/catalog/archive-runtime-review",{method:"POST"});
-   const data=await response.json().catch(()=>({}));
-   if(!response.ok)throw new Error(data.error||"No se pudo revisar el siguiente lote.");
+   for(let batch=1;batch<=maxBatches;batch++){
+    setMessage("Revisión Prelinger · lote "+batch+" de "+maxBatches+"… "+fetched+" fichas consultadas hasta ahora.");
+    const response=await fetch("/api/catalog/archive-runtime-review",{method:"POST"});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok){
+     stoppedReason=data.error||"No se pudo completar el siguiente lote.";
+     break;
+    }
+    completedBatches++;
+    fetched+=Number(data.fetchedThisBatch)||0;
+    checked+=Number(data.checked)||0;
+    shorts+=Number(data.newlyClassifiedShorts)||0;
+    documentaries+=Number(data.confirmedDocumentaries)||0;
+    unresolved+=Number(data.unresolved)||0;
+    unavailable+=Number(data.unavailable)||0;
+    timedOut+=Number(data.timedOut)||0;
+    conflicts+=Number(data.updateConflicts)||0;
+    remaining=Number(data.remainingPending)||0;
+    if((Number(data.fetchedThisBatch)||0)===0||remaining===0)break;
+    if(batch<maxBatches)await new Promise(resolve=>setTimeout(resolve,600));
+   }
    try{await load()}catch{}
-   setMessage("Revisión Prelinger: "+(Number(data.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(data.checked)||0)+" respuestas válidas · "+(Number(data.newlyClassifiedShorts)||0)+" clasificadas como cortometrajes · "+(Number(data.confirmedDocumentaries)||0)+" confirmadas como documentales · "+(Number(data.unresolved)||0)+" sin duración · "+(Number(data.unavailable)||0)+" fuentes no disponibles · "+(Number(data.timedOut)||0)+" tiempos agotados · "+(Number(data.updateConflicts)||0)+" fichas sin actualizar. Pendientes totales: "+(Number(data.remainingPending)||0)+". Las fichas siguen ocultas y sin reproducción; pulsa de nuevo para revisar el siguiente lote.");
+   if(completedBatches===0)throw new Error(stoppedReason||"No se pudo revisar el siguiente lote.");
+   const continuation=remaining===0
+    ?" No quedan fichas pendientes de duración."
+    :stoppedReason
+     ?" La ejecución se detuvo: "+stoppedReason
+     :" Pulsa de nuevo para continuar con los siguientes lotes.";
+   setMessage("Revisión Prelinger: "+completedBatches+" lote(s) · "+fetched+" fichas consultadas · "+checked+" respuestas válidas · "+shorts+" cortometrajes clasificados · "+documentaries+" documentales confirmados · "+unresolved+" sin duración · "+unavailable+" fuentes no disponibles · "+timedOut+" tiempos agotados · "+conflicts+" conflictos de actualización. Pendientes totales: "+remaining+"."+continuation+" Las fichas siguen ocultas y sin reproducción hasta completar la revisión de derechos.");
   }catch(error){
    setMessage("Revisión de duraciones detenida: "+(error instanceof Error?error.message:"Error de conexión. No se publicaron fichas."));
   }finally{
