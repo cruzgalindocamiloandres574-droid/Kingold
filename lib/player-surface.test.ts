@@ -21,7 +21,8 @@ test("renders a fallback-only video player surface", () => {
     true,
   );
 });
-\ntest("renders a reader-only title with its external page", () => {
+
+test("renders a reader-only title with its external page", () => {
   assert.equal(hasPlayerSurface({ readerUrl: "https://reader.example.org/title/1" }), true);
 });
 
