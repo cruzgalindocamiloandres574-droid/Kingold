@@ -307,12 +307,6 @@ export async function GET(request: NextRequest) {
     if (pendingResult.error) throw pendingResult.error;
 
     pageRows = await attachSignedStorageMedia(db, pageRows);
-    if (availableResult.error) throw availableResult.error;
-    if (internalResult.error) throw internalResult.error;
-    if (embedResult.error) throw embedResult.error;
-    if (externalResult.error) throw externalResult.error;
-    if (upcomingResult.error) throw upcomingResult.error;
-    if (pendingResult.error) throw pendingResult.error;
     return NextResponse.json({
       results: pageRows,
       total,
