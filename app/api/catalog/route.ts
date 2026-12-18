@@ -300,11 +300,17 @@ export async function GET(request: NextRequest) {
 
     const upcomingResult = await countByStatus("soon")
       .contains("content_metadata", { catalog_availability: "upcoming" });
-    if (upcomingResult.error) throw upcomingResult.error;
+    const upcomingCountAvailable = !upcomingResult.error;
+    if (upcomingResult.error) {
+      console.warn("Catalog upcoming summary count unavailable", upcomingResult.error);
+    }
 
     const pendingResult = await countByStatus("soon")
       .contains("content_metadata", { catalog_availability: "source_pending" });
-    if (pendingResult.error) throw pendingResult.error;
+    const pendingCountAvailable = !pendingResult.error;
+    if (pendingResult.error) {
+      console.warn("Catalog pending summary count unavailable", pendingResult.error);
+    }
 
     pageRows = await attachSignedStorageMedia(db, pageRows);
     return NextResponse.json({
@@ -313,8 +319,10 @@ export async function GET(request: NextRequest) {
       availableTotal: availableResult.count || 0,
       internalTotal: (internalResult.count || 0) + (embedResult.count || 0),
       externalTotal: externalResult.count || 0,
-      upcomingTotal: upcomingResult.count || 0,
-      pendingTotal: pendingResult.count || 0,
+      upcomingTotal: upcomingCountAvailable ? upcomingResult.count || 0 : null,
+      pendingTotal: pendingCountAvailable ? pendingResult.count || 0 : null,
+      upcomingCountAvailable,
+      pendingCountAvailable,
       page,
       pageSize: PAGE_SIZE,
       totalPages,
