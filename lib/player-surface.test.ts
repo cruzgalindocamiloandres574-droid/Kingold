@@ -14,7 +14,14 @@ test("renders official embeds even when no external reader page is present", () 
   );
 });
 
-test("renders a reader-only title with its external page", () => {
+
+test("renders a fallback-only video player surface", () => {
+  assert.equal(
+    hasPlayerSurface({ fallbackVideoUrl: "https://media.example.org/fallback.mp4" }),
+    true,
+  );
+});
+\ntest("renders a reader-only title with its external page", () => {
   assert.equal(hasPlayerSurface({ readerUrl: "https://reader.example.org/title/1" }), true);
 });
 
