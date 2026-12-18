@@ -172,7 +172,7 @@ export async function GET(request: NextRequest) {
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
     let query = db.from("movies")
-      .select(CATALOG_SELECT, { count: "exact" })
+      .select(CATALOG_SELECT, { count: "estimated" })
       .eq("published", true);
     if (!isCatalogAdmin) {
       query = query
@@ -229,7 +229,7 @@ export async function GET(request: NextRequest) {
     // entitlement as results, so anonymous viewers cannot infer premium inventory.
     const countByStatus = (status: "available" | "soon") => {
       let countQuery = db.from("movies")
-        .select("id", { count: "exact", head: true })
+        .select("id", { count: "estimated", head: true })
         .eq("published", true)
         .eq("status", status);
       if (!isCatalogAdmin) {
@@ -277,17 +277,11 @@ export async function GET(request: NextRequest) {
       .or([DIRECT_MEDIA_FILTER, "reader_url.not.is.null", SAFE_EXTERNAL_EMBED_FILTER].join(","));
     if (availableResult.error) throw availableResult.error;
 
+    // Count direct media and approved embeds together so titles that expose
+    // both do not get counted twice, and avoid a second full-catalog scan.
     const internalResult = await countByStatus("available")
-      .or(DIRECT_MEDIA_FILTER);
+      .or([DIRECT_MEDIA_FILTER, SAFE_EXTERNAL_EMBED_FILTER].join(","));
     if (internalResult.error) throw internalResult.error;
-
-    const embedResult = await countByStatus("available")
-      .is("video_url", null)
-      .is("fallback_video_url", null)
-      .is("audio_url", null)
-      .eq("has_playable_audio_track", false)
-      .or(SAFE_EXTERNAL_EMBED_FILTER);
-    if (embedResult.error) throw embedResult.error;
 
     const externalResult = await countByStatus("available")
       .is("video_url", null)
@@ -317,7 +311,7 @@ export async function GET(request: NextRequest) {
       results: pageRows,
       total,
       availableTotal: availableResult.count || 0,
-      internalTotal: (internalResult.count || 0) + (embedResult.count || 0),
+      internalTotal: internalResult.count || 0,
       externalTotal: externalResult.count || 0,
       upcomingTotal: upcomingCountAvailable ? upcomingResult.count || 0 : null,
       pendingTotal: pendingCountAvailable ? pendingResult.count || 0 : null,
