@@ -250,7 +250,16 @@ export async function POST(request: NextRequest) {
     const seenTitles = new Set<string>();
     const rows = sourceRecords.flatMap((record) => {
       const row = buildInternetArchiveCatalogRow(record);
-      if (!row || row.content_type !== section) return [];
+      if (!row) return [];
+      // A short-film import must retain records whose runtime is still
+      // unknown as unpublished documentary metadata. The admin flow reviews
+      // that queue immediately after this import and can reclassify confirmed
+      // shorts later. Previously this filter discarded those records before
+      // they could enter the review queue.
+      const unresolvedShort = section === "short"
+        && parseInternetArchiveRuntimeSeconds(record.runtime) === null
+        && row.content_metadata.runtime_review_required === true;
+      if (row.content_type !== section && !unresolvedShort) return [];
       const key = row.title.toLocaleLowerCase("es");
       if (seenTitles.has(key)) return [];
       seenTitles.add(key);
