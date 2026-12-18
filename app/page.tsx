@@ -205,6 +205,8 @@ export default function Home() {
   const [externalTotal, setExternalTotal] = useState(0);
   const [upcomingTotal, setUpcomingTotal] = useState(0);
   const [pendingTotal, setPendingTotal] = useState(0);
+  const [upcomingCountAvailable, setUpcomingCountAvailable] = useState(true);
+  const [pendingCountAvailable, setPendingCountAvailable] = useState(true);
   const [videoState, setVideoState] = useState<"loading" | "ready" | "error">("loading");
   const [videoAttempt, setVideoAttempt] = useState(0);
   const [videoDiagnostic, setVideoDiagnostic] = useState<{ code: number; message: string; source: string } | null>(null);
@@ -359,6 +361,8 @@ export default function Home() {
         setExternalTotal(Number(result.externalTotal || 0));
         setUpcomingTotal(Number(result.upcomingTotal || 0));
         setPendingTotal(Number(result.pendingTotal || 0));
+        setUpcomingCountAvailable(result.upcomingCountAvailable !== false);
+        setPendingCountAvailable(result.pendingCountAvailable !== false);
         setCatalogLoading(false);
       })
       .catch(() => {
@@ -763,8 +767,8 @@ export default function Home() {
               <button className={playbackFilter === "all" ? "active" : ""} onClick={() => { setPlaybackFilter("all"); setCatalogPage(1); }}>TODOS</button>
               <button className={playbackFilter === "internal" ? "active" : ""} onClick={() => { setPlaybackFilter("internal"); setCatalogPage(1); }}>EN NOIR <small>{catalogLoading ? "—" : internalTotal}</small></button>
               <button className={playbackFilter === "external" ? "active" : ""} onClick={() => { setPlaybackFilter("external"); setCatalogPage(1); }}>FUENTES EXTERNAS <small>{catalogLoading ? "—" : externalTotal}</small></button>
-              <button className={playbackFilter === "soon" ? "active" : ""} onClick={() => { setPlaybackFilter("soon"); setCatalogPage(1); }}>PRÓXIMAMENTE <small>{catalogLoading ? "—" : upcomingTotal}</small></button>
-              <button className={playbackFilter === "pending" ? "active" : ""} onClick={() => { setPlaybackFilter("pending"); setCatalogPage(1); }}>SIN REPRODUCCIÓN <small>{catalogLoading ? "—" : pendingTotal}</small></button>
+              <button className={playbackFilter === "soon" ? "active" : ""} onClick={() => { setPlaybackFilter("soon"); setCatalogPage(1); }}>PRÓXIMAMENTE <small>{catalogLoading || !upcomingCountAvailable ? "—" : upcomingTotal}</small></button>
+              <button className={playbackFilter === "pending" ? "active" : ""} onClick={() => { setPlaybackFilter("pending"); setCatalogPage(1); }}>SIN REPRODUCCIÓN <small>{catalogLoading || !pendingCountAvailable ? "—" : pendingTotal}</small></button>
             </div>
           </div>
 
