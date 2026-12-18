@@ -738,7 +738,7 @@ export default function Home() {
         <div className="contentWrap">
           <div className="sectionIntro">
             <div><div className="sectionOverline">{contentType === "all" ? "LA BIBLIOTECA NOIR" : CONTENT_LABELS[contentType].toUpperCase()}</div><h2>{contentType === "all" ? <>Encuentra tu próxima <em>historia.</em></> : <>Explora <em>{CONTENT_LABELS[contentType]}.</em></>}</h2><p>{contentType === "all" ? "Películas, series, manga, podcasts y más formatos en una biblioteca en crecimiento." : CONTENT_TYPES.find((item) => item.value === contentType)?.description}</p></div>
-            <div className="catalogCounter"><strong>{catalogLoading ? "…" : catalogTotal.toLocaleString("es-CO")}</strong><span>TÍTULOS<br />EN CATÁLOGO</span></div>
+            <div className="catalogCounter"><strong>{catalogLoading ? "…" : "≈" + catalogTotal.toLocaleString("es-CO")}</strong><span>TÍTULOS<br />EN CATÁLOGO</span></div>
           </div>
 
           <div className="catalogToolbar">
@@ -765,10 +765,10 @@ export default function Home() {
             <div className="playbackFilters" aria-label="Filtrar por tipo de reproducción">
               <span>TIPO DE ACCESO</span>
               <button className={playbackFilter === "all" ? "active" : ""} onClick={() => { setPlaybackFilter("all"); setCatalogPage(1); }}>TODOS</button>
-              <button className={playbackFilter === "internal" ? "active" : ""} onClick={() => { setPlaybackFilter("internal"); setCatalogPage(1); }}>EN NOIR <small>{catalogLoading ? "—" : internalTotal}</small></button>
-              <button className={playbackFilter === "external" ? "active" : ""} onClick={() => { setPlaybackFilter("external"); setCatalogPage(1); }}>FUENTES EXTERNAS <small>{catalogLoading ? "—" : externalTotal}</small></button>
-              <button className={playbackFilter === "soon" ? "active" : ""} onClick={() => { setPlaybackFilter("soon"); setCatalogPage(1); }}>PRÓXIMAMENTE <small>{catalogLoading || !upcomingCountAvailable ? "—" : upcomingTotal}</small></button>
-              <button className={playbackFilter === "pending" ? "active" : ""} onClick={() => { setPlaybackFilter("pending"); setCatalogPage(1); }}>SIN REPRODUCCIÓN <small>{catalogLoading || !pendingCountAvailable ? "—" : pendingTotal}</small></button>
+              <button className={playbackFilter === "internal" ? "active" : ""} onClick={() => { setPlaybackFilter("internal"); setCatalogPage(1); }}>EN NOIR <small>{catalogLoading ? "—" : "≈" + internalTotal}</small></button>
+              <button className={playbackFilter === "external" ? "active" : ""} onClick={() => { setPlaybackFilter("external"); setCatalogPage(1); }}>FUENTES EXTERNAS <small>{catalogLoading ? "—" : "≈" + externalTotal}</small></button>
+              <button className={playbackFilter === "soon" ? "active" : ""} onClick={() => { setPlaybackFilter("soon"); setCatalogPage(1); }}>PRÓXIMAMENTE <small>{catalogLoading || !upcomingCountAvailable ? "—" : "≈" + upcomingTotal}</small></button>
+              <button className={playbackFilter === "pending" ? "active" : ""} onClick={() => { setPlaybackFilter("pending"); setCatalogPage(1); }}>SIN REPRODUCCIÓN <small>{catalogLoading || !pendingCountAvailable ? "—" : "≈" + pendingTotal}</small></button>
             </div>
           </div>
 
@@ -814,10 +814,10 @@ export default function Home() {
               </div>
             ))}
           </div>
-          {catalogTotalPages > 1 && <div className="catalogPagination"><button disabled={catalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1,p-1))}>← ANTERIORES</button><span>PÁGINA {catalogPage} DE {catalogTotalPages}</span><button disabled={catalogPage >= catalogTotalPages} onClick={() => setCatalogPage((p) => Math.min(catalogTotalPages,p+1))}>SIGUIENTES →</button></div>}
+          {catalogTotalPages > 1 && <div className="catalogPagination"><button disabled={catalogPage <= 1} onClick={() => setCatalogPage((p) => Math.max(1,p-1))}>← ANTERIORES</button><span>PÁGINA {catalogPage} DE ≈{catalogTotalPages}</span><button disabled={catalogPage >= catalogTotalPages} onClick={() => setCatalogPage((p) => Math.min(catalogTotalPages,p+1))}>SIGUIENTES →</button></div>}
           {catalogLoading && <div className="noResults" role="status"><strong>CARGANDO CATÁLOGO REAL…</strong><span>Consultando NOIR VAULT en Supabase.</span></div>}
           {visibleFilms.length === 0 && !catalogLoading && <div className="noResults"><strong>{query ? "No encontramos ese título." : "Esta sección está preparando su catálogo."}</strong><span>{query ? "Prueba con otro término de búsqueda." : "Publicaremos contenidos cuando la fuente, el permiso y el formato de reproducción o lectura estén verificados."}</span></div>}
-          <p className="catalogFootnote">La reproducción dentro de NOIR se habilita solo cuando existe una fuente multimedia y los permisos están confirmados. Las fichas con enlace externo permiten consultar al proveedor; la escucha, lectura o reproducción ocurre fuera de NOIR hasta verificar la licencia y el archivo.</p>
+          <p className="catalogFootnote">Los totales marcados con ≈ son estimaciones rápidas del inventario; las fichas mostradas se consultan directamente y respetan los permisos. La reproducción dentro de NOIR se habilita solo cuando existe una fuente multimedia y los permisos están confirmados. Las fichas con enlace externo permiten consultar al proveedor; la escucha, lectura o reproducción ocurre fuera de NOIR hasta verificar la licencia y el archivo.</p>
         </div>
       </section>
 
