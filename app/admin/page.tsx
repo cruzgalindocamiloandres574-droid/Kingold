@@ -497,7 +497,7 @@ export default function AdminPage(){
    // documentaries; automatically review one 20-item runtime batch after a
    // short import so the next confirmed short films are reclassified without
    // requiring a second manual button press.
-   if(section==="short"&&archiveRuntimePendingCount>0){
+   if(section==="short"){
     try{
      const reviewResponse=await fetch("/api/catalog/archive-runtime-review",{method:"POST"});
      const reviewData=await reviewResponse.json().catch(()=>({}));
