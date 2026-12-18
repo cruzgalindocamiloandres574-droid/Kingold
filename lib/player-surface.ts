@@ -23,6 +23,6 @@ export function hasFeaturedPlaybackSurface(input: PlayerSurfaceInput): boolean {
 
 /** Whether opening a selected title can render at least one player surface. */
 export function hasPlayerSurface(input: PlayerSurfaceInput): boolean {
-  return [input.videoUrl, input.audioUrl, input.readerUrl, input.externalEmbedUrl]
+  return [input.videoUrl, input.fallbackVideoUrl, input.audioUrl, input.readerUrl, input.externalEmbedUrl]
     .some((value) => typeof value === "string" && value.trim().length > 0);
 }
