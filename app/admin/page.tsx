@@ -504,7 +504,7 @@ export default function AdminPage(){
      if(!reviewResponse.ok){
       runtimeReviewFailure=reviewData.error||"No se pudo revisar la duración de los cortometrajes pendientes.";
      }else{
-      runtimeReviewSummary=" Revisión automática de duración: "+(Number(reviewData.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(reviewData.newlyClassifiedShorts)||0)+" cortometrajes confirmados · "+(Number(reviewData.confirmedDocumentaries)||0)+" documentales confirmados · "+(Number(reviewData.remainingPending)||0)+" duraciones pendientes.";
+      runtimeReviewSummary=" Revisión automática de duración: "+(Number(reviewData.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(reviewData.newlyClassifiedShorts)||0)+" cortometrajes confirmados · "+(Number(reviewData.confirmedDocumentaries)||0)+" documentales confirmados · "+(reviewData.hasRemainingPending?"quedan fichas pendientes de derechos o duración":"no quedan fichas pendientes de duración").
      }
     }catch(error){
      runtimeReviewFailure=error instanceof Error?error.message:"No se pudo revisar la duración.";
@@ -537,7 +537,7 @@ export default function AdminPage(){
   if(!supabase||archiveRuntimeReviewBusy)return;
   const maxBatches=3;
   setArchiveRuntimeReviewBusy(true);
-  let fetched=0,checked=0,shorts=0,documentaries=0,unresolved=0,unavailable=0,timedOut=0,conflicts=0,remaining=archiveRuntimePendingCount;
+  let fetched=0,checked=0,shorts=0,documentaries=0,unresolved=0,unavailable=0,timedOut=0,conflicts=0,hasRemainingPending=archiveRuntimePendingCount>0,hasEligiblePending=archiveRuntimeEligibleCount>0;
   let completedBatches=0;
   let stoppedReason="";
   setMessage("Iniciando revisión Prelinger: hasta 60 fichas en esta ejecución…");
@@ -559,18 +559,21 @@ export default function AdminPage(){
     unavailable+=Number(data.unavailable)||0;
     timedOut+=Number(data.timedOut)||0;
     conflicts+=Number(data.updateConflicts)||0;
-    remaining=Number(data.remainingPending)||0;
-    if((Number(data.fetchedThisBatch)||0)===0||remaining===0)break;
+    hasRemainingPending=data.hasRemainingPending===true;
+    hasEligiblePending=data.hasEligiblePending===true;
+    if((Number(data.fetchedThisBatch)||0)===0||!hasEligiblePending)break;
     if(batch<maxBatches)await new Promise(resolve=>setTimeout(resolve,600));
    }
    try{await load()}catch{}
    if(completedBatches===0)throw new Error(stoppedReason||"No se pudo revisar el siguiente lote.");
-   const continuation=remaining===0
+   const continuation=!hasRemainingPending
     ?" No quedan fichas pendientes de duración."
-    :stoppedReason
-     ?" La ejecución se detuvo: "+stoppedReason
-     :" Pulsa de nuevo para continuar con los siguientes lotes.";
-   setMessage("Revisión Prelinger: "+completedBatches+" lote(s) · "+fetched+" fichas consultadas · "+checked+" respuestas válidas · "+shorts+" cortometrajes clasificados · "+documentaries+" documentales confirmados · "+unresolved+" sin duración · "+unavailable+" fuentes no disponibles · "+timedOut+" tiempos agotados · "+conflicts+" conflictos de actualización. Pendientes totales: "+remaining+"."+continuation+" Las fichas siguen ocultas y sin reproducción hasta completar la revisión de derechos.");
+    :!hasEligiblePending
+     ?" Quedan fichas en espera; las fuentes que no respondieron se podrán reintentar después de 24 horas."
+     :stoppedReason
+      ?" La ejecución se detuvo: "+stoppedReason
+      :" Pulsa de nuevo para continuar con los siguientes lotes.";
+   setMessage("Revisión Prelinger: "+completedBatches+" lote(s) · "+fetched+" fichas consultadas · "+checked+" respuestas válidas · "+shorts+" cortometrajes clasificados · "+documentaries+" documentales confirmados · "+unresolved+" sin duración · "+unavailable+" fuentes no disponibles · "+timedOut+" tiempos agotados · "+conflicts+" conflictos de actualización."+continuation+" Las fichas siguen ocultas y sin reproducción hasta completar la revisión de derechos.");
   }catch(error){
    setMessage("Revisión de duraciones detenida: "+(error instanceof Error?error.message:"Error de conexión. No se publicaron fichas."));
   }finally{
