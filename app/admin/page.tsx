@@ -504,7 +504,7 @@ export default function AdminPage(){
      if(!reviewResponse.ok){
       runtimeReviewFailure=reviewData.error||"No se pudo revisar la duración de los cortometrajes pendientes.";
      }else{
-      runtimeReviewSummary=" Revisión automática de duración: "+(Number(reviewData.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(reviewData.newlyClassifiedShorts)||0)+" cortometrajes confirmados · "+(Number(reviewData.confirmedDocumentaries)||0)+" documentales confirmados · "+(reviewData.hasRemainingPending?"quedan fichas pendientes de derechos o duración":"no quedan fichas pendientes de duración").
+      runtimeReviewSummary=" Revisión automática de duración: "+(Number(reviewData.fetchedThisBatch)||0)+" fichas consultadas · "+(Number(reviewData.newlyClassifiedShorts)||0)+" cortometrajes confirmados · "+(Number(reviewData.confirmedDocumentaries)||0)+" documentales confirmados · "+(reviewData.hasRemainingPending?"quedan fichas pendientes de derechos o duración":"no quedan fichas pendientes de duración");
      }
     }catch(error){
      runtimeReviewFailure=error instanceof Error?error.message:"No se pudo revisar la duración.";
