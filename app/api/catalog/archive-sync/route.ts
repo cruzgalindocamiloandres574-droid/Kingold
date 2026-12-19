@@ -10,6 +10,7 @@ import {
   parseInternetArchiveSearchPage,
   parseInternetArchiveRuntimeSeconds,
   parseInternetArchiveItemRuntimeSeconds,
+  shouldIncludeInternetArchiveRowForSection,
   type InternetArchiveRecord,
 } from "@/lib/internet-archive-import";
 
@@ -256,10 +257,7 @@ export async function POST(request: NextRequest) {
       // that queue immediately after this import and can reclassify confirmed
       // shorts later. Previously this filter discarded those records before
       // they could enter the review queue.
-      const unresolvedShort = section === "short"
-        && parseInternetArchiveRuntimeSeconds(record.runtime) === null
-        && row.content_metadata.runtime_review_required === true;
-      if (row.content_type !== section && !unresolvedShort) return [];
+      if (!shouldIncludeInternetArchiveRowForSection(row, record, section)) return [];
       const key = row.title.toLocaleLowerCase("es");
       if (seenTitles.has(key)) return [];
       seenTitles.add(key);
