@@ -453,17 +453,19 @@ export default function AdminPage(){
   }
  }
 
- async function syncArchiveSection(section:"documentary"|"short"){
+ async function syncArchiveSection(section:"documentary"|"short",mode:"normal"|"backfill"="normal"){
   if(!supabase||archiveSyncBusy||archiveRuntimeReviewBusy)return;
   setArchiveSyncBusy(true);
   const label=section==="documentary"?"documentales":"cortometrajes";
+  const operationLabel=mode==="backfill"?"recuperación histórica de cortometrajes":label;
   const maxBatches=3;
   let batches=0,fetched=0,eligible=0,inserted=0,reclassified=0,runtimeChecked=0,runtimeTimeouts=0,runtimeUnavailable=0,unclassified=0,overLimit=0,total=0;
   let complete=false,failure="";
-  setMessage("Consultando Internet Archive · "+label+" · hasta "+(maxBatches*20)+" fichas…");
+  setMessage("Consultando Internet Archive · "+operationLabel+" · hasta "+(maxBatches*20)+" fichas…");
   try{
    for(let batch=0;batch<maxBatches;batch++){
-    const response=await fetch("/api/catalog/archive-sync?section="+encodeURIComponent(section),{method:"POST"});
+    const modeQuery=mode==="backfill"?"&mode=backfill":"";
+    const response=await fetch("/api/catalog/archive-sync?section="+encodeURIComponent(section)+modeQuery,{method:"POST"});
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
      failure=data.error||"No se pudo importar desde Internet Archive.";
@@ -481,7 +483,7 @@ export default function AdminPage(){
     overLimit+=Number(data.overShortLimitThisBatch)||0;
     total=Number(data.importedSoFar)||total;
     complete=Boolean(data.complete);
-    setMessage("Internet Archive · "+label+" · lote "+batches+"/"+maxBatches+" · "+fetched+" fichas consultadas · "+inserted+" nuevas · "+reclassified+" reclasificadas…");
+    setMessage("Internet Archive · "+operationLabel+" · lote "+batches+"/"+maxBatches+" · "+fetched+" fichas consultadas · "+inserted+" nuevas · "+reclassified+" reclasificadas…");
     if(complete)break;
     if(batch+1<maxBatches)await new Promise(resolve=>setTimeout(resolve,500));
    }
@@ -523,13 +525,13 @@ export default function AdminPage(){
    const continuation=failure
     ?" Se detuvo tras "+batches+" lote(s): "+failure
     :complete
-     ?" Importación de esta sección completada."
+     ?(mode==="backfill"?" Recuperación histórica completada.":" Importación de esta sección completada.")
      :" Se procesaron "+batches+" lote(s). Pulsa de nuevo para continuar.";
-   setMessage("Internet Archive · "+label+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" fichas consultadas para duración · "+runtimeTimeouts+" consultas agotaron tiempo · "+runtimeUnavailable+" no disponibles · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+continuation+runtimeReviewSummary+(runtimeReviewFailure?" La revisión automática de duración quedó pendiente: "+runtimeReviewFailure:"")+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
+   setMessage("Internet Archive · "+operationLabel+": "+fetched+" consultadas · "+eligible+" válidas · "+inserted+" nuevas · "+reclassified+" reclasificadas · "+runtimeChecked+" fichas consultadas para duración · "+runtimeTimeouts+" consultas agotaron tiempo · "+runtimeUnavailable+" no disponibles · "+unclassified+" sin duración · "+total+" acumuladas. "+detail+continuation+runtimeReviewSummary+(runtimeReviewFailure?" La revisión automática de duración quedó pendiente: "+runtimeReviewFailure:"")+" Todas quedan ocultas al público, sin archivos ni reproducción, hasta completar la revisión de derechos.");
   }catch(error){
    if(batches>0){try{await load()}catch{}}
    const reason=error instanceof Error?error.message:"Error de conexión con Internet Archive.";
-   setMessage("Importación de "+label+" detenida tras "+batches+" lote(s): "+fetched+" fichas consultadas, "+inserted+" nuevas, "+total+" acumuladas. "+reason+" El checkpoint conserva el avance confirmado.");
+   setMessage("Proceso de "+operationLabel+" detenido tras "+batches+" lote(s): "+fetched+" fichas consultadas, "+inserted+" nuevas, "+total+" acumuladas. "+reason+" El checkpoint independiente conserva el avance confirmado.");
   }finally{setArchiveSyncBusy(false)}
  }
 
@@ -632,7 +634,7 @@ export default function AdminPage(){
  return <main className="section" style={{maxWidth:1000,margin:"0 auto"}}><Link href="/">← NOIR VAULT</Link><h1>NOIR VAULT / ADMIN</h1><p>{message}</p>{allowed&&<>
  <section style={{padding:22,border:"1px solid #39332a",borderRadius:12,marginTop:24}}>
   <h2>Ampliar biblioteca</h2><p style={{opacity:.8}}>Fichas de Internet Archive importadas y pendientes de revisión: <strong>{archivePendingCount.toLocaleString("es-CO")}</strong>. Son metadatos internos, no archivos de vídeo reproducibles.</p><p style={{opacity:.8}}>Desglose oculto al público: <strong>{archiveDocumentaryPendingCount.toLocaleString("es-CO")}</strong> documentales y <strong>{archiveShortPendingCount.toLocaleString("es-CO")}</strong> cortometrajes. Estas fichas sí están guardadas en NOIR VAULT, pero no aparecen en la cartelera mientras se revisan los derechos de la copia exacta y de sus componentes. También se pueden revisar las duraciones que faltan para recuperar cortometrajes clasificados provisionalmente como documentales.</p><p style={{opacity:.72,fontSize:12}}>Revisión de duración: <strong>{archiveRuntimeEligibleCount.toLocaleString("es-CO")}</strong> disponibles ahora de <strong>{archiveRuntimePendingCount.toLocaleString("es-CO")}</strong> pendientes. Las fuentes que agotan el tiempo o no responden se vuelven a intentar después de 24 horas.</p>
-  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes incorporan fichas internas de Prelinger; no descargan vídeos. Se mantienen ocultas al público hasta verificar la licencia de la copia exacta y el permiso comercial para reutilizar también sus metadatos y descripciones. Anime, manga, series y podcasts ya cuentan con importación de metadatos CC0 desde Wikidata. La categoría adicional incorpora películas de concierto, no grabaciones de conciertos en general. Los vídeos y grabaciones no se importan ni se publican automáticamente.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy||archiveRuntimeReviewBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR HASTA 60 FICHAS DOCUMENTALES (3 LOTES)"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy||archiveRuntimeReviewBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR CORTOMETRAJES + REVISAR DURACIÓN (HASTA 60 FICHAS)"}</button><button className="btn" type="button" onClick={()=>void reviewArchiveRuntimes()} disabled={archiveRuntimeReviewBusy||archiveSyncBusy||archiveRuntimeEligibleCount===0}>{archiveRuntimeReviewBusy?"REVISANDO DURACIONES…":archiveRuntimePendingCount===0?"DURACIONES PENDIENTES: 0":archiveRuntimeEligibleCount===0?"EN ESPERA · SIN DURACIONES DISPONIBLES":"REVISAR HASTA 60 DURACIONES PRELINGER ("+archiveRuntimeEligibleCount.toLocaleString("es-CO")+" DISPONIBLES)"}</button></div>
+  <p style={{opacity:.8}}>Películas y audiolibros ya tienen sus importadores. Documentales y cortometrajes incorporan fichas internas de Prelinger; no descargan vídeos. Se mantienen ocultas al público hasta verificar la licencia de la copia exacta y el permiso comercial para reutilizar también sus metadatos y descripciones. Anime, manga, series y podcasts ya cuentan con importación de metadatos CC0 desde Wikidata. La categoría adicional incorpora películas de concierto, no grabaciones de conciertos en general. Los vídeos y grabaciones no se importan ni se publican automáticamente.</p><p style={{opacity:.72,fontSize:12,marginTop:10}}>La recuperación histórica recorre los lotes antiguos con un checkpoint separado. Las fichas ya existentes se omiten o actualizan sin duplicarlas; el cursor de la importación normal no se reinicia.</p><div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}><button className="btn" type="button" onClick={()=>void syncArchiveSection("documentary")} disabled={archiveSyncBusy||archiveRuntimeReviewBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR HASTA 60 FICHAS DOCUMENTALES (3 LOTES)"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short")} disabled={archiveSyncBusy||archiveRuntimeReviewBusy}>{archiveSyncBusy?"IMPORTANDO…":"IMPORTAR CORTOMETRAJES + REVISAR DURACIÓN (HASTA 60 FICHAS)"}</button><button className="btn" type="button" onClick={()=>void syncArchiveSection("short","backfill")} disabled={archiveSyncBusy||archiveRuntimeReviewBusy}>{archiveSyncBusy?"RECUPERANDO…":"RECUPERAR LOTES HISTÓRICOS DE CORTOMETRAJES (HASTA 60 FICHAS)"}</button><button className="btn" type="button" onClick={()=>void reviewArchiveRuntimes()} disabled={archiveRuntimeReviewBusy||archiveSyncBusy||archiveRuntimeEligibleCount===0}>{archiveRuntimeReviewBusy?"REVISANDO DURACIONES…":archiveRuntimePendingCount===0?"DURACIONES PENDIENTES: 0":archiveRuntimeEligibleCount===0?"EN ESPERA · SIN DURACIONES DISPONIBLES":"REVISAR HASTA 60 DURACIONES PRELINGER ("+archiveRuntimeEligibleCount.toLocaleString("es-CO")+" DISPONIBLES)"}</button></div>
   <button className="btn" type="button" onClick={()=>void syncEntertainmentSection("anime")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE ANIME (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("manga")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE MANGA (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("series")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE SERIES (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("podcast")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR FICHAS DE PODCASTS (20)"}</button><button className="btn" type="button" onClick={()=>void syncEntertainmentSection("concert")} disabled={entertainmentSyncBusy}>{entertainmentSyncBusy?"IMPORTANDO…":"IMPORTAR PELÍCULAS DE CONCIERTO (20)"}</button>
   <button className="btn" type="button" onClick={()=>void syncCatalog()} disabled={movieSyncBusy}>{movieSyncBusy?"IMPORTANDO CINE…":"IMPORTAR SIGUIENTES 100 FICHAS DE CINE (5 LOTES)"}</button>
   {wikidataRecoveryOffset!==null&&<div style={{marginTop:12}}>
