@@ -1,5 +1,15 @@
 export const INTERNET_ARCHIVE_IMPORT_BATCH_SIZE = 20;
 export const INTERNET_ARCHIVE_COLLECTION = "prelinger";
+
+export function getInternetArchiveImportSourceKey(
+  section: "documentary" | "short",
+  mode: "normal" | "backfill" = "normal",
+): string {
+  if (mode === "backfill" && section !== "short") {
+    throw new Error("La recuperación histórica solo está habilitada para cortometrajes.");
+  }
+  return "internet_archive_prelinger_" + section + (mode === "backfill" ? "_backfill_v1" : "");
+}
 export const INTERNET_ARCHIVE_PUBLIC_SEARCH_URL = "https://archive.org/advancedsearch.php";
 export const INTERNET_ARCHIVE_METADATA_URL = "https://archive.org/metadata/";
 
