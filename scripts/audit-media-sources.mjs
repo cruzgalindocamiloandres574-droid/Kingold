@@ -201,9 +201,9 @@ async function checkMedia(candidate) {
       };
     }
 
-    const playlist = /\\.(m3u8?|mpd)(?:$|\\?)/i.test(new URL(currentUrl).pathname);
-    const html = /text\\/html/i.test(contentType);
-    const acceptableType = !contentType || /video\\/|audio\\/|application\\/(octet-stream|vnd\\.apple\\.mpegurl|x-mpegurl|dash\\+xml)/i.test(contentType) || playlist;
+    const playlist = /\.(m3u8?|mpd)(?:$|\?)/i.test(new URL(currentUrl).pathname);
+    const html = /text\/html/i.test(contentType);
+    const acceptableType = !contentType || /video\/|audio\/|application\/(octet-stream|vnd\.apple\.mpegurl|x-mpegurl|dash\+xml)/i.test(contentType) || playlist;
     const ok = [200, 206].includes(response.status) && !html && acceptableType;
     await response.body?.cancel().catch(() => {});
     return {
