@@ -93,6 +93,73 @@ async function enrichShortFilmRuntimes(records: InternetArchiveRecord[]) {
   return { records: enriched, checked, timedOut, unavailable };
 }
 
+export async function GET(request: NextRequest) {
+  const searchParams = request.nextUrl.searchParams;
+  if (searchParams.get("section") !== "short" || searchParams.get("mode") !== "backfill") {
+    return NextResponse.json(
+      { error: "La consulta de estado solo está disponible para la recuperación histórica de cortometrajes." },
+      { status: 400, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  let db: Awaited<ReturnType<typeof createSessionClient>>;
+  try {
+    db = await createSessionClient();
+    const { data: { user }, error: authError } = await db.auth.getUser();
+    if (!user || authError) {
+      return NextResponse.json(
+        { error: "Debes iniciar sesión con una cuenta administradora." },
+        { status: 401, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    const { data: profile, error: profileError } = await db
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileError || profile?.role !== "admin") {
+      return NextResponse.json(
+        { error: "Esta cuenta no tiene permisos de administración." },
+        { status: 403, headers: { "Cache-Control": "no-store" } },
+      );
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "No se pudo verificar la sesión administradora." },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const sourceKey = getInternetArchiveImportSourceKey("short", "backfill");
+  const { data: state, error } = await db
+    .from("catalog_import_state")
+    .select("next_offset,completed,total_imported,updated_at")
+    .eq("source", sourceKey)
+    .maybeSingle();
+
+  if (error) {
+    return NextResponse.json(
+      { error: "No se pudo consultar el checkpoint de recuperación histórica." },
+      { status: 500, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
+  const checkpoint = state
+    ? {
+        nextOffset: Number(state.next_offset),
+        completed: Boolean(state.completed),
+        totalImported: Number(state.total_imported) || 0,
+        updatedAt: typeof state.updated_at === "string" ? state.updated_at : null,
+        lockActive: isCatalogImportLockActive(state.updated_at),
+      }
+    : null;
+
+  return NextResponse.json(
+    { source: "Internet Archive · Prelinger", section: "short", mode: "backfill", checkpoint },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
 export async function POST(request: NextRequest) {
   const searchParams = new URL(request.url).searchParams;
   const section = searchParams.get("section");
