@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildInternetArchiveCatalogRow,
   getInternetArchiveImportSourceKey,
+  getInternetArchivePageProgress,
   getInternetArchiveCommercialLicense,
   parseInternetArchiveRuntimeSeconds,
   parseInternetArchiveSearchPage,
@@ -15,6 +16,40 @@ test("keeps the historical short-film backfill on an independent checkpoint", ()
   assert.equal(getInternetArchiveImportSourceKey("documentary"), "internet_archive_prelinger_documentary");
   assert.equal(getInternetArchiveImportSourceKey("short", "backfill"), "internet_archive_prelinger_short_backfill_v1");
   assert.throws(() => getInternetArchiveImportSourceKey("documentary", "backfill"), /solo está habilitada para cortometrajes/);
+});
+
+test("advances full Internet Archive pages without completing early", () => {
+  assert.deepEqual(
+    getInternetArchivePageProgress(0, {
+      total: 45,
+      docs: Array.from({ length: 20 }, (_, index) => ({ identifier: "item-" + index })),
+    }),
+    { nextOffset: 20, complete: false },
+  );
+});
+
+test("accepts a partial final page only when the provider total is reached", () => {
+  assert.deepEqual(
+    getInternetArchivePageProgress(20, {
+      total: 25,
+      docs: Array.from({ length: 5 }, (_, index) => ({ identifier: "last-" + index })),
+    }),
+    { nextOffset: 25, complete: true },
+  );
+});
+
+test("preserves the current checkpoint when the provider returns a truncated non-final page", () => {
+  assert.throws(
+    () => getInternetArchivePageProgress(20, {
+      total: 45,
+      docs: Array.from({ length: 7 }, (_, index) => ({ identifier: "partial-" + index })),
+    }),
+    /página parcial antes del final/,
+  );
+  assert.throws(
+    () => getInternetArchivePageProgress(20, { total: 45, docs: [] }),
+    /página parcial antes del final/,
+  );
 });
 
 test("recognizes only the curated Creative Commons and public-domain declarations", () => {
