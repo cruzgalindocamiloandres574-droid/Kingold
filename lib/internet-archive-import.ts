@@ -48,6 +48,22 @@ export type InternetArchiveSearchPage = {
   total: number;
 };
 
+/**
+ * Short-film imports also retain records whose runtime is unknown so that
+ * the admin runtime-review queue can classify them later. These rows remain
+ * unpublished and are never treated as playable media.
+ */
+export function shouldIncludeInternetArchiveRowForSection(
+  row: Pick<InternetArchiveCatalogRow, "content_type" | "content_metadata">,
+  record: InternetArchiveRecord,
+  section: "documentary" | "short",
+): boolean {
+  if (row.content_type === section) return true;
+  return section === "short"
+    && parseInternetArchiveRuntimeSeconds(record.runtime) === null
+    && row.content_metadata.runtime_review_required === true;
+}
+
 const COMMERCIAL_LICENSES: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /^\/publicdomain\/zero\/1\.0\/?$/i, label: "CC0 1.0 (dedicación al dominio público declarada)" },
   { pattern: /^\/publicdomain\/mark\/1\.0\/?$/i, label: "Public Domain Mark 1.0 (marcado por el uploader)" },
