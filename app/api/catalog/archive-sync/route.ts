@@ -4,6 +4,7 @@ import { isSameOriginWrite } from "@/lib/same-origin-write";
 import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/catalog-import-lock";
 import {
   buildInternetArchiveCatalogRow,
+  getInternetArchiveImportSourceKey,
   INTERNET_ARCHIVE_IMPORT_BATCH_SIZE,
   INTERNET_ARCHIVE_METADATA_URL,
   INTERNET_ARCHIVE_PUBLIC_SEARCH_URL,
@@ -93,9 +94,18 @@ async function enrichShortFilmRuntimes(records: InternetArchiveRecord[]) {
 }
 
 export async function POST(request: NextRequest) {
-  const section = new URL(request.url).searchParams.get("section");
+  const searchParams = new URL(request.url).searchParams;
+  const section = searchParams.get("section");
+  const requestedMode = searchParams.get("mode");
+  const mode = requestedMode === "backfill" ? "backfill" : "normal";
+  if (requestedMode && requestedMode !== "backfill") {
+    return NextResponse.json({ error: "El modo de importación seleccionado no es válido." }, { status: 400 });
+  }
   if (section !== "documentary" && section !== "short") {
     return NextResponse.json({ error: "Selecciona documental o cortometraje." }, { status: 400 });
+  }
+  if (mode === "backfill" && section !== "short") {
+    return NextResponse.json({ error: "La recuperación histórica solo está habilitada para cortometrajes." }, { status: 400 });
   }
 
   if (!isSameOriginWrite(request.headers.get("origin"), request.url)) {
@@ -124,7 +134,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No se pudo verificar la sesión administradora." }, { status: 401 });
   }
 
-  const sourceKey = SOURCE + "_" + section;
+  const sourceKey = getInternetArchiveImportSourceKey(section, mode);
   let checkpointCommitted = false;
   let lockUntil: string | null = null;
 
@@ -152,9 +162,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         source: "Internet Archive · Prelinger",
         section,
+        mode,
         complete: true,
         importedSoFar: previousTotal,
-        message: "La importación de esta sección ya terminó.",
+        message: mode === "backfill"
+          ? "La recuperación histórica de cortometrajes ya terminó."
+          : "La importación de esta sección ya terminó.",
       });
     }
     if (isCatalogImportLockActive(state.updated_at)) {
@@ -353,6 +366,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       source: "Internet Archive · Prelinger",
       section,
+      mode,
       fetchedThisBatch: page.docs.length,
       eligibleThisBatch: rows.length,
       importedThisBatch: insertedCount + reclassifiedCount,
