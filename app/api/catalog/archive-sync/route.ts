@@ -18,7 +18,6 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const SOURCE = "internet_archive_prelinger";
 function safeProviderError(value: string): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
 }
