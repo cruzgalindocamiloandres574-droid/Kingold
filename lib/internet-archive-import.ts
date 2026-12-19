@@ -59,6 +59,36 @@ export type InternetArchiveSearchPage = {
 };
 
 /**
+ * Validate provider pagination before writing any catalogue rows. A short page
+ * is only terminal when the provider total has actually been reached; otherwise
+ * keep the checkpoint unchanged so a transient/truncated response can retry.
+ */
+export function getInternetArchivePageProgress(
+  offset: number,
+  page: InternetArchiveSearchPage,
+  batchSize = INTERNET_ARCHIVE_IMPORT_BATCH_SIZE,
+): { nextOffset: number; complete: boolean } {
+  if (!Number.isSafeInteger(offset) || offset < 0) {
+    throw new Error("El desplazamiento de Internet Archive no es válido.");
+  }
+  if (!Number.isSafeInteger(page.total) || page.total < 0) {
+    throw new Error("El total de Internet Archive no es válido.");
+  }
+  if (!Number.isSafeInteger(batchSize) || batchSize < 1) {
+    throw new Error("El tamaño del lote de Internet Archive no es válido.");
+  }
+
+  const nextOffset = offset + page.docs.length;
+  const complete = nextOffset >= page.total;
+  if (!complete && page.docs.length < batchSize) {
+    throw new Error(
+      "Internet Archive devolvió una página parcial antes del final del catálogo; se conserva el checkpoint para reintentar.",
+    );
+  }
+  return { nextOffset, complete };
+}
+
+/**
  * Short-film imports also retain records whose runtime is unknown so that
  * the admin runtime-review queue can classify them later. These rows remain
  * unpublished and are never treated as playable media.
