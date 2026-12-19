@@ -5,6 +5,7 @@ import { createCatalogImportLockUntil, isCatalogImportLockActive } from "@/lib/c
 import {
   buildInternetArchiveCatalogRow,
   getInternetArchiveImportSourceKey,
+  getInternetArchivePageProgress,
   INTERNET_ARCHIVE_IMPORT_BATCH_SIZE,
   INTERNET_ARCHIVE_METADATA_URL,
   INTERNET_ARCHIVE_PUBLIC_SEARCH_URL,
@@ -245,9 +246,14 @@ export async function POST(request: NextRequest) {
 
     const payload: unknown = await response.json();
     const page = parseInternetArchiveSearchPage(payload);
-    if (page.docs.length === 0 && page.total > offset) {
-      throw new Error("Internet Archive devolvió una página vacía antes del final del catálogo; se conserva el checkpoint para reintentar.");
-    }
+    // Validate the provider page before enrichment or database writes. If a
+    // truncated page arrives before the reported end, retain this checkpoint
+    // and retry instead of marking the historical backfill complete early.
+    const pageProgress = getInternetArchivePageProgress(
+      offset,
+      page,
+      INTERNET_ARCHIVE_IMPORT_BATCH_SIZE,
+    );
 
     // Advanced Search omits runtime for many Prelinger items. For short films,
     // resolve missing durations from the item's official metadata/manifest.
@@ -327,8 +333,7 @@ export async function POST(request: NextRequest) {
       insertedCount = inserted.data?.length || 0;
     }
 
-    const nextOffset = offset + page.docs.length;
-    const complete = page.docs.length < INTERNET_ARCHIVE_IMPORT_BATCH_SIZE || nextOffset >= page.total;
+    const { nextOffset, complete } = pageProgress;
     // The exact count scanned the full provider catalogue after every
     // batch and could time out on the free database tier. An estimated count
     // keeps progress inexpensive; catalog section totals are shown separately
