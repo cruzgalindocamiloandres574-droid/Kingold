@@ -2,6 +2,7 @@
 
 import { isIP } from "node:net";
 import { appendFile } from "node:fs/promises";
+import { classifyNetworkFailure, isTransientMediaStatus } from "./media-audit-classification.mjs";
 
 const baseUrl = (process.env.NOIR_VAULT_BASE_URL || "https://noir-vault-psi.vercel.app").replace(/\/$/, "");
 const timeoutMs = Number(process.env.MEDIA_AUDIT_TIMEOUT_MS || 10000);
@@ -123,8 +124,19 @@ async function checkMedia(candidate) {
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
     try {
       validatePublicHttps(currentUrl);
+    } catch (error) {
+      return {
+        ...candidate,
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+        checkedUrl: displayUrl(currentUrl),
+      };
+    }
+
+    let response;
+    try {
       await waitForMediaRequestSlot();
-      const response = await fetchWithTimeout(currentUrl, {
+      response = await fetchWithTimeout(currentUrl, {
         method: "GET",
         redirect: "manual",
         headers: {
@@ -133,43 +145,77 @@ async function checkMedia(candidate) {
           "User-Agent": "NOIR-VAULT-Media-Source-Audit/1.0",
         },
       });
+    } catch (error) {
+      return {
+        ...candidate,
+        ok: false,
+        ...classifyNetworkFailure(error),
+        checkedUrl: displayUrl(currentUrl),
+      };
+    }
 
-      if ([301, 302, 303, 307, 308].includes(response.status)) {
-        const location = response.headers.get("location");
-        await response.body?.cancel().catch(() => {});
-        if (!location) return { ...candidate, ok: false, status: response.status, error: "Redirección sin destino", checkedUrl: displayUrl(currentUrl) };
-        if (redirectCount === maxRedirects) return { ...candidate, ok: false, status: response.status, error: "Demasiadas redirecciones", checkedUrl: displayUrl(currentUrl) };
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get("location");
+      await response.body?.cancel().catch(() => {});
+      if (!location) {
+        return { ...candidate, ok: false, status: response.status, error: "Redirección sin destino", checkedUrl: displayUrl(currentUrl) };
+      }
+      if (redirectCount === maxRedirects) {
+        return { ...candidate, ok: false, status: response.status, error: "Demasiadas redirecciones", checkedUrl: displayUrl(currentUrl) };
+      }
+      try {
         currentUrl = new URL(location, currentUrl).toString();
-        continue;
+      } catch {
+        return { ...candidate, ok: false, status: response.status, error: "Destino de redirección no válido", checkedUrl: displayUrl(currentUrl) };
       }
+      continue;
+    }
 
-      const contentType = response.headers.get("content-type") || "";
-      const finalUrl = displayUrl(currentUrl);
-      if (response.status === 429) {
-        await response.body?.cancel().catch(() => {});
-        return { ...candidate, ok: false, rateLimited: true, status: 429, contentType, checkedUrl: finalUrl, error: "El origen limitó la auditoría (HTTP 429); resultado inconcluso, no es prueba de que el medio esté roto." };
-      }
-      const playlist = /\.(m3u8?|mpd)(?:$|\?)/i.test(new URL(currentUrl).pathname);
-      const html = /text\/html/i.test(contentType);
-      const acceptableType = !contentType || /video\/|audio\/|application\/(octet-stream|vnd\.apple\.mpegurl|x-mpegurl|dash\+xml)/i.test(contentType) || playlist;
-      const ok = [200, 206].includes(response.status) && !html && acceptableType;
+    const contentType = response.headers.get("content-type") || "";
+    const finalUrl = displayUrl(currentUrl);
+    if (response.status === 429) {
       await response.body?.cancel().catch(() => {});
       return {
         ...candidate,
-        ok,
-        status: response.status,
-        contentType: contentType || "no declarado",
-        acceptRanges: response.headers.get("accept-ranges") || "no declarado",
-        contentRange: response.headers.get("content-range") || "no declarado",
+        ok: false,
+        rateLimited: true,
+        status: 429,
+        contentType,
         checkedUrl: finalUrl,
-        ...(!ok ? { error: html ? "El origen devolvió HTML, no un medio" : "Estado o tipo de contenido no reproducible" } : {}),
+        error: "El origen limitó la auditoría (HTTP 429); resultado inconcluso, no es prueba de que el medio esté roto.",
       };
-    } catch (error) {
-      if (redirectCount === maxRedirects) {
-        return { ...candidate, ok: false, error: error instanceof Error ? error.message : String(error), checkedUrl: displayUrl(currentUrl) };
-      }
-      return { ...candidate, ok: false, error: error instanceof Error ? error.message : String(error), checkedUrl: displayUrl(currentUrl) };
     }
+
+    if (isTransientMediaStatus(response.status)) {
+      await response.body?.cancel().catch(() => {});
+      return {
+        ...candidate,
+        ok: false,
+        inconclusive: true,
+        inconclusiveReason: "transient-http",
+        transientHttp: true,
+        status: response.status,
+        contentType,
+        checkedUrl: finalUrl,
+        error: "El proveedor devolvió un estado HTTP temporal; se necesita otra comprobación antes de declarar rota la fuente.",
+      };
+    }
+
+    const playlist = /\\.(m3u8?|mpd)(?:$|\\?)/i.test(new URL(currentUrl).pathname);
+    const html = /text\\/html/i.test(contentType);
+    const acceptableType = !contentType || /video\\/|audio\\/|application\\/(octet-stream|vnd\\.apple\\.mpegurl|x-mpegurl|dash\\+xml)/i.test(contentType) || playlist;
+    const ok = [200, 206].includes(response.status) && !html && acceptableType;
+    await response.body?.cancel().catch(() => {});
+    return {
+      ...candidate,
+      ok,
+      status: response.status,
+      contentType: contentType || "no declarado",
+      acceptRanges: response.headers.get("accept-ranges") || "no declarado",
+      contentRange: response.headers.get("content-range") || "no declarado",
+      checkedUrl: finalUrl,
+      ...(!ok ? { error: html ? "El origen devolvió HTML, no un medio" : "Estado o tipo de contenido no reproducible" } : {}),
+    };
   }
 
   return { ...candidate, ok: false, error: "No se pudo resolver la URL", checkedUrl: displayUrl(currentUrl) };
@@ -209,7 +255,12 @@ async function main() {
   const { candidates, externalEmbeds } = collectCandidates(records);
   const results = await mapWithConcurrency(candidates, concurrency, checkMedia);
   const rateLimitedResults = results.filter((result) => result.rateLimited);
-  const failures = results.filter((result) => !result.ok && !result.rateLimited);
+  const inconclusiveResults = results.filter((result) => result.inconclusive);
+  const networkInconclusiveResults = inconclusiveResults.filter((result) =>
+    result.inconclusiveReason === "network" || result.inconclusiveReason === "timeout"
+  );
+  const transientHttpResults = inconclusiveResults.filter((result) => result.transientHttp);
+  const failures = results.filter((result) => !result.ok && !result.rateLimited && !result.inconclusive);
   const summary = {
     checkedAt: new Date().toISOString(),
     baseUrl,
@@ -221,11 +272,22 @@ async function main() {
     reachable: results.filter((result) => result.ok).length,
     failed: failures.length,
     rateLimited: rateLimitedResults.length,
+    inconclusiveNetwork: networkInconclusiveResults.length,
+    transientHttp: transientHttpResults.length,
     rateLimitedSample: rateLimitedResults.slice(0, 10).map((result) => ({ title: result.title, kinds: result.kinds, url: result.checkedUrl })),
+    inconclusiveSample: inconclusiveResults.slice(0, 10).map((result) => ({
+      title: result.title,
+      kinds: result.kinds,
+      status: result.status || null,
+      reason: result.inconclusiveReason || (result.transientHttp ? "transient-http" : "inconclusive"),
+      url: result.checkedUrl || displayUrl(result.url),
+      error: result.error || null,
+    })),
     externalEmbedsNotProbed: externalEmbeds,
     limitations: [
       "La API pública aplica RLS: el inventario premium que requiere sesión no aparece en esta auditoría.",
       "HTTP 200/206 y una respuesta parcial no garantizan decodificación ni reproducción real en Android.",
+      "Los errores de red, tiempos agotados y respuestas HTTP 408/425/5xx son inconclusos; requieren otra comprobación y no se cuentan como fuentes rotas.",
       "Los reproductores externos se contabilizan, pero no se prueban. Los registros que solo tienen enlaces de lectura no entran en la consulta playback=internal.",
     ],
     failures: failures.map((result) => ({
@@ -246,7 +308,7 @@ async function main() {
       "",
       `- Registros públicos con reproducción interna consultados: **${summary.publicInternalPlaybackRecords}** (API informa ${summary.reportedInternalPlaybackTotal}).`,
       `- URLs directas únicas probadas: **${summary.uniqueDirectMediaUrls}**.`,
-      `- Comprobadas: **${summary.checked}** · Accesibles: **${summary.reachable}** · Fallos confirmados: **${summary.failed}** · Limitadas por el origen (inconcluso): **${summary.rateLimited}**.`,
+      `- Comprobadas: **${summary.checked}** · Accesibles: **${summary.reachable}** · Fallos confirmados: **${summary.failed}** · Red/tiempo agotado (inconcluso): **${summary.inconclusiveNetwork}** · HTTP temporal (inconcluso): **${summary.transientHttp}** · Limitadas 429: **${summary.rateLimited}**.`,
       `- Reproductores externos detectados pero no probados: **${summary.externalEmbedsNotProbed}**.`,
       "",
       "La API pública aplica RLS; el contenido premium que requiere sesión no está incluido. HTTP 200/206 no garantiza reproducción real en un dispositivo.",
@@ -254,6 +316,12 @@ async function main() {
     if (rateLimitedResults.length) {
       lines.push("", `### Respuestas limitadas por el origen (HTTP 429): ${rateLimitedResults.length}`, "Se consideran inconclusas y no se reportan como fuentes rotas. Muestra:");
       for (const result of summary.rateLimitedSample) lines.push(`- ${result.title} — ${result.kinds.join(", ")} — ${result.url}`);
+    }
+    if (inconclusiveResults.length) {
+      lines.push("", `### Resultados inconclusos: ${inconclusiveResults.length}`, "Errores de red, tiempos agotados o estados HTTP temporales. No se consideran fuentes rotas sin una respuesta concluyente.");
+      for (const result of summary.inconclusiveSample) {
+        lines.push(`- ${result.title} — ${result.kinds.join(", ")} — ${result.status || result.reason} — ${result.error || "Sin detalle"} — ${result.url}`);
+      }
     }
     if (failures.length) {
       lines.push("", "### Fuentes que requieren revisión", "", "| Título | Tipo | Estado | Error |", "|---|---|---:|---|");
