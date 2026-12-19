@@ -6,6 +6,7 @@ import {
   parseInternetArchiveRuntimeSeconds,
   parseInternetArchiveSearchPage,
   parseInternetArchiveItemRuntimeSeconds,
+  shouldIncludeInternetArchiveRowForSection,
 } from "./internet-archive-import.ts";
 
 test("recognizes only the curated Creative Commons and public-domain declarations", () => {
@@ -102,6 +103,24 @@ test("keeps records with missing or non-commercial licence declarations pending 
     assert.equal(row.published, false);
     assert.equal(row.content_metadata.direct_playback_enabled, false);
   }
+});
+
+test("keeps unknown-runtime records in short imports for the later review queue only", () => {
+  const unknown = { identifier: "prelinger-no-runtime-2", title: "Runtime not indexed" };
+  const unknownRow = buildInternetArchiveCatalogRow(unknown);
+  assert.ok(unknownRow);
+  assert.equal(shouldIncludeInternetArchiveRowForSection(unknownRow, unknown, "short"), true);
+  assert.equal(shouldIncludeInternetArchiveRowForSection(unknownRow, unknown, "documentary"), true);
+
+  const confirmedShort = { identifier: "prelinger-short-2", title: "Confirmed short", runtime: 900 };
+  const shortRow = buildInternetArchiveCatalogRow(confirmedShort);
+  assert.ok(shortRow);
+  assert.equal(shouldIncludeInternetArchiveRowForSection(shortRow, confirmedShort, "short"), true);
+
+  const longFeature = { identifier: "prelinger-long-2", title: "Long documentary", runtime: 2400 };
+  const documentaryRow = buildInternetArchiveCatalogRow(longFeature);
+  assert.ok(documentaryRow);
+  assert.equal(shouldIncludeInternetArchiveRowForSection(documentaryRow, longFeature, "short"), false);
 });
 
 test("keeps records without runtime as documentary metadata pending classification", () => {
