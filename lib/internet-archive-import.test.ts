@@ -9,6 +9,13 @@ import {
   shouldIncludeInternetArchiveRowForSection,
 } from "./internet-archive-import.ts";
 
+test("keeps the historical short-film backfill on an independent checkpoint", () => {
+  assert.equal(getInternetArchiveImportSourceKey("short"), "internet_archive_prelinger_short");
+  assert.equal(getInternetArchiveImportSourceKey("documentary"), "internet_archive_prelinger_documentary");
+  assert.equal(getInternetArchiveImportSourceKey("short", "backfill"), "internet_archive_prelinger_short_backfill_v1");
+  assert.throws(() => getInternetArchiveImportSourceKey("documentary", "backfill"), /solo está habilitada para cortometrajes/);
+});
+
 test("recognizes only the curated Creative Commons and public-domain declarations", () => {
   assert.equal(getInternetArchiveCommercialLicense("http://creativecommons.org/licenses/by/4.0/")?.label, "Creative Commons Atribución (CC BY)");
   assert.equal(getInternetArchiveCommercialLicense("https://creativecommons.org/licenses/by-sa/3.0/")?.url, "https://creativecommons.org/licenses/by-sa/3.0/");
