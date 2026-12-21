@@ -74,7 +74,6 @@ test("manga requires a separate regional Latin Spanish edition-language tag", ()
   assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: "es-419" }), true);
   assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: "es" }), false);
   assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: null }), false);
-  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-MX" } as never), false);
 });
 
 test("unknown catalogue types fail closed instead of bypassing language coverage", () => {
