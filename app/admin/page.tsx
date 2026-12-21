@@ -5,7 +5,9 @@ import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { isSafePublicHttpsEvidenceUrl } from "@/lib/safe-rights-evidence-url";
-import { getSafeAudioUrl, getSafeVideoUrl, hasVerifiedLatinSpanishTrack } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { hasLatinSpanishAudio, hasRequiredLanguageCoverage } from "@/lib/catalog-language-coverage";
+import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
 import { canMarkAdminContentPremium } from "@/lib/admin-premium-eligibility";
 import { buildCatalogMediaObjectPath, NOIR_MEDIA_BUCKET, uploadCatalogMediaResumable, validateCatalogMediaFile } from "@/lib/catalog-media-storage";
 import { parseNoirStorageReference } from "@/lib/supabase/noir-media-signing";
@@ -145,9 +147,22 @@ export default function AdminPage(){
    return Boolean(getSafeAudioUrl(track.url));
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
-  const hasVerifiedLatinAudio=hasVerifiedLatinSpanishTrack(playableAudioTracks);
+  const playableSubtitleTracks=normalizeSafeSubtitleTracks(subtitleTracks);
+  const languageCoverageInput={
+   contentType:form.content_type,
+   hasLatinSpanish:form.has_latin_spanish,
+   audioLanguages:form.audio_languages_text.split(",").map((value)=>value.trim()).filter(Boolean),
+   audioTracks:playableAudioTracks,
+   subtitleTracks:playableSubtitleTracks,
+  };
+  const hasVerifiedLatinAudio=hasLatinSpanishAudio(languageCoverageInput);
   if(form.has_latin_spanish&&!hasVerifiedLatinAudio){
-   setMessage("No puedes marcar Audio Latino sin una pista HTTPS reproducible, con idioma regional es-419 o es-MX (u otro código latinoamericano admitido) y verificada.");
+   setMessage("Para confirmar Audio Latino debes declarar un código regional latinoamericano (por ejemplo es-419 o es-MX) o adjuntar una pista de audio directa verificada.");
+   setBusy(false);
+   return;
+  }
+  if(form.published&&form.status==="available"&&!hasRequiredLanguageCoverage(languageCoverageInput)){
+   setMessage("No se puede publicar como disponible: este contenido necesita audio latino comprobado o, si es audiovisual, subtítulos en español válidos.");
    setBusy(false);
    return;
   }
@@ -206,7 +221,7 @@ export default function AdminPage(){
    chapter_count:form.chapter_count?Number(form.chapter_count):null,
    audio_tracks:playableAudioTracks,
    has_latin_spanish:hasVerifiedLatinAudio,
-   subtitle_tracks:subtitleTracks,
+   subtitle_tracks:playableSubtitleTracks,
    audio_languages:form.audio_languages_text.split(",").map((v)=>v.trim()).filter(Boolean),
    content_metadata:contentMetadata,
    catalog_source:rightsEvidenceUrl||null,
