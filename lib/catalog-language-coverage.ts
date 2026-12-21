@@ -1,0 +1,52 @@
+import { hasProviderDeclaredLatinSpanish, hasVerifiedLatinSpanishTrack } from "./safe-media-url.ts";
+import { normalizeSafeSubtitleTracks } from "./safe-subtitle-track.ts";
+
+export const AUDIOVISUAL_CONTENT_TYPES = [
+  "movie",
+  "series",
+  "anime",
+  "documentary",
+  "short",
+  "concert",
+] as const;
+
+export const LATIN_AUDIO_ONLY_CONTENT_TYPES = ["podcast", "audiobook"] as const;
+
+export type LanguageCoverageInput = {
+  contentType: string;
+  hasLatinSpanish?: boolean | null;
+  audioLanguages?: unknown;
+  audioTracks?: unknown;
+  subtitleTracks?: unknown;
+};
+
+export function hasLatinSpanishAudio(input: Pick<
+  LanguageCoverageInput,
+  "hasLatinSpanish" | "audioLanguages" | "audioTracks"
+>): boolean {
+  const verifiedDirectTrack = hasVerifiedLatinSpanishTrack(input.audioTracks);
+  const verifiedEmbeddedLanguage = input.hasLatinSpanish === true
+    && hasProviderDeclaredLatinSpanish(input.audioLanguages);
+  return verifiedDirectTrack || verifiedEmbeddedLanguage;
+}
+
+export function hasSpanishSubtitleTrack(value: unknown): boolean {
+  return normalizeSafeSubtitleTracks(value).some((track) => /^es(?:-|$)/i.test(track.language));
+}
+
+/**
+ * Public audiovisual titles need Latin-American Spanish audio or a usable
+ * Spanish subtitle adapter. Spoken-audio sections require Latin audio because
+ * subtitles are not a meaningful substitute for an audiobook or podcast.
+ * Text/reading sections are reviewed separately from audio tracks.
+ */
+export function hasRequiredLanguageCoverage(input: LanguageCoverageInput): boolean {
+  const hasLatinAudio = hasLatinSpanishAudio(input);
+  if ((AUDIOVISUAL_CONTENT_TYPES as readonly string[]).includes(input.contentType)) {
+    return hasLatinAudio || hasSpanishSubtitleTrack(input.subtitleTracks);
+  }
+  if ((LATIN_AUDIO_ONLY_CONTENT_TYPES as readonly string[]).includes(input.contentType)) {
+    return hasLatinAudio;
+  }
+  return true;
+}
