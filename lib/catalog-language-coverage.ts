@@ -1,4 +1,4 @@
-import { hasProviderDeclaredLatinSpanish, hasVerifiedLatinSpanishTrack } from "./safe-media-url.ts";
+import { hasProviderDeclaredLatinSpanish, hasVerifiedLatinSpanishTrack, isLatinSpanishLanguage } from "./safe-media-url.ts";
 import { normalizeSafeSubtitleTracks } from "./safe-subtitle-track.ts";
 
 export const AUDIOVISUAL_CONTENT_TYPES = [
@@ -14,6 +14,7 @@ export const LATIN_AUDIO_ONLY_CONTENT_TYPES = ["podcast", "audiobook"] as const;
 
 export type LanguageCoverageInput = {
   contentType: string;
+  originalLanguage?: string | null;
   hasLatinSpanish?: boolean | null;
   audioLanguages?: unknown;
   audioTracks?: unknown;
@@ -47,6 +48,9 @@ export function hasRequiredLanguageCoverage(input: LanguageCoverageInput): boole
   }
   if ((LATIN_AUDIO_ONLY_CONTENT_TYPES as readonly string[]).includes(input.contentType)) {
     return hasLatinAudio;
+  }
+  if (input.contentType === "manga") {
+    return isLatinSpanishLanguage(input.originalLanguage);
   }
   return true;
 }
