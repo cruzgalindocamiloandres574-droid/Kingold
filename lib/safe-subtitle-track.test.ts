@@ -4,10 +4,10 @@ import { normalizeSafeSubtitleTracks } from "./safe-subtitle-track.ts";
 
 test("accepts the current same-origin subtitle adapter routes", () => {
   assert.deepEqual(normalizeSafeSubtitleTracks([
-    { src: "/api/subtitles/dominion", label: "Español latinoamericano", language: "es-419", isDefault: true },
+    { src: "/api/subtitles/dominion", label: "Español latinoamericano", language: "es-419", isDefault: true, verified: true },
     { src: "/api/subtitles/sintel", label: "Español (parcial)", language: "es" },
   ]), [
-    { src: "/api/subtitles/dominion", label: "Español latinoamericano", language: "es-419", isDefault: true },
+    { src: "/api/subtitles/dominion", label: "Español latinoamericano", language: "es-419", isDefault: true, verified: true },
     { src: "/api/subtitles/sintel", label: "Español (parcial)", language: "es" },
   ]);
 });
@@ -55,4 +55,16 @@ test("caps the number of returned subtitle tracks", () => {
   assert.equal(normalizeSafeSubtitleTracks(input).length, 12);
   assert.deepEqual(normalizeSafeSubtitleTracks(null), []);
   assert.deepEqual(normalizeSafeSubtitleTracks({ src: "/api/subtitles/sintel" }), []);
+});
+
+test("preserves only an explicitly verified complete subtitle flag", () => {
+  assert.deepEqual(normalizeSafeSubtitleTracks([
+    { src: "/api/subtitles/full-es", label: "Español completo", language: "es", verified: true },
+    { src: "/api/subtitles/partial-es", label: "Español parcial", language: "es", verified: true },
+    { src: "/api/subtitles/unverified-es", label: "Español", language: "es", verified: "true" },
+  ]), [
+    { src: "/api/subtitles/full-es", label: "Español completo", language: "es", verified: true },
+    { src: "/api/subtitles/partial-es", label: "Español parcial", language: "es", verified: true },
+    { src: "/api/subtitles/unverified-es", label: "Español", language: "es" },
+  ]);
 });
