@@ -90,4 +90,18 @@ false_response="$(curl --silent --show-error --fail \
   --data-urlencode "order=id")"
 assert_ids "$false_response" "2,3,4,5,6,8,10,11" "False computed-field filter"
 
+language_response="$(curl --silent --show-error --fail \
+  --get "$base_url/movies" \
+  --data-urlencode "select=id" \
+  --data-urlencode "has_catalog_language_coverage=eq.true" \
+  --data-urlencode "order=id")"
+assert_ids "$language_response" "12,13,14,15,18,20" "Latino audio or Spanish subtitle computed filter"
+
+language_or_response="$(curl --silent --show-error --fail \
+  --get "$base_url/movies" \
+  --data-urlencode "select=id" \
+  --data-urlencode "or=(has_catalog_language_coverage.eq.true,id.eq.16)" \
+  --data-urlencode "order=id")"
+assert_ids "$language_or_response" "12,13,14,15,16,18,20" "Language coverage computed-field filter inside OR"
+
 echo "PostgREST HTTP computed-field integration tests passed."
