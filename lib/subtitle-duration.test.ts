@@ -154,7 +154,7 @@ test("recognizes the final reviewed Spanish descriptive caption for Charge", () 
     "00:03:48.042 --> 00:03:52.938",
     "GUARDIA",
     "",
-  ].join("\\n");
+  ].join("\n");
 
   assert.equal(getLastCueEndSeconds(vtt), 232.938);
   assert.ok(getLastCueEndSeconds(vtt) >= 232.938 - 0.5);
