@@ -160,3 +160,18 @@ test("recognizes the final reviewed Spanish descriptive caption for Charge", () 
   assert.ok(getLastCueEndSeconds(vtt) >= 232.938 - 0.5);
   assert.ok(getLastCueEndSeconds(vtt) <= 232.938 + 0.5);
 });
+
+
+test("recognizes the final Spanish caption cue for The Deadline", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:00:53.613 --> 00:00:54.853",
+    "[música melódica acústica]",
+    "",
+  ].join("\\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 54.853);
+  assert.ok(getLastCueEndSeconds(vtt) >= 54.853 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 54.853 + 0.5);
+});
