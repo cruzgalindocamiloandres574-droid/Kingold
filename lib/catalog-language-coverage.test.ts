@@ -12,6 +12,7 @@ const spanishSubtitles = [{
   label: "Español",
   language: "es",
   src: "/api/subtitles/title-123",
+  verified: true,
 }];
 
 test("audiovisual content accepts explicitly verified Latin Spanish audio", () => {
@@ -73,4 +74,19 @@ test("manga requires an explicitly regional Latin Spanish edition", () => {
   assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-419" }), true);
   assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es" }), false);
   assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: null }), false);
+});
+
+test("unverified or partial Spanish subtitles never satisfy coverage", () => {
+  assert.equal(hasRequiredLanguageCoverage({
+    contentType: "movie",
+    subtitleTracks: [{ label: "Español", language: "es", src: "/api/subtitles/unverified" }],
+  }), false);
+  assert.equal(hasRequiredLanguageCoverage({
+    contentType: "movie",
+    subtitleTracks: [{ label: "Español (parcial)", language: "es", src: "/api/subtitles/partial", verified: true }],
+  }), false);
+  assert.equal(hasRequiredLanguageCoverage({
+    contentType: "movie",
+    subtitleTracks: [{ label: "Spanish preview", language: "es", src: "/api/subtitles/preview", verified: true }],
+  }), false);
 });
