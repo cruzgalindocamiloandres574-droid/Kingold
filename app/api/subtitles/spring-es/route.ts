@@ -8,9 +8,9 @@ export const maxDuration = 20;
 const SPRING_ES419_SRT =
   "https://commons.wikimedia.org/wiki/TimedText:Spring_-_Blender_Open_Movie.webm.es-419.srt?action=raw";
 const SOURCE_PAGE =
-  "https://commons.wikimedia.org/wiki/TimedText:Spring_-_Blender_Open_Movie.webm.es.srt";
+  "https://commons.wikimedia.org/wiki/TimedText:Spring_-_Blender_Open_Movie.webm.es-419.srt";
 const SOURCE_HISTORY =
-  "https://commons.wikimedia.org/w/index.php?action=history&title=TimedText:Spring_-_Blender_Open_Movie.webm.es.srt";
+  "https://commons.wikimedia.org/w/index.php?action=history&title=TimedText:Spring_-_Blender_Open_Movie.webm.es-419.srt";
 const FILM_SOURCE =
   "https://commons.wikimedia.org/wiki/File:Spring_-_Blender_Open_Movie.webm";
 const FILM_LICENSE = "https://creativecommons.org/licenses/by/4.0/";
@@ -39,18 +39,18 @@ function srtToVtt(source: string) {
     converted.push(timing + "\n" + text);
   }
 
-  if (converted.length < 20) {
-    throw new Error("The Spring Latin American Latin American Latin American Spanish caption file contains too few valid cues.");
+  if (converted.length < 27) {
+    throw new Error("The Spring Latin American Latin American Latin American Spanish caption file contains fewer than 27 reviewed Latin American Spanish cues.");
   }
 
   const attribution = [
     "NOTE",
-    "Spanish descriptive captions for Spring: Wikimedia Commons TimedText contributors.",
+    "Latin American Spanish (es-419) descriptive captions for Spring: Wikimedia Commons TimedText contributors.",
     "Source: " + SOURCE_PAGE,
     "Revision history: " + SOURCE_HISTORY,
     "Caption text license: CC BY-SA 4.0; adaptations preserve attribution and share-alike terms.",
     "Original film: Spring, Blender Foundation; CC BY 4.0. Attribution: © Blender Foundation | cloud.blender.org/spring.",
-    "Modification: SRT converted to WebVTT by NOIR VAULT; source wording and timings preserved.",
+    "Modification: SRT converted to WebVTT by NOIR VAULT; the reviewed es-419 source wording and timings preserved.",
     "Language note: the official project page describes Spring as having no dialogue; this Spanish track captions relevant sounds and vocalizations, not dubbed speech.",
   ].join("\n");
 
@@ -69,7 +69,7 @@ export async function GET() {
     });
 
     if (!response.ok) {
-      return new NextResponse("The Spring Latin American Latin American Spanish caption source is temporarily unavailable.", {
+      return new NextResponse("The Spring Latin American Latin American Latin American Spanish caption source is temporarily unavailable.", {
         status: 502,
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
       });
