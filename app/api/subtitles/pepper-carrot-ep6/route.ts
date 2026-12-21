@@ -6,9 +6,14 @@ export const revalidate = 86400;
 export const maxDuration = 20;
 
 const PEPPER_CARROT_EP6_SPANISH_SRT =
-  "https://commons.wikimedia.org/wiki/TimedText:Morevna_Project_-_Pepper%26Carrot_(animated_comic)_-_Episode_6_-_The_Potion_Contest.webm.es.srt?action=raw";
+  "https://raw.githubusercontent.com/morevnaproject-org/subtitles-translation/master/output/pepper-and-carrot-ep6/pepper-and-carrot-ep6-spa.srt";
 const PEPPER_CARROT_EP6_ENGLISH_SRT =
   "https://raw.githubusercontent.com/morevnaproject-org/subtitles-translation/master/output/pepper-and-carrot-ep6/pepper-and-carrot-ep6-eng.srt";
+const SOURCE_PAGE =
+  "https://github.com/morevnaproject-org/subtitles-translation/blob/master/output/pepper-and-carrot-ep6/pepper-and-carrot-ep6-spa.srt";
+const SOURCE_HISTORY =
+  "https://github.com/morevnaproject-org/subtitles-translation/commits/master/output/pepper-and-carrot-ep6/pepper-and-carrot-ep6-spa.srt";
+const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 
 function getTimingPairs(source: string): string[] {
   return [...source.matchAll(
@@ -38,22 +43,27 @@ function srtToVtt(source: string) {
     converted.push(timing + "\n" + text);
   }
 
-  if (!converted.length) throw new Error("The Spanish subtitle file has no valid cues.");
+  if (converted.length !== 98) {
+    throw new Error("The Spanish subtitle file must contain all 98 valid source cues.");
+  }
+
   const attribution = [
     "NOTE",
-    "Spanish subtitle contributor: The Harvett Vault (Wikimedia Commons), CC BY-SA 4.0.",
-    "Source: https://commons.wikimedia.org/wiki/TimedText:Morevna_Project_-_Pepper%26Carrot_(animated_comic)_-_Episode_6_-_The_Potion_Contest.webm.es.srt",
-    "Revision history: https://commons.wikimedia.org/w/index.php?action=history&title=TimedText:Morevna_Project_-_Pepper%26Carrot_(animated_comic)_-_Episode_6_-_The_Potion_Contest.webm.es.srt",
-    "License: https://creativecommons.org/licenses/by-sa/4.0/",
-    "Modification: SRT converted to WebVTT by NOIR VAULT; subtitle wording not edited.",
-    "Coverage review: all 98 Spanish cue timings match all 98 English source caption timings in order.",
+    "Spanish subtitles: Morevna Project subtitles-translation community, CC BY 4.0.",
+    "Source: " + SOURCE_PAGE,
+    "History: " + SOURCE_HISTORY,
+    "License: " + LICENSE_URL,
+    "Modification: SRT converted to WebVTT by NOIR VAULT; subtitle wording and timing preserved.",
+    "Coverage: all 98 Spanish cue timings match all 98 English source cue timings in order.",
   ].join("\n");
+
   return "WEBVTT\n\n" + attribution + "\n\n" + converted.join("\n\n") + "\n";
 }
 
 export async function GET() {
   try {
     const headers = {
+      Accept: "text/plain",
       "User-Agent": "NOIR-VAULT/7.0 subtitle format adapter; source attribution preserved",
     };
     const [spanishResponse, englishResponse] = await Promise.all([
@@ -94,7 +104,7 @@ export async function GET() {
       && spanishPairs.every((pair, index) => pair === englishPairs[index]);
 
     if (!timingsMatch) {
-      return new NextResponse("The Spanish subtitle timing does not match the complete English source captions.", {
+      return new NextResponse("The Spanish subtitle timing does not match all English source captions.", {
         status: 422,
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
       });
@@ -119,7 +129,7 @@ export async function GET() {
         "x-subtitle-cue-count": String(spanishPairs.length),
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
         "x-subtitle-timing-verified": "true",
-        Link: '<https://commons.wikimedia.org/wiki/TimedText:Morevna_Project_-_Pepper%26Carrot_(animated_comic)_-_Episode_6_-_The_Potion_Contest.webm.es.srt>; rel="source", <https://creativecommons.org/licenses/by-sa/4.0/>; rel="license", <https://commons.wikimedia.org/w/index.php?action=history&title=TimedText:Morevna_Project_-_Pepper%26Carrot_(animated_comic)_-_Episode_6_-_The_Potion_Contest.webm.es.srt>; rel="history", <' + PEPPER_CARROT_EP6_ENGLISH_SRT + '>; rel="timing-reference"',
+        Link: '<' + SOURCE_PAGE + '>; rel="source", <' + SOURCE_HISTORY + '>; rel="history", <' + LICENSE_URL + '>; rel="license", <' + PEPPER_CARROT_EP6_ENGLISH_SRT + '>; rel="timing-reference"',
       },
     });
   } catch (error) {
