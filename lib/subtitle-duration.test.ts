@@ -145,3 +145,18 @@ test("recognizes the complete Spanish subtitle adaptation for Cosmos Laundromat"
   assert.ok(getLastCueEndSeconds(vtt) >= 606.42 - 0.5);
   assert.ok(getLastCueEndSeconds(vtt) <= 606.42 + 0.5);
 });
+
+
+test("recognizes the final reviewed Spanish descriptive caption for Charge", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:03:48.042 --> 00:03:52.938",
+    "GUARDIA",
+    "",
+  ].join("\\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 232.938);
+  assert.ok(getLastCueEndSeconds(vtt) >= 232.938 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 232.938 + 0.5);
+});
