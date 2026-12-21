@@ -209,11 +209,12 @@ export async function GET(request: NextRequest) {
     if (!hasPremiumAccess) {
       query = query.eq("requires_premium", false);
     }
-    // Public movie and series browsing must not scan thousands of
-    // placeholder/upcoming records as if they were playable. Explicit "soon"
-    // and "pending" filters remain available for dedicated catalogue views;
-    // admins retain the full inventory for review.
-    if (!isCatalogAdmin && (type === "series" || type === "movie") && !playback) {
+    // Public default browsing should only scan genuinely available
+    // catalogue records. Explicit "soon" and "pending" views are the only
+    // public modes that intentionally include non-available placeholders.
+    // This applies across every section because large metadata inventories
+    // otherwise make the language/rights RLS checks time out.
+    if (!isCatalogAdmin && !["soon", "pending"].includes(playback || "")) {
       query = query.eq("status", "available");
     }
     // Manga episodes with explicit sequence numbers must stay in reading order.
