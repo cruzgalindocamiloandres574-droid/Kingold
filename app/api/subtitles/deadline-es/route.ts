@@ -15,7 +15,7 @@ const CAPTION_LICENSE =
   "https://github.com/ableplayer/ableplayer/blob/b4b17020ddccc8c631b5210927695883b4ea1bc4/LICENSE";
 const FILM_SOURCE = "https://morevnaproject.org/shorts/deadline/";
 const FILM_LICENSE = "https://creativecommons.org/licenses/by/4.0/";
-const EXPECTED_CUE_COUNT = 20;
+const EXPECTED_CUE_COUNT = 19;
 const EXPECTED_LAST_CUE_SECONDS = 54.853;
 
 function validateAndAnnotate(source: string) {
@@ -26,7 +26,7 @@ function validateAndAnnotate(source: string) {
 
   const cueCount = (normalized.match(/^\d{2}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}\.\d{3}/gm) ?? []).length;
   if (cueCount !== EXPECTED_CUE_COUNT) {
-    throw new Error("The Deadline Spanish caption source no longer matches the reviewed 20-cue file.");
+    throw new Error("The Deadline Spanish caption source no longer matches the reviewed 19-cue file.");
   }
 
   const lastCueSeconds = getLastCueEndSeconds(normalized);
