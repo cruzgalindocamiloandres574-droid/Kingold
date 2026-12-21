@@ -733,11 +733,11 @@ export default function Home() {
             <div className="genreChips" aria-label="Filtrar por género">
               {genres.map((item) => <button key={item} className={genre === item ? "active" : ""} onClick={() => changeCatalogFilter(item)}>{item}</button>)}
             </div>
-            <div className="audioFilters" aria-label="Filtrar por idioma de audio">
-              <span>IDIOMA DE AUDIO</span>
+            <div className="audioFilters" aria-label="Filtrar por audio latino o subtítulos en español">
+              <span>AUDIO Y SUBTÍTULOS</span>
               <button className={audioFilter === "all" ? "active" : ""} onClick={() => { setAudioFilter("all"); setCatalogPage(1); }}>TODOS</button>
               <button className={audioFilter === "latin" ? "active" : ""} onClick={() => { setAudioFilter("latin"); setCatalogPage(1); }}>AUDIO LATINO VERIFICADO</button>
-              <button className={audioFilter === "spanish" ? "active" : ""} onClick={() => { setAudioFilter("spanish"); setCatalogPage(1); }}>ESPAÑOL</button>
+              <button className={audioFilter === "spanish" ? "active" : ""} onClick={() => { setAudioFilter("spanish"); setCatalogPage(1); }}>SUBTÍTULOS EN ESPAÑOL</button>
             </div>
             {contentType === "movie" && (
               <div className="playbackFilters" aria-label="Filtrar por duración de película">
