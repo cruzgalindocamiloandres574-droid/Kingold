@@ -89,7 +89,7 @@ false_response="$(curl --silent --show-error --fail \
   --data-urlencode "select=id" \
   --data-urlencode "has_playable_audio_track=eq.false" \
   --data-urlencode "order=id")"
-assert_ids "$false_response" "2,3,4,5,6,8,10,11,12,14,15,17,19,21,22,23" "False computed-field filter"
+assert_ids "$false_response" "2,3,4,5,6,8,10,11,12,14,15,17,19,20,21,22,23" "False computed-field filter"
 
 language_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
