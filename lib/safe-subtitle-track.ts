@@ -3,6 +3,7 @@ export type SafeSubtitleTrack = {
   language: string;
   src: string;
   isDefault?: boolean;
+  verified?: true;
 };
 
 const INTERNAL_SUBTITLE_PATH = /^\/api\/subtitles\/[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/i;
@@ -46,6 +47,7 @@ export function normalizeSafeSubtitleTracks(value: unknown): SafeSubtitleTrack[]
       language,
       src,
       ...(track.isDefault === true ? { isDefault: true } : {}),
+      ...(track.verified === true ? { verified: true } : {}),
     });
 
     if (tracks.length >= 12) break;
