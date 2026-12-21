@@ -6,6 +6,7 @@ set -euo pipefail
 migration="supabase/migrations/20261128161224_add_audio_track_columns_and_playable_filter.sql"
 language_migration="supabase/migrations/20261221100000_require_latin_audio_or_spanish_subtitles.sql"
 manga_migration="supabase/migrations/20261221120000_require_regional_manga_edition.sql"
+subtitle_migration="supabase/migrations/20261221140000_require_verified_complete_spanish_subtitles.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $roles$
@@ -29,6 +30,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.movies ADD COLUMN content_type text NOT NULL DEFAULT 'movie'; ALTER TABLE public.movies ADD COLUMN original_language text;"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$language_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$manga_migration"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$subtitle_migration"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.movies (id, audio_tracks) VALUES
