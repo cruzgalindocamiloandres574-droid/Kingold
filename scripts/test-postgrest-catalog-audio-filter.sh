@@ -110,6 +110,6 @@ subtitle_response="$(curl --silent --show-error --fail \
   --data-urlencode "select=id" \
   --data-urlencode "has_spanish_subtitle_track=eq.true" \
   --data-urlencode "order=id")"
-assert_ids "$subtitle_response" "14,15" "Spanish subtitle computed-field filter"
+assert_ids "$subtitle_response" "14,15" "Verified complete Spanish subtitle computed-field filter"
 
 echo "PostgREST HTTP computed-field integration tests passed."
