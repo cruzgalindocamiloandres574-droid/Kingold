@@ -72,18 +72,18 @@ test("recognizes the full Glass Half es-419 subtitle runtime", () => {
 });
 
 
-test("recognizes the verified Spanish descriptive-caption end time for Spring", () => {
+test("recognizes the verified Latin American Spanish descriptive-caption end time for Spring", () => {
   const vtt = [
     "WEBVTT",
     "",
-    "00:06:48.280 --> 00:06:51.040",
-    "*Riéndose*",
+    "00:07:40.110 --> 00:07:44.000",
+    "Nota del traductor: un agradecimiento especial.",
     "",
   ].join("\n");
 
-  assert.equal(getLastCueEndSeconds(vtt), 411.04);
-  assert.ok(getLastCueEndSeconds(vtt) >= 411.04 - 0.5);
-  assert.ok(getLastCueEndSeconds(vtt) <= 411.04 + 0.5);
+  assert.equal(getLastCueEndSeconds(vtt), 464);
+  assert.ok(getLastCueEndSeconds(vtt) >= 464 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 464 + 0.5);
 });
 
 
