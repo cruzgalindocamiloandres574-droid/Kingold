@@ -178,7 +178,7 @@ export async function GET(request: NextRequest) {
     // inspect the complete inventory through the admin catalogue.
     if (
       !isCatalogAdmin
-      && type === "series"
+      && (type === "series" || type === "movie")
       && ["external", "soon", "pending"].includes(playback || "")
     ) {
       return NextResponse.json({
