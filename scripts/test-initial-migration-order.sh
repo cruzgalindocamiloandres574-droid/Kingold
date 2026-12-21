@@ -879,6 +879,14 @@ INSERT INTO public.movies (
   }'::jsonb
 );
 
+-- These rows exist to exercise commercial-rights RLS. Mark their test
+-- audio as explicitly Latin-American Spanish so the separate language gate
+-- does not mask the rights-policy assertions below.
+UPDATE public.movies
+SET has_latin_spanish = true,
+    audio_languages = ARRAY['es-419']::text[]
+WHERE title LIKE 'CI RIGHTS %';
+
 INSERT INTO public.subscriptions (
   user_id, stripe_subscription_id, status, current_period_end
 ) VALUES
