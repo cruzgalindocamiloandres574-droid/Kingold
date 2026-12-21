@@ -216,7 +216,7 @@ export async function GET() {
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
         "x-subtitle-base-cues": String(parseSrt(spanishSource).length),
         "x-subtitle-translated-cues": String(EXTRA_TRANSLATIONS.length),
-        Link: '<' + SPANISH_SOURCE + '>; rel="source", <' + ENGLISH_SOURCE + '>; rel="source", <' + SPANISH_HISTORY + '>; rel="history", <' + ENGLISH_HISTORY + '>; rel="history", <' + FILM_SOURCE + '>; rel="describedby", <' + FILM_LICENSE + '>; rel="license", <' + CAPTION_LICENSE + '>; rel="license"',
+        Link: '<' + SPANISH_SOURCE + '>; rel="source", <' + ENGLISH_SOURCE + '>; rel="source", <' + SPANISH_HISTORY + '>; rel="history", <' + ENGLISH_HISTORY + '>; rel="history", <' + FILM_SOURCE + '>; rel="describedby", <' + OFFICIAL_FILM_LICENSE + '>; rel="license", <' + COMMONS_REFERENCE_LICENSE + '>; rel="license", <' + CAPTION_LICENSE + '>; rel="license"',
       },
     });
   } catch (error) {
