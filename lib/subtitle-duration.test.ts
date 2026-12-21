@@ -115,3 +115,18 @@ test("recognizes the final reviewed Sprite Fright Spanish subtitle timing", () =
   assert.ok(getLastCueEndSeconds(vtt) >= 535.417 - 0.5);
   assert.ok(getLastCueEndSeconds(vtt) <= 535.417 + 0.5);
 });
+
+
+test("recognizes the final Spanish descriptive caption for Big Buck Bunny", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:10:18.808 --> 00:10:25.707",
+    "- (Águilas graznando, pájaros cantando) - (Viento susurrando)",
+    "",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 625.707);
+  assert.ok(getLastCueEndSeconds(vtt) >= 625.707 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 625.707 + 0.5);
+});
