@@ -75,21 +75,21 @@ direct_response="$(curl --silent --show-error --fail \
   --data-urlencode "select=id" \
   --data-urlencode "has_playable_audio_track=eq.true" \
   --data-urlencode "order=id")"
-assert_ids "$direct_response" "1,9" "Direct computed-field filter"
+assert_ids "$direct_response" "1,9,13,16,18" "Direct computed-field filter"
 
 or_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
   --data-urlencode "select=id" \
   --data-urlencode "or=(has_playable_audio_track.eq.true,id.eq.2)" \
   --data-urlencode "order=id")"
-assert_ids "$or_response" "1,2,9" "Computed-field filter inside OR"
+assert_ids "$or_response" "1,2,9,13,16,18" "Computed-field filter inside OR"
 
 false_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
   --data-urlencode "select=id" \
   --data-urlencode "has_playable_audio_track=eq.false" \
   --data-urlencode "order=id")"
-assert_ids "$false_response" "2,3,4,5,6,8,10,11" "False computed-field filter"
+assert_ids "$false_response" "2,3,4,5,6,8,10,11,12,14,15,17,19,20,21,22" "False computed-field filter"
 
 language_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
