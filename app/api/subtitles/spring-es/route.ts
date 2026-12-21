@@ -19,7 +19,7 @@ const EXPECTED_LAST_CUE_SECONDS = 464;
 
 function srtToVtt(source: string) {
   const normalized = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
-  if (!normalized) throw new Error("The Spring Latin American Latin American Latin American Spanish caption file is empty.");
+  if (!normalized) throw new Error("The Spring Latin American Spanish caption file is empty.");
 
   const cues = normalized.split(/\n\s*\n+/);
   const converted: string[] = [];
@@ -40,7 +40,7 @@ function srtToVtt(source: string) {
   }
 
   if (converted.length < 27) {
-    throw new Error("The Spring Latin American Latin American Latin American Spanish caption file contains fewer than 27 reviewed Latin American Spanish cues.");
+    throw new Error("The Spring Latin American Spanish caption file contains fewer than 27 reviewed Latin American Spanish cues.");
   }
 
   const attribution = [
@@ -69,7 +69,7 @@ export async function GET() {
     });
 
     if (!response.ok) {
-      return new NextResponse("The Spring Latin American Latin American Latin American Spanish caption source is temporarily unavailable.", {
+      return new NextResponse("The Spring Latin American Spanish caption source is temporarily unavailable.", {
         status: 502,
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
       });
@@ -87,7 +87,7 @@ export async function GET() {
     const lastCueSeconds = getLastCueEndSeconds(vtt);
     if (lastCueSeconds < EXPECTED_LAST_CUE_SECONDS - 0.5
       || lastCueSeconds > EXPECTED_LAST_CUE_SECONDS + 0.5) {
-      return new NextResponse("The Spring Latin American Latin American Spanish caption source no longer matches the reviewed final cue.", {
+      return new NextResponse("The Spring Latin American Spanish caption source no longer matches the reviewed final cue.", {
         status: 422,
         headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
       });
@@ -99,7 +99,7 @@ export async function GET() {
         "content-disposition": 'inline; filename="spring-es-419.vtt"',
         "cache-control": "public, max-age=3600, s-maxage=86400",
         "x-content-type-options": "nosniff",
-        "x-subtitle-language": "es",
+        "x-subtitle-language": "es-419",
         "x-subtitle-completeness": "dialogue-complete-no-dialogue",
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
         Link: '<' + SOURCE_PAGE + '>; rel="source", <' + SOURCE_HISTORY + '>; rel="history", <' + FILM_SOURCE + '>; rel="describedby", <' + FILM_LICENSE + '>; rel="license", <' + SUBTITLE_LICENSE + '>; rel="license"',
@@ -107,7 +107,7 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Spring Latin American Spanish subtitle adapter failed:", error);
-    return new NextResponse("Could not load the reviewed Latin American Latin American Spanish captions for Spring.", {
+    return new NextResponse("Could not load the reviewed Latin American Spanish captions for Spring.", {
       status: 502,
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
     });
