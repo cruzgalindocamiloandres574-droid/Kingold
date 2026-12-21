@@ -56,3 +56,17 @@ test("recognizes the published partial Sintel subtitle end time", () => {
 
   assert.equal(getLastCueEndSeconds(vtt), 629.8);
 });
+
+test("recognizes the full Glass Half es-419 subtitle runtime", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:03:10.040 --> 00:03:13.160",
+    "¡¿Tú quieres más?!",
+    "",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 193.16);
+  assert.ok(getLastCueEndSeconds(vtt) >= 193.16 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 193.16 + 0.5);
+});
