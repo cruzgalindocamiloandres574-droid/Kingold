@@ -14,7 +14,7 @@ export const LATIN_AUDIO_ONLY_CONTENT_TYPES = ["podcast", "audiobook"] as const;
 
 export type LanguageCoverageInput = {
   contentType: string;
-  originalLanguage?: string | null;
+  editionLanguage?: string | null;
   hasLatinSpanish?: boolean | null;
   audioLanguages?: unknown;
   audioTracks?: unknown;
@@ -45,7 +45,8 @@ export function hasSpanishSubtitleTrack(value: unknown): boolean {
  * Public audiovisual titles need Latin-American Spanish audio or a usable
  * Spanish subtitle adapter. Spoken-audio sections require Latin audio because
  * subtitles are not a meaningful substitute for an audiobook or podcast.
- * Text/reading sections are reviewed separately from audio tracks.
+ * Manga needs a separately verified edition-language tag; original language
+ * metadata does not establish the language of the published translation.
  */
 export function hasRequiredLanguageCoverage(input: LanguageCoverageInput): boolean {
   const hasLatinAudio = hasLatinSpanishAudio(input);
@@ -56,7 +57,7 @@ export function hasRequiredLanguageCoverage(input: LanguageCoverageInput): boole
     return hasLatinAudio;
   }
   if (input.contentType === "manga") {
-    return isLatinSpanishLanguage(input.originalLanguage);
+    return isLatinSpanishLanguage(input.editionLanguage);
   }
-  return true;
+  return false;
 }
