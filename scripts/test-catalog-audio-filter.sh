@@ -68,8 +68,8 @@ BEGIN
   FROM public.movies AS movie
   WHERE public.has_playable_audio_track(movie) = true;
 
-  IF playable_count <> 2 THEN
-    RAISE EXCEPTION 'Expected 2 playable rows, received %', playable_count;
+  IF playable_count <> 5 THEN
+    RAISE EXCEPTION 'Expected 5 playable rows, received %', playable_count;
   END IF;
 
   SELECT public.has_playable_audio_track(movie)
