@@ -46,14 +46,15 @@ UPDATE public.movies SET content_type='movie' WHERE id IN (1,2,3,4,5,6,8,9,10);
 INSERT INTO public.movies (id, content_type, original_language, has_latin_spanish, audio_languages, audio_tracks, subtitle_tracks) VALUES
   (12, 'movie', NULL, true, ARRAY['es-419'], '[]'::jsonb, '[]'::jsonb),
   (13, 'movie', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-MX","verified":true}]'::jsonb, '[]'::jsonb),
-  (14, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-14"}]'::jsonb),
-  (15, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es-ES","src":"/api/subtitles/title-15"}]'::jsonb),
+  (14, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español completo","language":"es","src":"/api/subtitles/title-14","verified":true}]'::jsonb),
+  (15, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español completo","language":"es-ES","src":"/api/subtitles/title-15","verified":true}]'::jsonb),
   (16, 'movie', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es","verified":true}]'::jsonb, '[]'::jsonb),
   (17, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"https://captions.example/subtitle.vtt"}]'::jsonb),
   (18, 'podcast', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-419","verified":true}]'::jsonb, '[]'::jsonb),
   (19, 'audiobook', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-19"}]'::jsonb),
   (20, 'manga', 'es-MX', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
-  (21, 'manga', 'es', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb);
+  (21, 'manga', 'es', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
+  (22, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español (parcial)","language":"es","src":"/api/subtitles/title-22","verified":true}]'::jsonb);
 
 DO $assertions$
 DECLARE
@@ -97,6 +98,13 @@ BEGIN
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 16) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Generic Spanish audio must not be treated as Latin American Spanish';
   END IF;
+  IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 22) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Partial Spanish subtitles must not satisfy public language coverage';
+  END IF;
+  IF (SELECT public.has_spanish_subtitle_track(movie) FROM public.movies AS movie WHERE movie.id = 22) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Partial Spanish subtitles must not be reported as complete';
+  END IF;
+
   IF (SELECT public.has_spanish_subtitle_track(movie) FROM public.movies AS movie WHERE movie.id = 14) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Spanish subtitle computed field must include valid Spanish subtitle routes';
   END IF;
