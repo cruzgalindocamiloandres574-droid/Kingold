@@ -93,7 +93,7 @@ export async function GET(request: NextRequest) {
       ? Math.max(1, Math.min(5000, Math.floor(requestedPage)))
       : 1;
     const q = (request.nextUrl.searchParams.get("q") || "").trim().slice(0, 100);
-    const searchTerms = q.replace(/[(),.%_*]/g, " ").trim().split(/\s+/).filter(Boolean);
+    const searchTerms = q.replace(/[(),.%_*&]/g, " ").trim().split(/\s+/).filter(Boolean);
     const genre = request.nextUrl.searchParams.get("genre");
     const year = request.nextUrl.searchParams.get("year");
     const language = request.nextUrl.searchParams.get("language");
