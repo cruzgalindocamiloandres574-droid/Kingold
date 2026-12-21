@@ -137,7 +137,7 @@ BEGIN
   END IF;
 
   SELECT public.has_playable_audio_track(
-    ROW(99, NULL::jsonb, '[]'::jsonb, ARRAY[]::text[], false)::public.movies
+    jsonb_populate_record(NULL::public.movies, jsonb_build_object('audio_tracks', NULL::jsonb))
   )
     INTO row_value;
 
