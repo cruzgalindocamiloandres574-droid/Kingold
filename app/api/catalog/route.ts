@@ -209,11 +209,11 @@ export async function GET(request: NextRequest) {
     if (!hasPremiumAccess) {
       query = query.eq("requires_premium", false);
     }
-    // Public series browsing must not scan thousands of placeholder/upcoming
-    // records that cannot be played yet. The explicit "soon" and "pending"
-    // filters remain available for a dedicated upcoming-content view; admins
-    // retain the full inventory for review.
-    if (!isCatalogAdmin && type === "series" && !playback) {
+    // Public movie and series browsing must not scan thousands of
+    // placeholder/upcoming records as if they were playable. Explicit "soon"
+    // and "pending" filters remain available for dedicated catalogue views;
+    // admins retain the full inventory for review.
+    if (!isCatalogAdmin && (type === "series" || type === "movie") && !playback) {
       query = query.eq("status", "available");
     }
     // Manga episodes with explicit sequence numbers must stay in reading order.
