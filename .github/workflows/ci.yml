@@ -56,6 +56,9 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
         run: npm run test:initial-migration-order
 
+      - name: Test Latin audio or Spanish subtitle rules
+        run: npm run test:catalog-language-coverage
+
       - name: Test PostgreSQL audio-track computed filter
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
