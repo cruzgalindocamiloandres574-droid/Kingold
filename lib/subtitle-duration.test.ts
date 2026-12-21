@@ -130,3 +130,18 @@ test("recognizes the final Spanish descriptive caption for Big Buck Bunny", () =
   assert.ok(getLastCueEndSeconds(vtt) >= 625.707 - 0.5);
   assert.ok(getLastCueEndSeconds(vtt) <= 625.707 + 0.5);
 });
+
+
+test("recognizes the complete Spanish subtitle adaptation for Cosmos Laundromat", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:10:03.833 --> 00:10:06.420",
+    "[Música esperanzadora y suave]",
+    "",
+  ].join("\\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 606.42);
+  assert.ok(getLastCueEndSeconds(vtt) >= 606.42 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 606.42 + 0.5);
+});
