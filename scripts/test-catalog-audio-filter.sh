@@ -5,6 +5,7 @@ set -euo pipefail
 
 migration="supabase/migrations/20261128161224_add_audio_track_columns_and_playable_filter.sql"
 language_migration="supabase/migrations/20261221100000_require_latin_audio_or_spanish_subtitles.sql"
+manga_migration="supabase/migrations/20261221120000_require_regional_manga_edition.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $roles$
@@ -25,8 +26,9 @@ CREATE TABLE public.movies (
 SQL
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.movies ADD COLUMN content_type text NOT NULL DEFAULT 'movie';"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "ALTER TABLE public.movies ADD COLUMN content_type text NOT NULL DEFAULT 'movie'; ALTER TABLE public.movies ADD COLUMN original_language text;"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$language_migration"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$manga_migration"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.movies (id, audio_tracks) VALUES
@@ -41,16 +43,17 @@ INSERT INTO public.movies (id, audio_tracks) VALUES
   (10, '[]'::jsonb);
 
 UPDATE public.movies SET content_type='movie' WHERE id IN (1,2,3,4,5,6,8,9,10);
-INSERT INTO public.movies (id, content_type, has_latin_spanish, audio_languages, audio_tracks, subtitle_tracks) VALUES
-  (12, 'movie', true, ARRAY['es-419'], '[]'::jsonb, '[]'::jsonb),
-  (13, 'movie', false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-MX","verified":true}]'::jsonb, '[]'::jsonb),
-  (14, 'movie', false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-14"}]'::jsonb),
-  (15, 'movie', false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es-ES","src":"/api/subtitles/title-15"}]'::jsonb),
-  (16, 'movie', false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es","verified":true}]'::jsonb, '[]'::jsonb),
-  (17, 'movie', false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"https://captions.example/subtitle.vtt"}]'::jsonb),
-  (18, 'podcast', false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-419","verified":true}]'::jsonb, '[]'::jsonb),
-  (19, 'audiobook', false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-19"}]'::jsonb),
-  (20, 'manga', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb);
+INSERT INTO public.movies (id, content_type, original_language, has_latin_spanish, audio_languages, audio_tracks, subtitle_tracks) VALUES
+  (12, 'movie', NULL, true, ARRAY['es-419'], '[]'::jsonb, '[]'::jsonb),
+  (13, 'movie', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-MX","verified":true}]'::jsonb, '[]'::jsonb),
+  (14, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-14"}]'::jsonb),
+  (15, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es-ES","src":"/api/subtitles/title-15"}]'::jsonb),
+  (16, 'movie', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es","verified":true}]'::jsonb, '[]'::jsonb),
+  (17, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"https://captions.example/subtitle.vtt"}]'::jsonb),
+  (18, 'podcast', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-419","verified":true}]'::jsonb, '[]'::jsonb),
+  (19, 'audiobook', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-19"}]'::jsonb),
+  (20, 'manga', 'es-MX', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
+  (21, 'manga', 'es', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb);
 
 DO $assertions$
 DECLARE
@@ -108,7 +111,10 @@ BEGIN
     RAISE EXCEPTION 'Audiobooks require Latino audio; subtitle data alone is insufficient';
   END IF;
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 20) IS DISTINCT FROM true THEN
-    RAISE EXCEPTION 'Reading content should not be incorrectly evaluated as an audio/video title';
+    RAISE EXCEPTION 'A manga edition explicitly tagged es-MX should qualify';
+  END IF;
+  IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 21) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Generic es manga metadata must not be assumed to be Latin-American Spanish';
   END IF;
 
   SELECT public.has_playable_audio_track(movie)
