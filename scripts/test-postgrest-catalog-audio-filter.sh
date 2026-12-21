@@ -15,14 +15,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# This is the disposable PostgreSQL service created by GitHub Actions.
-# The test-only postgres superuser may SET ROLE anon; table access and
-# computed-field EXECUTE grants are still evaluated under that role.
+# This disposable HTTP test verifies PostgREST filters independently of
+# catalogue RLS. RLS behavior is exercised separately by the initial-migration
+# test for anon, members and administrators. Use the test service_role here
+# so its BYPASSRLS attribute does not hide language-ineligible filter fixtures.
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-GRANT USAGE ON SCHEMA public TO anon;
-GRANT SELECT ON public.movies TO anon;
-GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies) TO anon;
-GRANT EXECUTE ON FUNCTION public.has_spanish_subtitle_track(public.movies) TO anon;
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT SELECT ON public.movies TO service_role;
+GRANT EXECUTE ON FUNCTION public.has_playable_audio_track(public.movies) TO service_role;
+GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies) TO service_role;
+GRANT EXECUTE ON FUNCTION public.has_spanish_subtitle_track(public.movies) TO service_role;
 SQL
 
 cleanup
@@ -31,7 +33,7 @@ docker run --detach --rm \
   --network host \
   --env "PGRST_DB_URI=$DATABASE_URL" \
   --env "PGRST_DB_SCHEMAS=public" \
-  --env "PGRST_DB_ANON_ROLE=anon" \
+  --env "PGRST_DB_ANON_ROLE=service_role" \
   --env "PGRST_SERVER_PORT=3000" \
   --env "PGRST_DB_POOL=1" \
   --env "PGRST_LOG_LEVEL=error" \
