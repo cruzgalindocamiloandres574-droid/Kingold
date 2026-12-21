@@ -68,8 +68,9 @@ test("podcasts and audiobooks require Latin audio, not a subtitle placeholder", 
   }), true);
 });
 
-test("reading sections are not classified as audio/video content", () => {
-  assert.equal(hasRequiredLanguageCoverage({
-    contentType: "manga",
-  }), true);
+test("manga requires an explicitly regional Latin Spanish edition", () => {
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-MX" }), true);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-419" }), true);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es" }), false);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: null }), false);
 });
