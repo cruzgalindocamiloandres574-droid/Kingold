@@ -22,6 +22,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT SELECT ON public.movies TO anon;
 GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies) TO anon;
+GRANT EXECUTE ON FUNCTION public.has_spanish_subtitle_track(public.movies) TO anon;
 SQL
 
 cleanup
@@ -103,5 +104,12 @@ language_or_response="$(curl --silent --show-error --fail \
   --data-urlencode "or=(has_catalog_language_coverage.eq.true,id.eq.16)" \
   --data-urlencode "order=id")"
 assert_ids "$language_or_response" "12,13,14,15,16,18,20" "Language coverage computed-field filter inside OR"
+
+subtitle_response="$(curl --silent --show-error --fail \
+  --get "$base_url/movies" \
+  --data-urlencode "select=id" \
+  --data-urlencode "has_spanish_subtitle_track=eq.true" \
+  --data-urlencode "order=id")"
+assert_ids "$subtitle_response" "14,15" "Spanish subtitle computed-field filter"
 
 echo "PostgREST HTTP computed-field integration tests passed."
