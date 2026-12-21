@@ -249,7 +249,13 @@ export async function GET(request: NextRequest) {
       // Turn punctuation and spaces into SQL LIKE wildcards so searches can
       // match titles whose stored punctuation differs from the user's query.
       const pattern = `%${searchTerms.join("%")}%`;
-      query = query.or(`title.ilike.${pattern},synopsis.ilike.${pattern},genre.ilike.${pattern}`);
+      if (type === "manga") {
+        // Manga catalogue searches are title-led. Avoid a broad OR over
+        // synopsis and genre, which caused statement timeouts under RLS.
+        query = query.ilike("title", pattern);
+      } else {
+        query = query.or(`title.ilike.${pattern},synopsis.ilike.${pattern},genre.ilike.${pattern}`);
+      }
     }
     if (genre && genre !== "Todo") query = query.ilike("genre", `%${genre.replace(/[%_,]/g, " ")}%`);
     if (year && /^\d{4}$/.test(year)) query = query.eq("release_year", Number(year));
