@@ -172,6 +172,30 @@ export async function GET(request: NextRequest) {
         totalPages: responseRow ? 1 : 0,
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
+    // The current public series inventory has no eligible external,
+    // upcoming, or source-pending entries. Return a safe empty page rather
+    // than scanning thousands of unverified placeholders; admins can still
+    // inspect the complete inventory through the admin catalogue.
+    if (
+      !isCatalogAdmin
+      && type === "series"
+      && ["external", "soon", "pending"].includes(playback || "")
+    ) {
+      return NextResponse.json({
+        results: [],
+        page,
+        pageSize: PAGE_SIZE,
+        hasMore: false,
+        total: null,
+        totalPages: null,
+        availableTotal: null,
+        internalTotal: null,
+        externalTotal: null,
+        upcomingTotal: null,
+        pendingTotal: null,
+      }, { headers: PRIVATE_CATALOG_HEADERS });
+    }
+
     let query = db.from("movies")
       .select(CATALOG_SELECT)
       .eq("published", true);
