@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { isSafePublicHttpsEvidenceUrl } from "@/lib/safe-rights-evidence-url";
-import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, hasVerifiedLatinSpanishTrack } from "@/lib/safe-media-url";
 import { canMarkAdminContentPremium } from "@/lib/admin-premium-eligibility";
 import { buildCatalogMediaObjectPath, NOIR_MEDIA_BUCKET, uploadCatalogMediaResumable, validateCatalogMediaFile } from "@/lib/catalog-media-storage";
 import { parseNoirStorageReference } from "@/lib/supabase/noir-media-signing";
@@ -145,6 +145,12 @@ export default function AdminPage(){
    return Boolean(getSafeAudioUrl(track.url));
   }):[];
   const hasPlayableAudioTrack=playableAudioTracks.length>0;
+  const hasVerifiedLatinAudio=hasVerifiedLatinSpanishTrack(playableAudioTracks);
+  if(form.has_latin_spanish&&!hasVerifiedLatinAudio){
+   setMessage("No puedes marcar Audio Latino sin una pista HTTPS reproducible, con idioma regional es-419 o es-MX (u otro código latinoamericano admitido) y verificada.");
+   setBusy(false);
+   return;
+  }
   const embedUrl=form.external_embed_url.trim();
   const safeEmbedUrl=getSafeExternalEmbedUrl(embedUrl);
   const hasInternalMediaSource=Boolean(getSafeVideoUrl(form.video_url)||getSafeAudioUrl(form.audio_url)||safeEmbedUrl||hasPlayableAudioTrack||uploadedMedia);
@@ -199,6 +205,7 @@ export default function AdminPage(){
    episode_count:form.episode_count?Number(form.episode_count):null,
    chapter_count:form.chapter_count?Number(form.chapter_count):null,
    audio_tracks:playableAudioTracks,
+   has_latin_spanish:hasVerifiedLatinAudio,
    subtitle_tracks:subtitleTracks,
    audio_languages:form.audio_languages_text.split(",").map((v)=>v.trim()).filter(Boolean),
    content_metadata:contentMetadata,
@@ -688,7 +695,7 @@ export default function AdminPage(){
  <input placeholder="Productor / titular" value={form.creator} onChange={e=>setForm({...form,creator:e.target.value})}/><input placeholder="Licencia / autorización" value={form.license} onChange={e=>setForm({...form,license:e.target.value})}/><input placeholder="Créditos y atribución" value={form.credit} onChange={e=>setForm({...form,credit:e.target.value})}/><select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option value="soon">En preparación</option><option value="available">Disponible</option></select><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.published} onChange={e=>setForm({...form,published:e.target.checked})}/> Publicar en catálogo</label><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.requires_premium} onChange={e=>setForm({...form,requires_premium:e.target.checked})}/> Exclusivo NOIR PREMIUM (suscripción vigente)</label><textarea placeholder="Sinopsis" value={form.synopsis} onChange={e=>setForm({...form,synopsis:e.target.value})} style={{gridColumn:"1 / -1",minHeight:90}}/>
  <h3 style={{gridColumn:"1 / -1",color:"#c7a675",margin:"12px 0 0"}}>IDIOMAS Y PISTAS (solo fuentes verificadas)</h3>
  <input placeholder="Idiomas de audio: es-419, es-MX, en" value={form.audio_languages_text} onChange={e=>setForm({...form,audio_languages_text:e.target.value})}/>
- <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.has_latin_spanish} onChange={e=>setForm({...form,has_latin_spanish:e.target.checked})}/> Audio latino comprobado</label>
+ <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.has_latin_spanish} onChange={e=>setForm({...form,has_latin_spanish:e.target.checked})}/> Audio latino comprobado (requiere pista regional verificada)</label>
  <textarea placeholder={'Pistas de audio JSON: [{"label":"Español latino","language":"es-419","url":"https://...","verified":true}]'} value={form.audio_tracks_json} onChange={e=>setForm({...form,audio_tracks_json:e.target.value})} style={{gridColumn:"1 / -1",minHeight:90}}/>
  <textarea placeholder={'Subtítulos WebVTT JSON: [{"label":"Español","language":"es","src":"https://...vtt","isDefault":true}]'} value={form.subtitle_tracks_json} onChange={e=>setForm({...form,subtitle_tracks_json:e.target.value})} style={{gridColumn:"1 / -1",minHeight:90}}/>
  <button className="btn" disabled={busy}>GUARDAR CONTENIDO</button></form></section>
