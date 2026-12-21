@@ -54,8 +54,8 @@ INSERT INTO public.movies (id, content_type, original_language, has_latin_spanis
   (17, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"https://captions.example/subtitle.vtt"}]'::jsonb),
   (18, 'podcast', NULL, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-419","verified":true}]'::jsonb, '[]'::jsonb),
   (19, 'audiobook', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"language":"es","src":"/api/subtitles/title-19"}]'::jsonb),
-  (20, 'manga', 'es-MX', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
-  (21, 'manga', 'es', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
+  (20, 'manga', 'ja', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
+  (21, 'manga', 'es-MX', false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
   (22, 'movie', NULL, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español (parcial)","language":"es","src":"/api/subtitles/title-22","verified":true}]'::jsonb);
 
 DO $assertions$
