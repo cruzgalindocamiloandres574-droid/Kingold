@@ -1,6 +1,6 @@
 -- Public video titles must carry Latin-American Spanish audio or a usable
 -- Spanish subtitle track. Audio-only sections require Latin-American Spanish
--- audio; a subtitle placeholder cannot make an audiobook/podcast compliant.
+-- audio; subtitles cannot substitute for an audiobook or podcast recording.
 -- Reading sections are handled by their own localization metadata.
 CREATE OR REPLACE FUNCTION public.has_catalog_language_coverage(public.movies)
 RETURNS boolean
@@ -42,7 +42,7 @@ AS $function$
           )
           AND length(track.value ->> 'url') BETWEEN 1 AND 4096
           AND (track.value ->> 'url') ~*
-            '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}/[^?#[:space:]]+[.](mp3|m4a|m4b|ogg|opus|wav)(\\?[^#[:space:]]*)?$'
+            '^https://([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z]{2,63}/[^?#[:space:]]+[.](mp3|m4a|m4b|ogg|opus|wav)([?][^#[:space:]]*)?$'
       ) AS has_latin_audio
   ),
   subtitle_coverage AS (
@@ -57,30 +57,21 @@ AS $function$
       ) AS track(value)
       WHERE (
         lower(COALESCE(track.value ->> 'language', '')) = 'es'
-        OR lower(COALESCE(track.value ->> 'language', '')) ~ '^es-[a-z0-9]+(-[a-z0-9]+)*    ) AS has_spanish_subtitles
-  )
-  SELECT CASE
-    WHEN ($1).content_type IN ('movie', 'series', 'anime', 'documentary', 'short', 'concert')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-        OR (SELECT has_spanish_subtitles FROM subtitle_coverage)
-    WHEN ($1).content_type IN ('podcast', 'audiobook')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-    ELSE true
-  END;
-$function$;
-
-COMMENT ON FUNCTION public.has_catalog_language_coverage(public.movies) IS
-  'PostgREST computed field: videos require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
-
-REVOKE ALL ON FUNCTION public.has_catalog_language_coverage(public.movies) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies)
-  TO anon, authenticated, service_role;
-
-NOTIFY pgrst, 'reload schema';
-
+        OR (
+          lower(COALESCE(track.value ->> 'language', '')) LIKE 'es-%'
+          AND length(track.value ->> 'language') <= 35
+          AND lower(track.value ->> 'language') !~ '[^a-z0-9-]'
+        )
       )
-      AND COALESCE(track.value ->> 'src', '') ~
-        '^/api/subtitles/[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'
+      AND split_part(COALESCE(track.value ->> 'src', ''), '/', 1) = ''
+      AND split_part(COALESCE(track.value ->> 'src', ''), '/', 2) = 'api'
+      AND split_part(COALESCE(track.value ->> 'src', ''), '/', 3) = 'subtitles'
+      AND split_part(COALESCE(track.value ->> 'src', ''), '/', 4) <> ''
+      AND split_part(COALESCE(track.value ->> 'src', ''), '/', 5) = ''
+      AND length(split_part(COALESCE(track.value ->> 'src', ''), '/', 4)) <= 64
+      AND split_part(COALESCE(track.value ->> 'src', ''), '/', 4) !~ '[^a-zA-Z0-9-]'
+      AND left(split_part(COALESCE(track.value ->> 'src', ''), '/', 4), 1) ~ '[a-zA-Z0-9]'
+      AND right(split_part(COALESCE(track.value ->> 'src', ''), '/', 4), 1) ~ '[a-zA-Z0-9]'
     ) AS has_spanish_subtitles
   )
   SELECT CASE
@@ -94,99 +85,7 @@ NOTIFY pgrst, 'reload schema';
 $function$;
 
 COMMENT ON FUNCTION public.has_catalog_language_coverage(public.movies) IS
-  'PostgREST computed field: videos require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
-
-REVOKE ALL ON FUNCTION public.has_catalog_language_coverage(public.movies) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies)
-  TO anon, authenticated, service_role;
-
-NOTIFY pgrst, 'reload schema';
-
-      )
-      AND COALESCE(track.value ->> 'src', '') ~
-        '^/api/subtitles/[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?    ) AS has_spanish_subtitles
-  )
-  SELECT CASE
-    WHEN ($1).content_type IN ('movie', 'series', 'anime', 'documentary', 'short', 'concert')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-        OR (SELECT has_spanish_subtitles FROM subtitle_coverage)
-    WHEN ($1).content_type IN ('podcast', 'audiobook')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-    ELSE true
-  END;
-$function$;
-
-COMMENT ON FUNCTION public.has_catalog_language_coverage(public.movies) IS
-  'PostgREST computed field: videos require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
-
-REVOKE ALL ON FUNCTION public.has_catalog_language_coverage(public.movies) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies)
-  TO anon, authenticated, service_role;
-
-NOTIFY pgrst, 'reload schema';
-
-      )
-      AND COALESCE(track.value ->> 'src', '') ~
-        '^/api/subtitles/[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'
-    ) AS has_spanish_subtitles
-  )
-  SELECT CASE
-    WHEN ($1).content_type IN ('movie', 'series', 'anime', 'documentary', 'short', 'concert')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-        OR (SELECT has_spanish_subtitles FROM subtitle_coverage)
-    WHEN ($1).content_type IN ('podcast', 'audiobook')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-    ELSE true
-  END;
-$function$;
-
-COMMENT ON FUNCTION public.has_catalog_language_coverage(public.movies) IS
-  'PostgREST computed field: videos require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
-
-REVOKE ALL ON FUNCTION public.has_catalog_language_coverage(public.movies) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies)
-  TO anon, authenticated, service_role;
-
-NOTIFY pgrst, 'reload schema';
-
-    ) AS has_spanish_subtitles
-  )
-  SELECT CASE
-    WHEN ($1).content_type IN ('movie', 'series', 'anime', 'documentary', 'short', 'concert')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-        OR (SELECT has_spanish_subtitles FROM subtitle_coverage)
-    WHEN ($1).content_type IN ('podcast', 'audiobook')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-    ELSE true
-  END;
-$function$;
-
-COMMENT ON FUNCTION public.has_catalog_language_coverage(public.movies) IS
-  'PostgREST computed field: videos require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
-
-REVOKE ALL ON FUNCTION public.has_catalog_language_coverage(public.movies) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies)
-  TO anon, authenticated, service_role;
-
-NOTIFY pgrst, 'reload schema';
-
-      )
-      AND COALESCE(track.value ->> 'src', '') ~
-        '^/api/subtitles/[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$'
-    ) AS has_spanish_subtitles
-  )
-  SELECT CASE
-    WHEN ($1).content_type IN ('movie', 'series', 'anime', 'documentary', 'short', 'concert')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-        OR (SELECT has_spanish_subtitles FROM subtitle_coverage)
-    WHEN ($1).content_type IN ('podcast', 'audiobook')
-      THEN (SELECT has_latin_audio FROM audio_coverage)
-    ELSE true
-  END;
-$function$;
-
-COMMENT ON FUNCTION public.has_catalog_language_coverage(public.movies) IS
-  'PostgREST computed field: videos require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
+  'PostgREST computed field: audiovisual titles require Latin-American Spanish audio or valid Spanish subtitles; spoken-audio titles require Latin-American Spanish audio.';
 
 REVOKE ALL ON FUNCTION public.has_catalog_language_coverage(public.movies) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies)
