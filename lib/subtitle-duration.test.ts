@@ -139,7 +139,7 @@ test("recognizes the complete Spanish subtitle adaptation for Cosmos Laundromat"
     "00:10:03.833 --> 00:10:06.420",
     "[Música esperanzadora y suave]",
     "",
-  ].join("\\n");
+  ].join("\n");
 
   assert.equal(getLastCueEndSeconds(vtt), 606.42);
   assert.ok(getLastCueEndSeconds(vtt) >= 606.42 - 0.5);
