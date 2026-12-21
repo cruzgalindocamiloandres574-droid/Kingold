@@ -100,3 +100,18 @@ test("recognizes the final Latin American Spanish dialogue cue for Elephants Dre
   assert.ok(getLastCueEndSeconds(vtt) >= 540 - 0.5);
   assert.ok(getLastCueEndSeconds(vtt) <= 540 + 0.5);
 });
+
+
+test("recognizes the final reviewed Sprite Fright Spanish subtitle timing", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:08:50.000 --> 00:08:55.417",
+    "Muy bien, Sprites. ¡A quemar los cuerpos y tomar té de menta!",
+    "",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 535.417);
+  assert.ok(getLastCueEndSeconds(vtt) >= 535.417 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 535.417 + 0.5);
+});
