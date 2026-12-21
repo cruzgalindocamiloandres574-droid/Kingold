@@ -31,8 +31,14 @@ export function hasLatinSpanishAudio(input: Pick<
   return verifiedDirectTrack || verifiedEmbeddedLanguage;
 }
 
+const INCOMPLETE_SUBTITLE_LABEL = /(?:parcial|incomplet[oa]|partial|incomplete|preview|muestra|sample|fragmento)/i;
+
 export function hasSpanishSubtitleTrack(value: unknown): boolean {
-  return normalizeSafeSubtitleTracks(value).some((track) => /^es(?:-|$)/i.test(track.language));
+  return normalizeSafeSubtitleTracks(value).some((track) =>
+    track.verified === true
+    && /^es(?:-|$)/i.test(track.language)
+    && !INCOMPLETE_SUBTITLE_LABEL.test(track.label)
+  );
 }
 
 /**
