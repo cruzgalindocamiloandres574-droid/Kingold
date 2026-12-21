@@ -85,3 +85,18 @@ test("recognizes the verified Spanish descriptive-caption end time for Spring", 
   assert.ok(getLastCueEndSeconds(vtt) >= 411.04 - 0.5);
   assert.ok(getLastCueEndSeconds(vtt) <= 411.04 + 0.5);
 });
+
+
+test("recognizes the final Latin American Spanish dialogue cue for Elephants Dream", () => {
+  const vtt = [
+    "WEBVTT",
+    "",
+    "00:08:57.333 --> 00:09:00.000",
+    "...lo es.",
+    "",
+  ].join("\n");
+
+  assert.equal(getLastCueEndSeconds(vtt), 540);
+  assert.ok(getLastCueEndSeconds(vtt) >= 540 - 0.5);
+  assert.ok(getLastCueEndSeconds(vtt) <= 540 + 0.5);
+});
