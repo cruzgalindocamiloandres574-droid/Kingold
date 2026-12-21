@@ -94,6 +94,13 @@ BEGIN
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 16) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Generic Spanish audio must not be treated as Latin American Spanish';
   END IF;
+  IF (SELECT public.has_spanish_subtitle_track(movie) FROM public.movies AS movie WHERE movie.id = 14) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Spanish subtitle computed field must include valid Spanish subtitle routes';
+  END IF;
+  IF (SELECT public.has_spanish_subtitle_track(movie) FROM public.movies AS movie WHERE movie.id = 17) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Unsafe external subtitle URLs must not satisfy the subtitle filter';
+  END IF;
+
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 17) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'External unsafe subtitle sources must not satisfy coverage';
   END IF;
