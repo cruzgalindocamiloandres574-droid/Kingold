@@ -8,6 +8,7 @@ language_migration="supabase/migrations/20261221100000_require_latin_audio_or_sp
 manga_migration="supabase/migrations/20261221120000_require_regional_manga_edition.sql"
 subtitle_migration="supabase/migrations/20261221140000_require_verified_complete_spanish_subtitles.sql"
 strict_manga_migration="supabase/migrations/20261221160000_require_explicit_manga_edition_language.sql"
+rls_language_migration="supabase/migrations/20261221170000_enforce_catalog_language_coverage_rls.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $roles$
@@ -21,10 +22,23 @@ BEGIN
 END;
 $roles$;
 
+CREATE SCHEMA IF NOT EXISTS private;
+CREATE OR REPLACE FUNCTION private.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+AS $function$
+  SELECT COALESCE(current_setting('test.is_admin', true), 'false')::boolean;
+$function$;
+GRANT USAGE ON SCHEMA private TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated;
+
 DROP TABLE IF EXISTS public.movies CASCADE;
 CREATE TABLE public.movies (
   id integer PRIMARY KEY,
-  content_metadata jsonb NOT NULL DEFAULT '{}'::jsonb
+  content_metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  published boolean NOT NULL DEFAULT true,
+  requires_premium boolean NOT NULL DEFAULT false
 );
 SQL
 
@@ -34,6 +48,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$language_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$manga_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$subtitle_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$strict_manga_migration"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$rls_language_migration"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.movies (id, audio_tracks) VALUES
@@ -172,4 +187,72 @@ END;
 $assertions$;
 SQL
 
-echo "PostgreSQL audio-track filter tests passed."
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+ALTER TABLE public.movies ENABLE ROW LEVEL SECURITY;
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT SELECT ON public.movies TO anon, authenticated;
+
+CREATE POLICY "Test published free catalogue for anon"
+ON public.movies AS PERMISSIVE FOR SELECT TO anon
+USING (published IS TRUE AND requires_premium IS FALSE);
+
+CREATE POLICY "Test published free catalogue for authenticated"
+ON public.movies AS PERMISSIVE FOR SELECT TO authenticated
+USING (
+  (SELECT private.is_admin())
+  OR (published IS TRUE AND requires_premium IS FALSE)
+);
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+SET LOCAL ROLE anon;
+DO $anon_read$
+DECLARE actual_ids text;
+BEGIN
+  SELECT COALESCE(string_agg(id::text, ',' ORDER BY id), '')
+    INTO actual_ids
+  FROM public.movies;
+  IF actual_ids <> '12,13,14,15,18,20' THEN
+    RAISE EXCEPTION 'Anonymous Data API read bypassed language RLS: %', actual_ids;
+  END IF;
+END;
+$anon_read$;
+ROLLBACK;
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+SET LOCAL ROLE authenticated;
+DO $member_read$
+DECLARE actual_ids text;
+BEGIN
+  SELECT COALESCE(string_agg(id::text, ',' ORDER BY id), '')
+    INTO actual_ids
+  FROM public.movies;
+  IF actual_ids <> '12,13,14,15,18,20' THEN
+    RAISE EXCEPTION 'Authenticated Data API read bypassed language RLS: %', actual_ids;
+  END IF;
+END;
+$member_read$;
+ROLLBACK;
+SQL
+
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+SET LOCAL ROLE authenticated;
+SET LOCAL test.is_admin = 'true';
+DO $admin_read$
+DECLARE actual_count integer;
+BEGIN
+  SELECT count(*) INTO actual_count FROM public.movies;
+  IF actual_count <> 22 THEN
+    RAISE EXCEPTION 'Administrator lost access to hidden catalogue entries: %', actual_count;
+  END IF;
+END;
+$admin_read$;
+ROLLBACK;
+SQL
+
+echo "PostgreSQL audio-track, language coverage, and RLS filter tests passed."
