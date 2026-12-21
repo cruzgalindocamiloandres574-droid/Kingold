@@ -169,7 +169,7 @@ test("recognizes the final Spanish caption cue for The Deadline", () => {
     "00:00:53.613 --> 00:00:54.853",
     "[música melódica acústica]",
     "",
-  ].join("\\n");
+  ].join("\n");
 
   assert.equal(getLastCueEndSeconds(vtt), 54.853);
   assert.ok(getLastCueEndSeconds(vtt) >= 54.853 - 0.5);
