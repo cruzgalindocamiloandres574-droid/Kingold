@@ -212,6 +212,7 @@ export default function AdminPage(){
    ...base,
    status:savedStatus,
    release_year:form.release_year?Number(form.release_year):null,
+   original_language:form.original_language.trim()||null,
    video_url:form.video_url.trim()||null,
    audio_url:form.audio_url.trim()||null,
    reader_url:form.reader_url.trim()||null,
