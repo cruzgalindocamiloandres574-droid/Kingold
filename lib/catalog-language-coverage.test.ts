@@ -69,11 +69,16 @@ test("podcasts and audiobooks require Latin audio, not a subtitle placeholder", 
   }), true);
 });
 
-test("manga requires an explicitly regional Latin Spanish edition", () => {
-  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-MX" }), true);
-  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-419" }), true);
-  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es" }), false);
-  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: null }), false);
+test("manga requires a separate regional Latin Spanish edition-language tag", () => {
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: "es-MX" }), true);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: "es-419" }), true);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: "es" }), false);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", editionLanguage: null }), false);
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "manga", originalLanguage: "es-MX" } as never), false);
+});
+
+test("unknown catalogue types fail closed instead of bypassing language coverage", () => {
+  assert.equal(hasRequiredLanguageCoverage({ contentType: "other" }), false);
 });
 
 test("unverified or partial Spanish subtitles never satisfy coverage", () => {
