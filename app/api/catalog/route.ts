@@ -224,7 +224,7 @@ export async function GET(request: NextRequest) {
     if (year && /^\d{4}$/.test(year)) query = query.eq("release_year", Number(year));
     if (language && /^[a-z]{2}$/.test(language)) query = query.eq("original_language", language);
     if (audio === "latin") query = query.eq("has_latin_spanish", true);
-    if (audio === "spanish") query = query.overlaps("audio_languages", ["es", "es-ES", "es-419", "es-MX", "es-CO", "es-AR", "es-CL", "es-PE", "es-BO", "es-UY", "es-EC", "es-VE", "es-PY", "es-DO", "es-CR", "es-GT", "es-HN", "es-NI", "es-PA", "es-SV"]);
+    if (audio === "spanish") query = query.eq("has_spanish_subtitle_track", true);
     if (playback === "internal") query = query.eq("status", "available").or(PLAYABLE_MEDIA_FILTER);
     if (playback === "external") query = query.is("video_url", null).is("fallback_video_url", null).is("audio_url", null).eq("has_playable_audio_track", false).not("reader_url", "is", null).is("content_metadata->>external_embed_url", null).is("content_metadata->>storage_path", null);
     if (playback === "soon") query = query.contains("content_metadata", { catalog_availability: "upcoming" });
