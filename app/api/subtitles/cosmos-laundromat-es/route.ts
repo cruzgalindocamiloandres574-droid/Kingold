@@ -19,7 +19,8 @@ const ENGLISH_HISTORY =
   "https://commons.wikimedia.org/w/index.php?action=history&title=TimedText:Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm.en.srt";
 const FILM_SOURCE =
   "https://commons.wikimedia.org/wiki/File:Cosmos_Laundromat_-_First_Cycle_-_Official_Blender_Foundation_release.webm";
-const FILM_LICENSE = "https://creativecommons.org/licenses/by-sa/3.0/";
+const OFFICIAL_FILM_LICENSE = "https://creativecommons.org/licenses/by/3.0/";
+const COMMONS_REFERENCE_LICENSE = "https://creativecommons.org/licenses/by-sa/3.0/";
 const CAPTION_LICENSE = "https://creativecommons.org/licenses/by-sa/4.0/";
 const EXPECTED_LAST_CUE_SECONDS = 606.420;
 
@@ -172,7 +173,8 @@ function buildVtt(spanishCues: Cue[], englishCues: Cue[]) {
     "English reference for missing captions: " + ENGLISH_SOURCE,
     "English source revision history: " + ENGLISH_HISTORY,
     "Caption text and translated adaptations: CC BY-SA 4.0; this adaptation preserves attribution and share-alike terms.",
-    "Original film: Cosmos Laundromat: First Cycle (2015), Blender Foundation; CC BY-SA 3.0.",
+    "Official Gooseberry project film: Cosmos Laundromat: First Cycle (2015), Blender Foundation; CC BY 3.0.",
+    "The Commons reference master used to match subtitle timings is separately published under CC BY-SA 3.0.",
     "Attribution: (CC) Blender Foundation | gooseberry.blender.org",
     "Modification: SRT converted to WebVTT by NOIR VAULT. Fifty missing opening, sound-effect and ending cues were translated into Spanish from the English captions for the same film; all source timings are preserved.",
     "Language note: this is Spanish subtitle text, not Latin American Spanish audio or a dub.",
