@@ -21,6 +21,7 @@ trap cleanup EXIT
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 GRANT USAGE ON SCHEMA public TO anon;
 GRANT SELECT ON public.movies TO anon;
+GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies) TO anon;
 SQL
 
 cleanup
