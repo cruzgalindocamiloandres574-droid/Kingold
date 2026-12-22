@@ -21,17 +21,33 @@ WHERE title = 'La rebelión de los estudiantes'
   AND fallback_video_url IS NULL;
 
 -- Make repeated execution harmless while still failing closed on a changed row.
+-- This catalogue record is imported separately from schema migrations.
+-- A clean database may not contain it yet. If present, verify the intermediate
+-- 720p state or the later 1080p state produced by the next migration.
 DO $verify$
 BEGIN
-  IF NOT EXISTS (
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE title = 'La rebelión de los estudiantes'
+  ) AND NOT EXISTS (
     SELECT 1
     FROM public.movies
     WHERE title = 'La rebelión de los estudiantes'
       AND content_type = 'documentary'
       AND published = true
-      AND video_url LIKE '%.720p.vp9.webm'
-      AND fallback_video_url LIKE '%.480p.vp9.webm'
-      AND content_metadata ->> 'direct_media_resolution' = '1280x720'
+      AND (
+        (
+          video_url LIKE '%.720p.vp9.webm'
+          AND fallback_video_url LIKE '%.480p.vp9.webm'
+          AND content_metadata ->> 'direct_media_resolution' = '1280x720'
+        )
+        OR
+        (
+          video_url LIKE '%.1080p.vp9.webm'
+          AND fallback_video_url LIKE '%.720p.vp9.webm'
+          AND content_metadata ->> 'direct_media_resolution' = '1920x1080'
+        )
+      )
   ) THEN
     RAISE EXCEPTION 'La rebelión de los estudiantes 720p upgrade did not verify';
   END IF;
