@@ -48,6 +48,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Test media audit network classification
         run: node --check scripts/audit-media-sources.mjs && node --test scripts/media-audit-classification.test.mjs
+      - name: Test Wikimedia Commons 720p documentary stream
+        run: node scripts/test-commons-rebelion-720p.mjs
       - name: Check TypeScript and build
         run: npm run build
 
