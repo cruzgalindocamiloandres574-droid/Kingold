@@ -17,7 +17,7 @@ const assets = [
   },
   {
     title: "¿Cómo funciona un vinilo? (¿Y por qué eso funciona?)",
-    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/53/%C2%BFC%C3%B3mo_funciona_un_vinilo-_%28%C2%BFY_por_qu%C3%A9_eso_funciona-%29.webm/%C2%BFC%C3%B3mo_funciona_un_vinilo-_%28%C2%BFY_por_qu%C3%A9_eso_funciona-%29.webm",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/53/%C2%BFC%C3%B3mo_funciona_un_vinilo-_%28%C2%BFY_por_qu%C3%A9_eso_funciona-%29.webm/%C2%BFC%C3%B3mo_funciona_un_vinilo-_%28%C2%BfY_por_qu%C3%A9_eso_funciona-%29.webm",
   },
   {
     title: "Qué es el fuera de lugar",
@@ -39,49 +39,72 @@ const assets = [
   },
 ];
 
+const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
 for (const asset of assets) {
   for (const rendition of asset.renditions || ["1080p", "720p"]) {
     const url = `${asset.base}.${rendition}.vp9.webm`;
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
+    let response;
 
-    try {
-      const response = await fetch(url, {
-        method: "GET",
-        headers: {
-          Range: "bytes=0-0",
-          "User-Agent": "NOIR-VAULT-media-validation/1.0",
-        },
-        redirect: "follow",
-        signal: controller.signal,
-      });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 25_000);
 
-      if (response.status !== 206 && response.status !== 200) {
-        throw new Error(`${asset.title} ${rendition}: unexpected HTTP status ${response.status}`);
+      try {
+        response = await fetch(url, {
+          method: "GET",
+          headers: {
+            Range: "bytes=0-0",
+            "User-Agent": "NOIR-VAULT-media-validation/1.0 (catalog stream health check)",
+          },
+          redirect: "follow",
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (attempt === 4) throw error;
+        await sleep(Math.min(15_000, 2_000 * (2 ** attempt)));
+        continue;
+      } finally {
+        clearTimeout(timeout);
       }
 
-      const contentType = response.headers.get("content-type") || "";
-      if (!contentType.toLowerCase().includes("video/webm")) {
-        throw new Error(`${asset.title} ${rendition}: unexpected Content-Type ${contentType || "(missing)"}`);
+      if (response.status === 429 || response.status >= 500) {
+        const retryAfter = Number(response.headers.get("retry-after"));
+        await response.body?.cancel();
+        if (attempt === 4) break;
+        const delay = Number.isFinite(retryAfter) && retryAfter > 0
+          ? Math.min(20_000, retryAfter * 1_000)
+          : Math.min(15_000, 2_000 * (2 ** attempt));
+        await sleep(delay);
+        continue;
       }
-
-      const contentRange = response.headers.get("content-range");
-      if (response.status === 206 && !new RegExp("^bytes 0-0/", "i").test(contentRange || "")) {
-        throw new Error(`${asset.title} ${rendition}: unexpected Content-Range ${contentRange || "(missing)"}`);
-      }
-
-      await response.body?.cancel();
-      console.log(JSON.stringify({
-        title: asset.title,
-        rendition,
-        status: response.status,
-        contentType,
-        contentRange,
-        contentLength: response.headers.get("content-length"),
-        finalUrl: response.url,
-      }));
-    } finally {
-      clearTimeout(timeout);
+      break;
     }
+
+    if (!response || (response.status !== 206 && response.status !== 200)) {
+      throw new Error(`${asset.title} ${rendition}: unavailable after retries (HTTP ${response?.status ?? "no response"})`);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("video/webm")) {
+      throw new Error(`${asset.title} ${rendition}: unexpected Content-Type ${contentType || "(missing)"}`);
+    }
+
+    const contentRange = response.headers.get("content-range");
+    if (response.status === 206 && !new RegExp("^bytes 0-0/", "i").test(contentRange || "")) {
+      throw new Error(`${asset.title} ${rendition}: unexpected Content-Range ${contentRange || "(missing)"}`);
+    }
+
+    await response.body?.cancel();
+    console.log(JSON.stringify({
+      title: asset.title,
+      rendition,
+      status: response.status,
+      contentType,
+      contentRange,
+      contentLength: response.headers.get("content-length"),
+      finalUrl: response.url,
+    }));
+    await sleep(1_500);
   }
 }
