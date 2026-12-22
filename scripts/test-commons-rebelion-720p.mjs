@@ -37,6 +37,11 @@ const assets = [
     base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e1/Mosaico_criollo_-_1929.webm/Mosaico_criollo_-_1929.webm",
     renditions: ["1080p", "720p"],
   },
+  {
+    title: "Pasión Oriental",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/d/da/Pasi%C3%B3n_Oriental.webm/Pasi%C3%B3n_Oriental.webm",
+    renditions: ["1080p", "720p"],
+  },
 ];
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
