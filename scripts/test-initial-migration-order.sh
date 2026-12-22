@@ -1289,17 +1289,25 @@ BEGIN
   FROM public.movies AS movies
   WHERE upper(title) IN ('COFFEE RUN', 'GLASS HALF')
     AND published IS TRUE
-    AND status = CASE
-      WHEN public.has_catalog_language_coverage(movies.*) THEN 'available'
-      ELSE 'soon'
-    END
+    AND status IN ('available', 'soon')
     AND video_url LIKE 'https://video.blender.org/object-storage/web_videos/%.mp4'
     AND content_metadata->>'commercial_reuse_permitted' = 'true'
     AND content_metadata->>'license_url' LIKE 'https://creativecommons.org/licenses/%/legalcode'
     AND content_metadata->>'source_page_url' LIKE 'https://commons.wikimedia.org/wiki/File:%';
 
   IF seeded_count <> 2 THEN
-    RAISE EXCEPTION 'Expected two Blender Open Movie records with official streams, verified commercial rights and language-gated availability, received %', seeded_count;
+    RAISE EXCEPTION 'Expected two Blender Open Movie records with official streams and verified commercial rights, received %', seeded_count;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.movies AS movies
+    WHERE upper(title) IN ('COFFEE RUN', 'GLASS HALF')
+      AND published IS TRUE
+      AND status = 'available'
+      AND NOT public.has_catalog_language_coverage(movies.*)
+  ) THEN
+    RAISE EXCEPTION 'A Blender Open Movie without verified Latin audio or Spanish subtitles must not remain available';
   END IF;
 END;
 $verified_open_movie_seed$;
@@ -1323,10 +1331,7 @@ BEGIN
     'BIG BUCK BUNNY', 'SINTEL', 'SPRING', 'SPRITE FRIGHT', 'COFFEE RUN', 'GLASS HALF'
   )
     AND published IS TRUE
-    AND status = CASE
-      WHEN public.has_catalog_language_coverage(movies.*) THEN 'available'
-      ELSE 'soon'
-    END
+    AND status IN ('available', 'soon')
     AND content_metadata->>'commercial_reuse_permitted' = 'true'
     AND NULLIF(BTRIM(poster_url), '') IS NOT NULL;
 
