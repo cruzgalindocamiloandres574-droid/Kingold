@@ -1286,24 +1286,28 @@ DECLARE
   seeded_count integer;
 BEGIN
   SELECT count(*) INTO seeded_count
-  FROM public.movies
+  FROM public.movies AS movies
   WHERE upper(title) IN ('COFFEE RUN', 'GLASS HALF')
-    AND published = true
-    AND status = 'available'
-    AND video_url LIKE 'https://video.blender.org/%/%.mp4'
+    AND published IS TRUE
+    AND status = CASE
+      WHEN public.has_catalog_language_coverage(movies.*) THEN 'available'
+      ELSE 'soon'
+    END
+    AND video_url LIKE 'https://video.blender.org/object-storage/web_videos/%.mp4'
     AND content_metadata->>'commercial_reuse_permitted' = 'true'
     AND content_metadata->>'license_url' LIKE 'https://creativecommons.org/licenses/%/legalcode'
     AND content_metadata->>'source_page_url' LIKE 'https://commons.wikimedia.org/wiki/File:%';
 
   IF seeded_count <> 2 THEN
-    RAISE EXCEPTION 'Expected two additional verified Blender Open Movies, received %', seeded_count;
+    RAISE EXCEPTION 'Expected two Blender Open Movie records with official streams, verified commercial rights and language-gated availability, received %', seeded_count;
   END IF;
 END;
 $verified_open_movie_seed$;
 SQL
 
-# Every public, commercially cleared Blender Open Movie gets its
-# Commons thumbnail from the same source record; no available card is blank.
+# Every commercially cleared Blender Open Movie record gets its
+# Commons thumbnail from the same source record. The language gate independently
+# controls whether the record may remain available to public catalogue readers.
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
   -f supabase/migrations/20261205161000_fill_verified_open_movie_posters.sql
 psql "$test_database_url" -v ON_ERROR_STOP=1 \
@@ -1314,12 +1318,15 @@ DECLARE
   poster_count integer;
 BEGIN
   SELECT count(*) INTO poster_count
-  FROM public.movies
+  FROM public.movies AS movies
   WHERE upper(title) IN (
     'BIG BUCK BUNNY', 'SINTEL', 'SPRING', 'SPRITE FRIGHT', 'COFFEE RUN', 'GLASS HALF'
   )
-    AND published = true
-    AND status = 'available'
+    AND published IS TRUE
+    AND status = CASE
+      WHEN public.has_catalog_language_coverage(movies.*) THEN 'available'
+      ELSE 'soon'
+    END
     AND content_metadata->>'commercial_reuse_permitted' = 'true'
     AND NULLIF(BTRIM(poster_url), '') IS NOT NULL;
 
