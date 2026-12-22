@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isCatalogRangeExhaustedError } from "@/lib/catalog-page-range";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
@@ -272,7 +273,29 @@ export async function GET(request: NextRequest) {
     // estimates could be smaller than the actual rows, making PostgREST reject
     // valid later-page ranges with HTTP 416.
     const pageResult = await query;
-    if (pageResult.error) throw pageResult.error;
+    if (pageResult.error) {
+      if (isCatalogRangeExhaustedError(pageResult.error)) {
+        // PostgREST PGRST103 means the requested page starts beyond the
+        // filtered result set. Treat only this exact exhausted-range case as
+        // an empty terminal page; all other query errors remain failures.
+        return NextResponse.json({
+          results: [],
+          page,
+          pageSize: PAGE_SIZE,
+          hasMore: false,
+          total: null,
+          totalPages: null,
+          availableTotal: null,
+          internalTotal: null,
+          externalTotal: null,
+          upcomingTotal: null,
+          pendingTotal: null,
+          upcomingCountAvailable: false,
+          pendingCountAvailable: false,
+        }, { headers: PRIVATE_CATALOG_HEADERS });
+      }
+      throw pageResult.error;
+    }
     const fetchedRows = pageResult.data || [];
     const hasMore = fetchedRows.length > PAGE_SIZE;
     const visibleRows = isCatalogAdmin
