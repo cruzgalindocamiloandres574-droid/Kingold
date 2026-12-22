@@ -32,13 +32,28 @@ export function hasLatinSpanishAudio(input: Pick<
 }
 
 const INCOMPLETE_SUBTITLE_LABEL = /(?:parcial|incomplet[oa]|partial|incomplete|preview|muestra|sample|fragmento)/i;
+const DESCRIPTIVE_SUBTITLE_LABEL = /(?:descriptiv|sin diálogo|no dialogue)/i;
+const LATIN_AMERICAN_SUBTITLE_LABEL = /(?:latinoamerican|latinoamericano|es-419)/i;
+
+export function getSpanishSubtitleDisplayLabel(value: unknown): string | null {
+  const track = normalizeSafeSubtitleTracks(value).find((candidate) =>
+    candidate.verified === true
+    && /^es(?:-|$)/i.test(candidate.language)
+    && !INCOMPLETE_SUBTITLE_LABEL.test(candidate.label)
+  );
+  if (!track) return null;
+
+  if (DESCRIPTIVE_SUBTITLE_LABEL.test(track.label)) {
+    return "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL";
+  }
+  if (/^es-419$/i.test(track.language) || LATIN_AMERICAN_SUBTITLE_LABEL.test(track.label)) {
+    return "SUBTÍTULOS LATINOAMERICANOS";
+  }
+  return "SUBTÍTULOS EN ESPAÑOL";
+}
 
 export function hasSpanishSubtitleTrack(value: unknown): boolean {
-  return normalizeSafeSubtitleTracks(value).some((track) =>
-    track.verified === true
-    && /^es(?:-|$)/i.test(track.language)
-    && !INCOMPLETE_SUBTITLE_LABEL.test(track.label)
-  );
+  return getSpanishSubtitleDisplayLabel(value) !== null;
 }
 
 /**
