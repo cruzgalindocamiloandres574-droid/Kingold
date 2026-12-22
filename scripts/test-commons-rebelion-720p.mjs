@@ -27,10 +27,20 @@ const assets = [
     title: "Qué es un algoritmo",
     base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Qu%C3%A9_es_un_algoritmo.webm/Qu%C3%A9_es_un_algoritmo.webm",
   },
+  {
+    title: "Atormentados (2025)",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/a/ac/Renato_Rodriguez_-_Atormentados_%282025%29.ogv/Renato_Rodriguez_-_Atormentados_%282025%29.ogv",
+    renditions: ["1080p", "480p"],
+  },
+  {
+    title: "Mosaico criollo (1929)",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/e/e1/Mosaico_criollo_-_1929.webm/Mosaico_criollo_-_1929.webm",
+    renditions: ["1080p", "720p"],
+  },
 ];
 
 for (const asset of assets) {
-  for (const rendition of ["1080p", "720p"]) {
+  for (const rendition of asset.renditions || ["1080p", "720p"]) {
     const url = `${asset.base}.${rendition}.vp9.webm`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20_000);
