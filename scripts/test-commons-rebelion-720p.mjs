@@ -23,6 +23,10 @@ const assets = [
     title: "Qué es el fuera de lugar",
     base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/6d/Qu%C3%A9_es_el_fuera_de_lugar.webm/Qu%C3%A9_es_el_fuera_de_lugar.webm",
   },
+  {
+    title: "Qué es un algoritmo",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/9e/Qu%C3%A9_es_un_algoritmo.webm/Qu%C3%A9_es_un_algoritmo.webm",
+  },
 ];
 
 for (const asset of assets) {
