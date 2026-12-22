@@ -6,7 +6,7 @@ import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
-import { hasLatinSpanishAudio, hasSpanishSubtitleTrack } from "@/lib/catalog-language-coverage";
+import { getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
@@ -138,8 +138,8 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
 
 function getAudioLanguageBadge(film: Film): string {
   if (hasLatinSpanishAudio(film)) return " · AUDIO LATINO";
-  if (hasSpanishSubtitleTrack(film.subtitleTracks)) return " · SUBTÍTULOS EN ESPAÑOL";
-  return "";
+  const subtitleLabel = getSpanishSubtitleDisplayLabel(film.subtitleTracks);
+  return subtitleLabel ? " · " + subtitleLabel : "";
 }
 
 function formatAudioTimestamp(seconds: number) {
