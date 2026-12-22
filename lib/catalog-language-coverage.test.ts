@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
+import { getSpanishSubtitleDisplayLabel, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
 
 const verifiedAudio = [{
   label: "Español latino",
@@ -93,4 +93,44 @@ test("unverified or partial Spanish subtitles never satisfy coverage", () => {
     contentType: "movie",
     subtitleTracks: [{ label: "Spanish preview", language: "es", src: "/api/subtitles/preview", verified: true }],
   }), false);
+});
+
+
+test("subtitle badges distinguish Latin American Spanish from generic Spanish", () => {
+  assert.equal(getSpanishSubtitleDisplayLabel([{
+    label: "Español latinoamericano (subtítulos completos)",
+    language: "es",
+    src: "/api/subtitles/latin",
+    verified: true,
+  }]), "SUBTÍTULOS LATINOAMERICANOS");
+  assert.equal(getSpanishSubtitleDisplayLabel([{
+    label: "Español latinoamericano (es-419, subtítulos descriptivos)",
+    language: "es-419",
+    src: "/api/subtitles/latin-descriptive",
+    verified: true,
+  }]), "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL");
+  assert.equal(getSpanishSubtitleDisplayLabel(spanishSubtitles), "SUBTÍTULOS EN ESPAÑOL");
+});
+
+test("descriptive subtitles without spoken dialogue are not presented as dialogue captions", () => {
+  assert.equal(getSpanishSubtitleDisplayLabel([{
+    label: "Español (subtítulos descriptivos; sin diálogo hablado)",
+    language: "es",
+    src: "/api/subtitles/descriptive",
+    verified: true,
+  }]), "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL");
+});
+
+test("unverified and incomplete subtitle tracks do not receive a public language badge", () => {
+  assert.equal(getSpanishSubtitleDisplayLabel([{
+    label: "Español",
+    language: "es",
+    src: "/api/subtitles/unverified",
+  }]), null);
+  assert.equal(getSpanishSubtitleDisplayLabel([{
+    label: "Español (parcial)",
+    language: "es",
+    src: "/api/subtitles/partial",
+    verified: true,
+  }]), null);
 });
