@@ -22,7 +22,8 @@ SET
     'rights_review_note',
       'Retirado temporalmente del catálogo público. La ficha citaba el artículo 325 de la LOTTT venezolana como fundamento de dominio público; el texto oficial ubica ese artículo en el capítulo sobre invenciones, innovaciones y mejoras. No se ha acreditado una licencia audiovisual ni el estado de derechos para explotación comercial en Colombia. Mantener oculto hasta obtener autorización escrita o un análisis jurídico colombiano específico.'
   )
-WHERE movie.id = 'a332f9a7-ad32-4d6b-b56f-2647449cd3d8'
+WHERE movie.title = 'Er relajo del loro'
+  AND movie.catalog_source = 'wikimedia_commons'
   AND movie.content_type = 'movie'
   AND movie.published IS TRUE
   AND movie.status = 'available';
