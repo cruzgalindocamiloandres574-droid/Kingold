@@ -7,6 +7,22 @@ const assets = [
     title: "Amapola: Los campesinos no son criminales",
     base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/1b/Amapola-_Los_campesinos_no_son_criminales..webm/Amapola-_Los_campesinos_no_son_criminales..webm",
   },
+  {
+    title: "Cuando las recompensas fallan",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/8/86/Cuando_las_recompensas_fallan.webm/Cuando_las_recompensas_fallan.webm",
+  },
+  {
+    title: "El Corredor Verde de Cali",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/El_Corredor_Verde_de_Cali.webm/El_Corredor_Verde_de_Cali.webm",
+  },
+  {
+    title: "¿Cómo funciona un vinilo? (¿Y por qué eso funciona?)",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/53/%C2%BFC%C3%B3mo_funciona_un_vinilo-_%28%C2%BFY_por_qu%C3%A9_eso_funciona-%29.webm/%C2%BFC%C3%B3mo_funciona_un_vinilo-_%28%C2%BFY_por_qu%C3%A9_eso_funciona-%29.webm",
+  },
+  {
+    title: "Qué es el fuera de lugar",
+    base: "https://upload.wikimedia.org/wikipedia/commons/transcoded/6/6d/Qu%C3%A9_es_el_fuera_de_lugar.webm/Qu%C3%A9_es_el_fuera_de_lugar.webm",
+  },
 ];
 
 for (const asset of assets) {
