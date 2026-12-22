@@ -109,6 +109,12 @@ test("subtitle badges distinguish Latin American Spanish from generic Spanish", 
     src: "/api/subtitles/latin-descriptive",
     verified: true,
   }]), "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL");
+  assert.equal(getSpanishSubtitleDisplayLabel([{
+    label: "Español (subtítulos completos)",
+    language: "es-MX",
+    src: "/api/subtitles/mexican",
+    verified: true,
+  }]), "SUBTÍTULOS LATINOAMERICANOS");
   assert.equal(getSpanishSubtitleDisplayLabel(spanishSubtitles), "SUBTÍTULOS EN ESPAÑOL");
 });
 
