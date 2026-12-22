@@ -1,29 +1,36 @@
--- Reconcile the pre-existing Wikidata-only Silvia row with the creator-attributed
--- Wikimedia Commons copy. Keep it unpublished until Spanish audio and a
--- browser-compatible stream have both been tested.
-UPDATE public.movies
-SET
-  synopsis = 'Documental argentino dirigido por Paula Kuschnir que reconstruye la vida y la lucha por justicia de Silvia Suppo, militante social de Rafaela, Santa Fe.',
-  genre = 'Documental · Memoria histórica · Derechos humanos',
-  release_year = 2015,
-  runtime_minutes = 67,
-  duration = '1 h 6 min 50 s',
-  published = false,
-  creator = 'Paula Kuschnir; producción: Wayruro Comunicación Popular.',
-  license = 'CC BY 3.0',
-  credit = 'Silvia (2015), dirección: Paula Kuschnir; producción: Wayruro Comunicación Popular. Licencia CC BY 3.0.',
-  status = 'soon',
-  country_codes = ARRAY['AR']::text[],
-  catalog_source = 'https://commons.wikimedia.org/wiki/File:Silvia_-_2014_-_Documental_de_Paula_Kuschnir_de_Wayruro_Comunicaci%C3%B3n.webm',
-  content_type = 'documentary',
-  video_url = NULL,
-  fallback_video_url = NULL,
-  audio_url = NULL,
-  original_language = 'es',
-  audio_languages = ARRAY[]::text[],
-  has_latin_spanish = false,
-  subtitle_tracks = '[]'::jsonb,
-  content_metadata = jsonb_build_object(
+-- Reconcile Silvia regardless of whether the database already contains an
+-- older Wikidata-only row or the earlier private candidate seed was inserted
+-- during a fresh migration chain. Always leave the candidate hidden and
+-- non-playable until the full Latin-Spanish audio check is complete.
+INSERT INTO public.movies (
+  title, synopsis, genre, release_year, runtime_minutes, duration, published,
+  creator, license, credit, status, country_codes, catalog_source, content_type,
+  video_url, fallback_video_url, audio_url, original_language, audio_languages,
+  has_latin_spanish, subtitle_tracks, content_metadata, requires_premium
+)
+VALUES (
+  'Silvia',
+  'Documental argentino dirigido por Paula Kuschnir que reconstruye la vida y la lucha por justicia de Silvia Suppo, militante social de Rafaela, Santa Fe.',
+  'Documental · Memoria histórica · Derechos humanos',
+  2015,
+  67,
+  '1 h 6 min 50 s',
+  false,
+  'Paula Kuschnir; producción: Wayruro Comunicación Popular.',
+  'CC BY 3.0',
+  'Silvia (2015), dirección: Paula Kuschnir; producción: Wayruro Comunicación Popular. Licencia CC BY 3.0.',
+  'soon',
+  ARRAY['AR']::text[],
+  'https://commons.wikimedia.org/wiki/File:Silvia_-_2014_-_Documental_de_Paula_Kuschnir_de_Wayruro_Comunicaci%C3%B3n.webm',
+  'documentary',
+  NULL,
+  NULL,
+  NULL,
+  'es',
+  ARRAY[]::text[],
+  false,
+  '[]'::jsonb,
+  jsonb_build_object(
     'catalog_availability', 'source_pending',
     'catalog_provider', 'wikimedia_commons',
     'source_page_url', 'https://commons.wikimedia.org/wiki/File:Silvia_-_2014_-_Documental_de_Paula_Kuschnir_de_Wayruro_Comunicaci%C3%B3n.webm',
@@ -55,11 +62,32 @@ SET
     'candidate_duration_seconds', 4010,
     'candidate_release_year', 2015,
     'candidate_production_year', 2014
-  )
-WHERE title = 'Silvia'
-  AND catalog_source = 'https://www.wikidata.org/wiki/Q106149468'
-  AND published = true
-  AND status = 'soon';
+  ),
+  false
+)
+ON CONFLICT (title) DO UPDATE SET
+  synopsis = EXCLUDED.synopsis,
+  genre = EXCLUDED.genre,
+  release_year = EXCLUDED.release_year,
+  runtime_minutes = EXCLUDED.runtime_minutes,
+  duration = EXCLUDED.duration,
+  published = false,
+  creator = EXCLUDED.creator,
+  license = EXCLUDED.license,
+  credit = EXCLUDED.credit,
+  status = 'soon',
+  country_codes = EXCLUDED.country_codes,
+  catalog_source = EXCLUDED.catalog_source,
+  content_type = 'documentary',
+  video_url = NULL,
+  fallback_video_url = NULL,
+  audio_url = NULL,
+  original_language = EXCLUDED.original_language,
+  audio_languages = ARRAY[]::text[],
+  has_latin_spanish = false,
+  subtitle_tracks = '[]'::jsonb,
+  content_metadata = EXCLUDED.content_metadata,
+  requires_premium = false;
 
 DO $verify$
 BEGIN
@@ -70,8 +98,11 @@ BEGIN
       AND published = false
       AND status = 'soon'
       AND video_url IS NULL
+      AND fallback_video_url IS NULL
+      AND audio_url IS NULL
       AND audio_languages = ARRAY[]::text[]
       AND has_latin_spanish = false
+      AND subtitle_tracks = '[]'::jsonb
       AND content_metadata ->> 'rights_review_status' = 'verified_open_license'
       AND content_metadata ->> 'language_verification_status' = 'pending_full_audio_review'
   ) THEN
