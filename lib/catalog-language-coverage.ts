@@ -46,7 +46,7 @@ export function getSpanishSubtitleDisplayLabel(value: unknown): string | null {
   if (DESCRIPTIVE_SUBTITLE_LABEL.test(track.label)) {
     return "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL";
   }
-  if (/^es-419$/i.test(track.language) || LATIN_AMERICAN_SUBTITLE_LABEL.test(track.label)) {
+  if (isLatinSpanishLanguage(track.language) || LATIN_AMERICAN_SUBTITLE_LABEL.test(track.label)) {
     return "SUBTÍTULOS LATINOAMERICANOS";
   }
   return "SUBTÍTULOS EN ESPAÑOL";
