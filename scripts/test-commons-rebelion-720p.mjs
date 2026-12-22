@@ -27,7 +27,7 @@ for (const rendition of renditions) {
     }
 
     const contentRange = response.headers.get("content-range");
-    if (response.status === 206 && !/^bytes 0-0\\//i.test(contentRange || "")) {
+    if (response.status === 206 && !new RegExp("^bytes 0-0/", "i").test(contentRange || "")) {
       throw new Error(`${rendition}: unexpected Content-Range ${contentRange || "(missing)"}`);
     }
 
