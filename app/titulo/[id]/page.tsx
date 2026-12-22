@@ -200,11 +200,17 @@ export default async function TitlePage({ params }: { params: Promise<{ id: stri
   const externalEmbedUrl = getSafeExternalEmbedUrl(metadata.external_embed_url);
   const typeLabel = CONTENT_LABELS[movie.content_type || "movie"] || "Catálogo";
   const duration = movie.duration || (movie.runtime_minutes ? movie.runtime_minutes + " min" : null);
+  const displayLanguage = movie.content_type === "manga"
+    && typeof metadata.edition_language === "string"
+    ? metadata.edition_language === "es-MX"
+      ? "EDICIÓN EN ESPAÑOL MEXICANO"
+      : "EDICIÓN " + metadata.edition_language.toUpperCase()
+    : movie.original_language ? movie.original_language.toUpperCase() : null;
   const format = [
     movie.release_year || "Año sin confirmar",
     movie.genre,
     duration,
-    movie.original_language ? movie.original_language.toUpperCase() : null,
+    displayLanguage,
   ].filter(Boolean).join(" · ");
   const structure = [
     movie.season_count ? movie.season_count + (movie.season_count === 1 ? " temporada" : " temporadas") : null,
