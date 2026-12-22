@@ -19,9 +19,14 @@ WHERE title = 'La rebelión de los estudiantes'
   AND video_url LIKE '%.720p.vp9.webm'
   AND fallback_video_url LIKE '%.480p.vp9.webm';
 
+-- This catalogue record is imported separately from schema migrations.
+-- Skip verification when the record is absent in a clean schema-only database.
 DO $verify$
 BEGIN
-  IF NOT EXISTS (
+  IF EXISTS (
+    SELECT 1 FROM public.movies
+    WHERE title = 'La rebelión de los estudiantes'
+  ) AND NOT EXISTS (
     SELECT 1
     FROM public.movies
     WHERE title = 'La rebelión de los estudiantes'
