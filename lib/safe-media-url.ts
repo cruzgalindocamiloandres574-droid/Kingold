@@ -1,6 +1,6 @@
 import { isSafePublicHttpsEvidenceUrl } from "./safe-rights-evidence-url.ts";
 
-const VIDEO_EXTENSIONS = /\.(?:mp4|webm)$/i;
+const VIDEO_EXTENSIONS = /\.(?:mp4|webm|mov)$/i;
 const AUDIO_EXTENSIONS = /\.(?:mp3|m4a|m4b|ogg|opus|wav)$/i;
 
 function getSecureMediaUrl(value: unknown, extensions: RegExp): string | undefined {
