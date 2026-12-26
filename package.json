@@ -48,7 +48,8 @@
     "test:safe-rights-evidence-url": "node --experimental-strip-types --test lib/safe-rights-evidence-url.test.ts",
     "test:robots-policy": "node --experimental-strip-types --test lib/robots-policy.test.ts",
     "test:catalog-language-coverage": "node --experimental-strip-types --test lib/catalog-language-coverage.test.ts",
-    "test:featured-film-selection": "node --experimental-strip-types --test lib/featured-film-selection.test.ts"
+    "test:featured-film-selection": "node --experimental-strip-types --test lib/featured-film-selection.test.ts",
+    "test:ulises-archive-stream": "node scripts/test-ulises-archive-stream.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
