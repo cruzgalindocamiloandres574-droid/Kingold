@@ -1,6 +1,18 @@
 # Plan de lanzamiento — NOIR VAULT
 
 
+## Nuevo largometraje latino candidato: Ríos Libres — 26 de diciembre de 2026
+
+- **Ríos Libres: Se hace camino al marchar** (Argentina, 2014), realizado por Gustavo Adolfo Carbonell y Elián Guerín, es un documental sobre la movilización contra las represas en Misiones. La ficha de Creative Commons Uruguay declara 54 minutos y licencia CC BY-ND; su reproductor enlaza un vídeo de YouTube titulado con el nombre de la obra. Fuentes: https://festival.creativecommons.uy/rios-libres-jugando-en-la-naturaleza/ y https://youtu.be/FPNLIL-YWIo.
+- Creative Commons identifica la licencia enlazada como **CC BY-ND 4.0**. Esta permite compartir la obra incluso con fines comerciales, exige atribución, y no permite distribuir versiones modificadas. Para NOIR VAULT sólo sería aceptable enlazar/reproducir la copia íntegra y sin alteraciones, conservando créditos y licencia; no se recodificará, doblará, subtitulará encima, editará ni recortará el archivo sin un permiso adicional. Fuente: https://creativecommons.org/licenses/by-nd/4.0/deed.es.
+- Fuentes en español adicionales confirman que la obra es un documental argentino y que su lengua es español; algunos catálogos consignan 55 o 56 minutos. Existe por tanto una variación de 54–56 minutos entre fichas. Fuentes: https://www.biodiversidadla.org/Multimedia/Video/Video-Argentina-Rios-Libres, https://festiver.org/historia-festiver-2015/ y https://mubi.com/es/us/films/free-rivers-the-way-is-done-when-leaving.
+- **Decisión:** candidato prometedor, aún no admitido ni insertado en la base de datos. La página original del proyecto no pudo verificarse en esta revisión; el enlace de vídeo está en una ficha del festival y no se confirmó independientemente la titularidad del canal ni que la licencia abarque música, imágenes de archivo, intérpretes y demás elementos de terceros. Antes de importarlo se necesita confirmación de los realizadores o del titular, fijar la copia exacta y duración, comprobar que el audio completo es español latino y probar reproducción continua en Android.
+- La consulta del Preview confirma que la obra aún no está en el catálogo público (búsqueda `Ríos Libres`: cero resultados). La ficha de `15M: Excelente. Revulsivo. Importante` también continúa oculta (`15M`: cero resultados); `Ulises` y `Caja Negra` siguen respondiendo en la API pública de reproducción interna.
+- No se creó una fila de catálogo para Ríos Libres y no se alteró el contenido de Producción. No se descargó ni alojó el archivo del tercero.
+
+**Resultado:** nuevo candidato regional localizado y filtrado por licencia; se mantiene en revisión hasta confirmar derechos de todos los elementos de la copia exacta, audio e integridad del vídeo.
+
+
 ## CI #1629, Preview Staging y filtro estricto de idioma — 26 de diciembre de 2026
 
 - **GitHub Actions:** CI #1629, run `51998271692`, commit `c41b59a0884c0d89091ca90a170ed300fe58496c`, terminó **SUCCESS**; las 60 etapas finalizaron correctamente, incluidas la nueva prueba del límite de duración de Internet Archive, build/TypeScript, derechos, idioma y lint.
