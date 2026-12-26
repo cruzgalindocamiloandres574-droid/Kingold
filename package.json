@@ -47,7 +47,8 @@
     "test:admin-premium-eligibility": "node --experimental-strip-types --test lib/admin-premium-eligibility.test.ts",
     "test:safe-rights-evidence-url": "node --experimental-strip-types --test lib/safe-rights-evidence-url.test.ts",
     "test:robots-policy": "node --experimental-strip-types --test lib/robots-policy.test.ts",
-    "test:catalog-language-coverage": "node --experimental-strip-types --test lib/catalog-language-coverage.test.ts"
+    "test:catalog-language-coverage": "node --experimental-strip-types --test lib/catalog-language-coverage.test.ts",
+    "test:featured-film-selection": "node --experimental-strip-types --test lib/featured-film-selection.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
