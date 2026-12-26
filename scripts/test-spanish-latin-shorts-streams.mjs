@@ -72,6 +72,8 @@ const assets = [
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let verified = 0;
 let inconclusive = 0;
+let attempted = 0;
+let stopReason = null;
 
 async function checkRendition(asset, rendition) {
   const parsed = new URL(rendition.url);
@@ -79,109 +81,105 @@ async function checkRendition(asset, rendition) {
     throw new Error(`${asset.title} ${rendition.label}: URL must use the approved HTTPS Wikimedia host`);
   }
 
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15_000);
-    let response;
+  attempted += 1;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  let response;
 
-    try {
-      response = await fetch(rendition.url, {
-        method: "GET",
-        headers: {
-          Range: "bytes=0-0",
-          "User-Agent": "NOIR-VAULT Spanish short-stream smoke test/1.0",
-        },
-        redirect: "follow",
-        signal: controller.signal,
-      });
-    } catch (error) {
-      if (attempt < 3) {
-        await sleep(attempt * 1_500);
-        continue;
-      }
-      console.warn(JSON.stringify({
-        result: "INCONCLUSIVE",
-        title: asset.title,
-        rendition: rendition.label,
-        reason: error instanceof Error ? error.message : String(error),
-      }));
-      inconclusive += 1;
-      return;
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (response.status === 429 || response.status >= 500) {
-      const retryAfter = Number(response.headers.get("retry-after"));
-      await response.body?.cancel();
-      if (attempt < 3) {
-        const delay = Number.isFinite(retryAfter) && retryAfter > 0
-          ? Math.min(retryAfter * 1_000, 5_000)
-          : attempt * 1_500;
-        await sleep(delay);
-        continue;
-      }
-      console.warn(JSON.stringify({
-        result: "INCONCLUSIVE",
-        title: asset.title,
-        rendition: rendition.label,
-        httpStatus: response.status,
-        attempts: attempt,
-      }));
-      inconclusive += 1;
-      return;
-    }
-
-    if (response.status !== 206) {
-      await response.body?.cancel();
-      throw new Error(`${asset.title} ${rendition.label}: expected HTTP 206, received ${response.status}`);
-    }
-
-    const contentType = response.headers.get("content-type") || "";
-    const contentRange = response.headers.get("content-range") || "";
-    const rangeMatch = contentRange.match(/^bytes 0-0\/(\d+)$/i);
-    const finalHost = new URL(response.url).hostname;
-
-    if (!contentType.toLowerCase().includes("video/webm")) {
-      await response.body?.cancel();
-      throw new Error(`${asset.title} ${rendition.label}: unexpected Content-Type ${contentType || "(missing)"}`);
-    }
-    if (!rangeMatch || Number(rangeMatch[1]) < 1) {
-      await response.body?.cancel();
-      throw new Error(`${asset.title} ${rendition.label}: invalid Content-Range ${contentRange || "(missing)"}`);
-    }
-    if (finalHost !== "upload.wikimedia.org") {
-      await response.body?.cancel();
-      throw new Error(`${asset.title} ${rendition.label}: unexpected redirect host ${finalHost}`);
-    }
-
-    await response.body?.cancel();
-    verified += 1;
-    console.log(JSON.stringify({
-      result: "VERIFIED",
+  try {
+    response = await fetch(rendition.url, {
+      method: "GET",
+      headers: {
+        Range: "bytes=0-0",
+        "User-Agent": "NOIR-VAULT Spanish short-stream smoke test/1.0",
+      },
+      redirect: "follow",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    inconclusive += 1;
+    stopReason = error instanceof Error ? error.message : String(error);
+    console.warn(JSON.stringify({
+      result: "INCONCLUSIVE",
       title: asset.title,
       rendition: rendition.label,
-      httpStatus: response.status,
-      contentType,
-      contentRange,
-      finalUrl: response.url,
+      reason: stopReason,
+      stoppedFurtherProbes: true,
     }));
-    return;
+    return "stop";
+  } finally {
+    clearTimeout(timeout);
   }
+
+  if (response.status === 429 || response.status >= 500) {
+    const status = response.status;
+    await response.body?.cancel();
+    inconclusive += 1;
+    stopReason = `Wikimedia returned HTTP ${status}; no further probes sent in this run.`;
+    console.warn(JSON.stringify({
+      result: "INCONCLUSIVE",
+      title: asset.title,
+      rendition: rendition.label,
+      httpStatus: status,
+      stoppedFurtherProbes: true,
+    }));
+    return "stop";
+  }
+
+  if (response.status !== 206) {
+    await response.body?.cancel();
+    throw new Error(`${asset.title} ${rendition.label}: expected HTTP 206, received ${response.status}`);
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  const contentRange = response.headers.get("content-range") || "";
+  const rangeMatch = contentRange.match(/^bytes 0-0\\/(\\d+)$/i);
+  const finalHost = new URL(response.url).hostname;
+
+  if (!contentType.toLowerCase().includes("video/webm")) {
+    await response.body?.cancel();
+    throw new Error(`${asset.title} ${rendition.label}: unexpected Content-Type ${contentType || "(missing)"}`);
+  }
+  if (!rangeMatch || Number(rangeMatch[1]) < 1) {
+    await response.body?.cancel();
+    throw new Error(`${asset.title} ${rendition.label}: invalid Content-Range ${contentRange || "(missing)"}`);
+  }
+  if (finalHost !== "upload.wikimedia.org") {
+    await response.body?.cancel();
+    throw new Error(`${asset.title} ${rendition.label}: unexpected redirect host ${finalHost}`);
+  }
+
+  await response.body?.cancel();
+  verified += 1;
+  console.log(JSON.stringify({
+    result: "VERIFIED",
+    title: asset.title,
+    rendition: rendition.label,
+    httpStatus: response.status,
+    contentType,
+    contentRange,
+    finalUrl: response.url,
+  }));
+  return "continue";
 }
 
-for (const asset of assets) {
+assetLoop: for (const asset of assets) {
   for (const rendition of asset.renditions) {
-    await checkRendition(asset, rendition);
+    const outcome = await checkRendition(asset, rendition);
+    if (outcome === "stop") break assetLoop;
     await sleep(1_500);
   }
 }
 
+const totalPlanned = assets.reduce((total, asset) => total + asset.renditions.length, 0);
 console.log(JSON.stringify({
   summary: "Additional Latin Spanish short-stream audit complete",
   assets: assets.length,
-  renditions: assets.reduce((total, asset) => total + asset.renditions.length, 0),
+  renditionsPlanned: totalPlanned,
+  attempted,
   verified,
   inconclusive,
+  skippedDueToProviderLimitOrNetwork: totalPlanned - attempted,
+  stopReason,
   note: "HTTP range verification is not a substitute for full playback testing on a physical Android device.",
 }));
