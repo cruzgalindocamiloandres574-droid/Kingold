@@ -7,6 +7,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
 import { getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
+import { selectFeaturedFilmByLanguageAndQuality } from "@/lib/featured-film-selection";
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
@@ -412,30 +413,7 @@ export default function Home() {
               hasAudioTracks: Boolean(film.audioTracks?.length),
             })
           );
-        const byMediaQuality = (films: Film[]) => [...films].sort((left, right) => {
-          const resolutionRank = (film: Film) => {
-            const match = film.mediaResolution?.match(/^(\d{3,5})x(\d{3,5})$/i);
-            return match ? Number(match[1]) * Number(match[2]) : 0;
-          };
-          return resolutionRank(right) - resolutionRank(left)
-            || (right.mediaBitrateBitsPerSecond || 0) - (left.mediaBitrateBitsPerSecond || 0);
-        });
-        const latinAudioFilms = byMediaQuality(playableFilms.filter((film) => hasLatinSpanishAudio(film)));
-        const latinSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
-          getSpanishSubtitleDisplayLabel(film.subtitleTracks) === "SUBTÍTULOS LATINOAMERICANOS"
-        ));
-        const spanishSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
-          getSpanishSubtitleDisplayLabel(film.subtitleTracks) === "SUBTÍTULOS EN ESPAÑOL"
-        ));
-        const descriptiveSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
-          getSpanishSubtitleDisplayLabel(film.subtitleTracks) === "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL"
-        ));
-        const featured = latinAudioFilms[0]
-          || latinSubtitleFilms[0]
-          || spanishSubtitleFilms[0]
-          || descriptiveSubtitleFilms[0]
-          || byMediaQuality(playableFilms)[0]
-          || null;
+        const featured = selectFeaturedFilmByLanguageAndQuality(playableFilms);
         setFeaturedFilm(featured);
       });
     return () => { active = false; };
