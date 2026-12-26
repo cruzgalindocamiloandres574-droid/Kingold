@@ -4,6 +4,13 @@
 // rate limits. HTTP 429/5xx is logged as inconclusive, never as file corruption.
 const assets = [
   {
+    title: "El Corredor Verde de Cali",
+    renditions: [
+      {
+        label: "1080p featured stream",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/El_Corredor_Verde_de_Cali.webm/El_Corredor_Verde_de_Cali.webm.1080p.vp9.webm",
+      },
+  {
     title: "La rebelión de los estudiantes",
     renditions: [
       {
@@ -29,13 +36,6 @@ const assets = [
       },
     ],
   },
-  {
-    title: "El Corredor Verde de Cali",
-    renditions: [
-      {
-        label: "1080p featured stream",
-        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/El_Corredor_Verde_de_Cali.webm/El_Corredor_Verde_de_Cali.webm.1080p.vp9.webm",
-      },
       {
         label: "720p fallback",
         url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/El_Corredor_Verde_de_Cali.webm/El_Corredor_Verde_de_Cali.webm.720p.vp9.webm",
