@@ -136,7 +136,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
       const label = typeof metadata?.direct_media_bitrate_label === "string"
         ? metadata.direct_media_bitrate_label.trim()
         : "";
-      const match = label.match(/^(\\d+(?:[.,]\\d+)?)\\s*(kbps|mbps)$/i);
+      const match = label.match(/^(\d+(?:[.,]\d+)?)\s*(kbps|mbps)$/i);
       if (!match) return undefined;
       const value = Number(match[1].replace(",", "."));
       return Number.isFinite(value) && value > 0
@@ -414,7 +414,7 @@ export default function Home() {
           );
         const byMediaQuality = (films: Film[]) => [...films].sort((left, right) => {
           const resolutionRank = (film: Film) => {
-            const match = film.mediaResolution?.match(/^(\\d{3,5})x(\\d{3,5})$/i);
+            const match = film.mediaResolution?.match(/^(\d{3,5})x(\d{3,5})$/i);
             return match ? Number(match[1]) * Number(match[2]) : 0;
           };
           return resolutionRank(right) - resolutionRank(left)
