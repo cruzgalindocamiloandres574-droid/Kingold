@@ -5,7 +5,7 @@ import Link from "next/link";
 import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
-import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
+import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
 import { getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
 import { selectFeaturedFilmByLanguageAndQuality } from "@/lib/featured-film-selection";
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
