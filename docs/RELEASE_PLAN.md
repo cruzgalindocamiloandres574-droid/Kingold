@@ -1,5 +1,23 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Corrección de mensajes de audio y validación del nuevo Preview — 26 de diciembre de 2026
+
+- **Hallazgo corregido:** la portada y el filtro de catálogo respetaban la bandera de idioma y los subtítulos, pero el reproductor solo reconocía una pista de audio alternativa verificada. Como resultado, algunas fichas con audio original latino verificado por muestras y procedencia mostraban un aviso incorrecto de “pista no verificada”.
+- **Cambio en código:** se añadió getPlayerAudioLanguageNote en lib/catalog-language-coverage.ts. El reproductor distingue pista directa verificada, audio original latino verificado por evidencia de la fuente, idioma latino declarado con comprobación pendiente, español genérico y fallback de idioma desconocido. La metadata language_verification_status ahora se conserva en el objeto Film para esa decisión.
+- **Pruebas:** lib/catalog-language-coverage.test.ts suma cuatro escenarios nuevos; la suite completa de cobertura de idioma pasó 16/16 en ejecución local. GitHub Actions NOIR VAULT CI #1633 (run 52005533301), commit bdc445c1f3058e217eea58616b039b1593a3480a, terminó SUCCESS. Incluyó build, TypeScript, lint y suites automatizadas del repositorio.
+- **Vercel Staging:** deployment dpl_F8xyrFyu3T7nLEZosi2vjFBDWzDL, commit bdc445c1f3058e217eea58616b039b1593a3480a, alcanzó READY. Build de Next.js completado; se generaron 51/51 páginas estáticas. Alias de Staging: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app. No se promovió a Producción.
+- **Smoke web:** portada, /login, /registro y /planes responden HTTP 200. La API pública devuelve Atormentados y Wayuu en sus secciones correspondientes.
+- **Validación del mensaje real del reproductor:** Chromium headless con viewport móvil 390×844 abrió Atormentados y Amapola; ambos mostraron “Audio original latinoamericano verificado por la evidencia de la fuente.” No hubo errores de página. La corrección ya está servida por el deployment nuevo.
+- **Reproducción en Chromium móvil simulado:** Amapola llegó a readyState=4, avanzó a 2.15 s de 186.04 s, 1920×1080, sin MediaError, errores de página ni fallas de solicitudes. Esto no certifica reproducción continua ni prueba en el teléfono físico del usuario.
+- **Otros cuatro ensayos de player anteriores:** Atormentados, Amapola, ¿Cómo funciona un vinilo? y Pepper & Carrot episodio 3 alcanzaron readyState=4 en Chromium móvil simulado. Pepper & Carrot 3 cargó su pista de subtítulos es-419 con 20 cues y mode=showing. Se conserva la distinción de que esto es emulación de navegador móvil, no dispositivo Android real.
+- **Ensayo inconcluso:** Morevna episodio 3 cargó sus 59 cues de subtítulos en modo visible, pero el video no alcanzó readyState suficiente ni avanzó. La descarga de fuente falló con respuesta 4XX; se detuvieron los reintentos. No se declara averiada ni reproducible hasta repetir con una fuente accesible.
+- **Reservas de idioma:** la consulta pública todavía encuentra dos fichas con has_latin_spanish=true pero sin language_verification_status ni muestras auditivas registradas: Caja Negra (es-AR) y Wayuu (es-CO). El reproductor debe mostrarlas como verificación pendiente o como reproductor oficial externo, no como audio probado por NOIR.
+- **Cobertura del catálogo tras la sesión:** 32 fichas audiovisuales públicas/disponibles; 19 con alguna evidencia individual de entrega o reproducción registrada; 11 con prueba identificada como móvil/Chromium móvil; 7 con estado HTTP Range; 1 con prueba de endpoint embed. Los estados son categorías de evidencia guardadas, no 19 pruebas de reproducción completa. El filtro de idioma sigue en 19 audio latino declarado y 13 subtítulos completos verificados, sin fichas que carezcan de ambas opciones según la metadata.
+- No se cambiaron estados published/status, licencias, URLs, subtítulos ni permisos de ninguna ficha como parte del fix UI. Producción, DNS, Stripe Live, secretos y configuración de facturación permanecen intactos.
+
+Resultado: corrección del mensaje de audio integrada, pruebas locales y CI aprobadas, deployment de Staging READY y validación del mensaje en el reproductor confirmada. Sigue pendiente la prueba de un Android físico y la verificación auditiva de Caja Negra y Wayuu.
+
+
 ## Nuevas pruebas de cuatro cortometrajes en Staging — 26 de diciembre de 2026
 
 - Se probaron por HTTP Range las fuentes originales de **Atormentados (2025)**, **Amapola: Los campesinos no son criminales**, **¿Cómo funciona un vinilo?** y **Wayuu – Sol, Sal, Sed**. Las cuatro respondieron HTTP 206, Content-Type video/webm y Content-Range válido.
