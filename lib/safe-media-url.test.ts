@@ -5,6 +5,7 @@ import { normalizeSafeAudioLanguages, normalizeSafeAudioTracks, getSafeAudioUrl,
 test("allows the video formats present in the current catalogue", () => {
   assert.equal(getSafeVideoUrl("https://upload.wikimedia.org/video.webm"), "https://upload.wikimedia.org/video.webm");
   assert.equal(getSafeVideoUrl("https://video.blender.org/movie.mp4?download=1"), "https://video.blender.org/movie.mp4?download=1");
+  assert.equal(getSafeVideoUrl("https://archive.org/download/example/film.mov"), "https://archive.org/download/example/film.mov");
 });
 
 test("allows supported audio file extensions", () => {
@@ -18,7 +19,7 @@ test("allows supported audio file extensions", () => {
 
 test("rejects web pages and ambiguous media URLs", () => {
   assert.equal(getSafeVideoUrl("https://example.com/watch?id=123"), undefined);
-  assert.equal(getSafeVideoUrl("https://example.com/video.mov"), undefined);
+  assert.equal(getSafeVideoUrl("https://example.com/video.mkv"), undefined);
   assert.equal(getSafeAudioUrl("https://example.com/podcast"), undefined);
   assert.equal(getSafeAudioUrl("https://example.com/video.mp4"), undefined);
 });
@@ -44,6 +45,10 @@ test("handles case-insensitive extensions but rejects oversized URLs", () => {
   assert.equal(
     getSafeAudioUrl("https://media.example/CHAPTER.M4B?download=1"),
     "https://media.example/CHAPTER.M4B?download=1",
+  );
+  assert.equal(
+    getSafeVideoUrl("https://archive.org/films/MASTER.MOV"),
+    "https://archive.org/films/MASTER.MOV",
   );
   assert.equal(getSafeVideoUrl("https://media.example/" + "a".repeat(4090) + ".mp4"), undefined);
 });
