@@ -17,6 +17,19 @@ const assets = [
     ],
   },
   {
+    title: "La joven tierra",
+    renditions: [
+      {
+        label: "1080p candidate stream",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5e/La_joven_tierra.webm/La_joven_tierra.webm.1080p.vp9.webm",
+      },
+      {
+        label: "720p candidate fallback",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/5/5e/La_joven_tierra.webm/La_joven_tierra.webm.720p.vp9.webm",
+      },
+    ],
+  },
+  {
     title: "La rebelión de los estudiantes",
     renditions: [
       {
