@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## CI #1627: validación final con parada ante límites del proveedor — 26 de diciembre de 2026
+
+- GitHub Actions #1627, run `51997156535`, commit `39a91da81c0caf5393a2f6afea5ec93900c5e0bf`, terminó **SUCCESS**. Build/TypeScript, migraciones PostgreSQL, pruebas de idioma y filtros, seguridad de autenticación/origen, derechos, Stripe guard y lint pasaron.
+- **Commons representativo:** 2 variantes verificadas por HTTP 206 y MIME `video/webm`; la tercera consulta obtuvo HTTP 429 y la auditoría detuvo las 5 consultas restantes. Resultado: 2 verificadas, 1 inconclusa, 5 omitidas por límite del proveedor.
+- **Cinco cortometrajes latinos:** la primera solicitud recibió HTTP 429; el test paró de inmediato. Resultado: 0 verificadas en esta ejecución, 1 inconclusa y 9 omitidas. No significa que los nueve archivos estén rotos; simplemente no se volvieron a consultar para respetar el límite.
+- **Otros streams:** `Ulises` volvió a responder HTTP 206 con `video/mp4`, Content-Range total 3.888.170.753 bytes; `El trabajo del futuro` respondió HTTP 206 con `video/mp4`, total 480.590.614 bytes. Las respuestas parciales confirman disponibilidad de rango y MIME, no reproducción completa.
+- Las dos pruebas de Wikimedia ya frenan nuevas consultas tras 429, 5xx o error de red. No se modificó el estado de disponibilidad, las fuentes, las notas de derechos ni los campos de verificación móvil de ninguna ficha.
+- Staging sigue siendo el entorno de trabajo. La ejecución CI no despliega una nueva versión web ni demuestra reproducción real en el teléfono del propietario. Producción, DNS, Stripe Live y secretos productivos permanecieron sin cambios.
+
+**Resultado:** CI aprobado y los chequeos multimedia ahora respetan los límites de Wikimedia. Se mantienen como pendientes la verificación completa de las fuentes con respuestas 429, la reproducción sostenida en Android y la incorporación de nuevos largometrajes con licencia comercial y audio latino o subtítulos completos en español.
+
+
 ## Candidatos de largometraje revisados; no incorporados — 26 de diciembre de 2026
 
 - **El Cosmonauta (2013):** la página oficial actual de Riot Cinema declara que la película y el material del proyecto se distribuyen bajo Creative Commons, con atribución y compartir igual, y que el uso comercial está permitido. Fuentes: https://thecosmonaut.org/creative-commons/ y https://www.thecosmonaut.org/proyecto/. Creative Commons Wiki identifica CC BY-SA 3.0: https://wiki.creativecommons.org/wiki/Case_Studies/El_Cosmonauta.
