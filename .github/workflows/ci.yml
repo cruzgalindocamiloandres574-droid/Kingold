@@ -54,6 +54,8 @@ jobs:
         run: npm run test:ulises-archive-stream
       - name: Test El trabajo del futuro Colombian documentary stream
         run: npm run test:el-trabajo-del-futuro-stream
+      - name: Test Ehécatl Cabrera documentary playback mirrors
+        run: npm run test:ehecatl-commons-mirror-streams
       - name: Check TypeScript and build
         run: npm run build
 
