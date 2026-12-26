@@ -133,14 +133,18 @@ async function checkRendition(asset, rendition) {
 
   const contentType = response.headers.get("content-type") || "";
   const contentRange = response.headers.get("content-range") || "";
-  const rangeMatch = contentRange.match(/^bytes 0-0\\/(\\d+)$/i);
+  const rangeParts = contentRange.toLowerCase().split("/");
+  const rangeTotalBytes = Number(rangeParts[1]);
+  const validRange = contentRange.toLowerCase().startsWith("bytes 0-0/")
+    && Number.isSafeInteger(rangeTotalBytes)
+    && rangeTotalBytes > 0;
   const finalHost = new URL(response.url).hostname;
 
   if (!contentType.toLowerCase().includes("video/webm")) {
     await response.body?.cancel();
     throw new Error(`${asset.title} ${rendition.label}: unexpected Content-Type ${contentType || "(missing)"}`);
   }
-  if (!rangeMatch || Number(rangeMatch[1]) < 1) {
+  if (!validRange) {
     await response.body?.cancel();
     throw new Error(`${asset.title} ${rendition.label}: invalid Content-Range ${contentRange || "(missing)"}`);
   }
