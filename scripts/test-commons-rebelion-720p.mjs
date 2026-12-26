@@ -29,6 +29,19 @@ const assets = [
       },
     ],
   },
+  {
+    title: "El Corredor Verde de Cali",
+    renditions: [
+      {
+        label: "1080p featured stream",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/El_Corredor_Verde_de_Cali.webm/El_Corredor_Verde_de_Cali.webm.1080p.vp9.webm",
+      },
+      {
+        label: "720p fallback",
+        url: "https://upload.wikimedia.org/wikipedia/commons/transcoded/3/38/El_Corredor_Verde_de_Cali.webm/El_Corredor_Verde_de_Cali.webm.720p.vp9.webm",
+      },
+    ],
+  },
 ];
 
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
