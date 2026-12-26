@@ -56,6 +56,8 @@ jobs:
         run: npm run test:el-trabajo-del-futuro-stream
       - name: Test Ehécatl Cabrera documentary playback mirrors
         run: npm run test:ehecatl-commons-mirror-streams
+      - name: Test Historias de conocimiento libre direct streams
+        run: npm run test:historias-conocimiento-libre-stream
       - name: Check TypeScript and build
         run: npm run build
 
