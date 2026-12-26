@@ -1,5 +1,8 @@
 export const INTERNET_ARCHIVE_IMPORT_BATCH_SIZE = 20;
 export const INTERNET_ARCHIVE_COLLECTION = "prelinger";
+// A single catalogue programme cannot reasonably exceed 24 hours. Larger values
+// from Archive.org metadata can be byte counts or malformed provider fields.
+export const INTERNET_ARCHIVE_MAX_RUNTIME_SECONDS = 24 * 60 * 60;
 
 export function getInternetArchiveImportSourceKey(
   section: "documentary" | "short",
@@ -170,24 +173,33 @@ export function getInternetArchiveCommercialLicense(value: unknown): { url: stri
 
 export function parseInternetArchiveRuntimeSeconds(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return Math.round(value);
+    const seconds = Math.round(value);
+    return Number.isSafeInteger(seconds) && seconds <= INTERNET_ARCHIVE_MAX_RUNTIME_SECONDS
+      ? seconds
+      : null;
   }
   const raw = firstText(value);
   if (!raw) return null;
   if (/^\d+(?:\.\d+)?$/.test(raw)) {
-    const seconds = Number(raw);
-    return Number.isSafeInteger(Math.round(seconds)) && seconds > 0 ? Math.round(seconds) : null;
+    const seconds = Math.round(Number(raw));
+    return Number.isSafeInteger(seconds)
+      && seconds > 0
+      && seconds <= INTERNET_ARCHIVE_MAX_RUNTIME_SECONDS
+      ? seconds
+      : null;
   }
   const parts = raw.split(":");
   if (parts.length === 2 && parts.every((part) => /^\d+$/.test(part))) {
     const [minutes, seconds] = parts.map(Number);
     if (seconds >= 60) return null;
-    return minutes * 60 + seconds;
+    const totalSeconds = minutes * 60 + seconds;
+    return totalSeconds <= INTERNET_ARCHIVE_MAX_RUNTIME_SECONDS ? totalSeconds : null;
   }
   if (parts.length === 3 && parts.every((part) => /^\d+$/.test(part))) {
     const [hours, minutes, seconds] = parts.map(Number);
     if (minutes >= 60 || seconds >= 60) return null;
-    return hours * 3600 + minutes * 60 + seconds;
+    const totalSeconds = hours * 3600 + minutes * 60 + seconds;
+    return totalSeconds <= INTERNET_ARCHIVE_MAX_RUNTIME_SECONDS ? totalSeconds : null;
   }
 
   // Some Archive item metadata stores human-readable runtimes such as
@@ -204,8 +216,14 @@ export function parseInternetArchiveRuntimeSeconds(value: unknown): number | nul
     else totalSeconds += amount;
     matchedUnits += 1;
   }
-  if (matchedUnits > 0 && Number.isFinite(totalSeconds) && totalSeconds > 0) {
-    return Math.round(totalSeconds);
+  const roundedTotalSeconds = Math.round(totalSeconds);
+  if (
+    matchedUnits > 0
+    && Number.isSafeInteger(roundedTotalSeconds)
+    && roundedTotalSeconds > 0
+    && roundedTotalSeconds <= INTERNET_ARCHIVE_MAX_RUNTIME_SECONDS
+  ) {
+    return roundedTotalSeconds;
   }
   return null;
 }
