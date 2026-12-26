@@ -363,34 +363,44 @@ export default function Home() {
     return () => { active = false; };
   }, [catalogPage, genre, query, audioFilter, contentType, playbackFilter, featureOnly]);
  
-  // The catalog grid is paginated and sorted by newest records. A page can
-  // contain only pending metadata (for example, recent LibriVox entries), even
-  // while older titles remain playable. Load the hero selection independently
-  // so it always searches the full playable inventory under the viewer's RLS.
+  // Select the hero title from the complete playable video inventory.
+  // Movies may legitimately be empty while documentaries, shorts, series or
+  // anime already have cleared, playable entries. Prefer verified Latin
+  // Spanish audio, then verified Spanish subtitles, without exposing holds.
   useEffect(() => {
     let active = true;
-    void fetch("/api/catalog?type=movie&playback=internal&page=1", { cache: "no-store" })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("featured_catalog");
-        return response.json();
-      })
-      .then((result) => {
+    const contentTypes: ContentType[] = ["movie", "documentary", "short", "series", "anime"];
+    void Promise.all(contentTypes.map(async (type) => {
+      try {
+        const response = await fetch(
+          "/api/catalog?type=" + encodeURIComponent(type) + "&playback=internal&page=1",
+          { cache: "no-store" },
+        );
+        if (!response.ok) return [];
+        const result = await response.json();
+        return Array.isArray(result.results) ? result.results as Record<string, unknown>[] : [];
+      } catch {
+        return [];
+      }
+    }))
+      .then((groups) => {
         if (!active) return;
-        const playableFilms: Film[] = (Array.isArray(result.results) ? result.results : [])
-          .map((movie: Record<string, unknown>) => mapCatalogMovie(movie));
-        const playableFeatured = playableFilms.find((film) =>
-          film.status === "available" && hasFeaturedPlaybackSurface({
-            videoUrl: film.videoUrl,
-            fallbackVideoUrl: film.fallbackVideoUrl,
-            audioUrl: film.audioUrl,
-            externalEmbedUrl: film.externalEmbedUrl,
-            hasAudioTracks: Boolean(film.audioTracks?.length),
-          })
-        ) || null;
-        setFeaturedFilm(playableFeatured);
-      })
-      .catch(() => {
-        if (active) setFeaturedFilm(null);
+        const playableFilms: Film[] = groups.flat()
+          .map((movie) => mapCatalogMovie(movie))
+          .filter((film) =>
+            film.status === "available" && hasFeaturedPlaybackSurface({
+              videoUrl: film.videoUrl,
+              fallbackVideoUrl: film.fallbackVideoUrl,
+              audioUrl: film.audioUrl,
+              externalEmbedUrl: film.externalEmbedUrl,
+              hasAudioTracks: Boolean(film.audioTracks?.length),
+            })
+          );
+        const featured = playableFilms.find((film) => hasLatinSpanishAudio(film))
+          || playableFilms.find((film) => Boolean(getSpanishSubtitleDisplayLabel(film.subtitleTracks)))
+          || playableFilms[0]
+          || null;
+        setFeaturedFilm(featured);
       });
     return () => { active = false; };
   }, []);
