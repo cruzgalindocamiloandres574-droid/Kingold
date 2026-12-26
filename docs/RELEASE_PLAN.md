@@ -1,5 +1,15 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Comprobación de las 14 rutas de subtítulos en Staging — 26 de diciembre de 2026
+
+- Se probaron las 14 rutas /api/subtitles/* asociadas a las pistas de subtítulos de contenido audiovisual publicado y disponible en el alias estable de Staging. Las 14 respondieron HTTP 200 con Content-Type text/vtt; el cuerpo empieza con WEBVTT.
+- La comprobación estructural encontró entre 18 y 212 cues por archivo. Todas las pistas tienen timestamps en orden no decreciente y cada cue tiene duración positiva. Se verificaron Morevna episodios 3–4; La triste historia del transporte público en Bogotá; Pepper & Carrot episodios 3, 4 y 6; Big Buck Bunny; Charge; Cosmos Laundromat; Elephants Dream; Glass Half; Spring; Sprite Fright y The Deadline.
+- Esta prueba confirma entrega HTTP y estructura VTT; no confirma por sí misma que cada frase esté bien traducida, que los subtítulos cubran absolutamente todos los sonidos relevantes, ni que se sincronicen visualmente en el reproductor de Android. Se conserva esa prueba de dispositivo como pendiente.
+- No se cambiaron rutas, archivos de subtítulos ni filas de catálogo. Producción, DNS, Stripe Live y secretos siguen intactos.
+
+Resultado: 14/14 endpoints VTT responden y las 14 pistas pasan la validación estructural básica.
+
+
 ## Auditoría de idioma y estado de pruebas móviles — 26 de diciembre de 2026
 
 - Consulta de solo lectura a public.movies sobre fichas audiovisuales públicas con published=true y status=available (películas, documentales, cortos, series y anime): 32 registros.
