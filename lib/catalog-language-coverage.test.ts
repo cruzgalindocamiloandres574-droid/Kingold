@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSpanishSubtitleDisplayLabel, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
+import { getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
 
 const verifiedAudio = [{
   label: "Español latino",
@@ -139,4 +139,35 @@ test("unverified and incomplete subtitle tracks do not receive a public language
     src: "/api/subtitles/partial",
     verified: true,
   }]), null);
+});
+
+test("player identifies original Latin audio verified from source evidence", () => {
+  assert.equal(getPlayerAudioLanguageNote({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "verified_original_audio",
+  }), "Audio original latinoamericano verificado por la evidencia de la fuente.");
+});
+
+test("player keeps provider-declared Latin audio pending when there is no audio verification", () => {
+  assert.equal(getPlayerAudioLanguageNote({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: null,
+  }), "La ficha declara audio en español latinoamericano; la verificación auditiva sigue pendiente.");
+});
+
+test("player distinguishes a verified direct Latin audio track", () => {
+  assert.equal(getPlayerAudioLanguageNote({
+    audioTracks: verifiedAudio,
+    audioLanguages: ["en"],
+  }), "Pista de audio latino verificada y disponible como pista directa.");
+});
+
+test("player does not mark unverified Rioplatense source language as verified audio", () => {
+  assert.equal(getPlayerAudioLanguageNote({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-AR"],
+    languageVerificationStatus: null,
+  }), "La fuente declara audio original en español rioplatense; la verificación auditiva sigue pendiente.");
 });
