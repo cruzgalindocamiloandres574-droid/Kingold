@@ -1,5 +1,16 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Resultado de CI #1623 y límites por Wikimedia — 26 de diciembre de 2026
+
+- GitHub Actions #1623, run `51995745244`, commit `38bf41e89bd213d555990528feb14689e368024f`, terminó **SUCCESS**. Build/TypeScript, lint, filtros de catálogo, autenticación, seguridad, derechos y suites automatizadas concluyeron correctamente.
+- **Auditoría adicional de cortos latinos:** 1 de 10 variantes recibió verificación concluyente: `Cuando las recompensas fallan`, flujo VP9 1080p, HTTP 206, `video/webm`, Content-Range `bytes 0-0/53333727`. Las otras 9 variantes devolvieron HTTP 429 después de los reintentos: quedan **INCONCLUSAS**, no se clasifican como fuentes rotas ni como reproducción verificada.
+- **Prueba Commons representativa anterior:** 3 variantes verificadas; 5 inconclusas por HTTP 429. Las otras pruebas de largometraje/documental ejecutadas en el mismo CI confirmaron HTTP 206 y el MIME declarado para `Ulises` (MP4, 3.888.170.753 bytes) y `El trabajo del futuro` (MP4, 480.590.614 bytes).
+- El resultado SUCCESS del workflow significa que las pruebas y sus reglas de clasificación funcionaron; no convierte una respuesta HTTP 429 en una verificación multimedia. Ninguno de estos chequeos de rango sustituye reproducción completa, audio, subtítulos, búsqueda temporal y estabilidad en un Android físico.
+- No se actualizaron los campos de verificación de reproducción de los 9 casos inconclusos ni se cambió su disponibilidad. Se conserva el límite de peticiones del proveedor; futuras auditorías deben espaciarse y detenerse al recibir límites de tasa repetidos.
+
+**Resultado:** integración continua aprobada con un registro explícito de los límites del proveedor. Solo la variante de 1080p de `Cuando las recompensas fallan` quedó verificada mediante rango HTTP en esta prueba. No se autoriza promoción a Producción ni venta de suscripciones con base en este resultado.
+
+
 ## Auditoría de catálogo y nuevas pruebas de cortometrajes — 26 de diciembre de 2026
 
 - **Supabase Staging (consulta de solo lectura):** 43.185 registros; 36.742 publicados; 71 con estado `available`. Los 71 no equivalen a 71 películas reproducibles: 33 tienen vídeo/audio/embed registrado y 38 pertenecen a manga.
