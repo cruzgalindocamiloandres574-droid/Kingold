@@ -6,7 +6,7 @@ import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasVerifiedLatinSpanishTrack, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
-import { getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
+import { getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
 import { selectFeaturedFilmByLanguageAndQuality } from "@/lib/featured-film-selection";
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
@@ -29,6 +29,7 @@ type Film = {
   subtitleTracks?: { label: string; language: string; src: string; isDefault?: boolean }[];
   audioLanguages?: string[];
   hasLatinSpanish?: boolean;
+  languageVerificationStatus?: string;
   mediaResolution?: string;
   mediaBitrateBitsPerSecond?: number;
   silentFilm?: boolean;
@@ -130,6 +131,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     audioLanguages: normalizeSafeAudioLanguages(movie.audio_languages),
     audioChapters: parseAudioChapters(metadata),
     hasLatinSpanish: Boolean(movie.has_latin_spanish),
+    languageVerificationStatus: typeof metadata?.language_verification_status === "string" ? metadata.language_verification_status : undefined,
     mediaResolution: typeof metadata?.direct_media_resolution === "string" ? metadata.direct_media_resolution : undefined,
     mediaBitrateBitsPerSecond: (() => {
       const numeric = metadata?.direct_media_bitrate_bits_per_second;
@@ -1053,15 +1055,12 @@ export default function Home() {
                 ) : (
                   <>
                     <div className="playerLanguageNote">
-                      {hasVerifiedLatinSpanishTrack(selected.audioTracks)
-                        ? "Pista de audio latino verificada y disponible como pista directa."
-                        : hasProviderDeclaredLatinSpanish(selected.audioLanguages)
-                          ? "La ficha de la fuente declara español latino, pero la pista del archivo reproducido no está verificada por NOIR VAULT."
-                          : selected.audioLanguages?.includes("es-AR")
-                            ? "Audio original en español rioplatense; no es doblaje."
-                            : selected.audioLanguages?.some((language) => /^es(?:-|$)/i.test(language))
-                              ? "La ficha indica audio en español; la variante no está confirmada."
-                              : "Audio de la fuente (idioma por verificar)."}
+                      {getPlayerAudioLanguageNote({
+                        hasLatinSpanish: selected.hasLatinSpanish,
+                        audioLanguages: selected.audioLanguages,
+                        audioTracks: selected.audioTracks,
+                        languageVerificationStatus: selected.languageVerificationStatus,
+                      })}
                     </div>
                     {(selected.audioTracks || []).length > 0 && (
                       <p className="playerLanguageNote">
