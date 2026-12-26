@@ -11,7 +11,7 @@
 - **Hard as Indie:** Creative Commons Uruguay registra CC BY-NC-SA 4.0; descartado para membresía comercial sin permiso adicional. Fuente: https://festival.creativecommons.uy/hard-as-indie/.
 - La revisión distingue CC BY-ND 4.0 (permite compartir comercialmente copias sin adaptar) de las licencias NC (no permiten uso comercial bajo esa licencia). No se añade ni se publica ninguno de estos títulos descartados.
 
-## Nuevo largometraje latino candidato: Ríos Libres — 26 de diciembre de 2026
+## Nuevo candidato documental latino: Ríos Libres — 26 de diciembre de 2026
 
 - **Ríos Libres: Se hace camino al marchar** (Argentina, 2014), realizado por Gustavo Adolfo Carbonell y Elián Guerín, es un documental sobre la movilización contra las represas en Misiones. La ficha de Creative Commons Uruguay declara 54 minutos y licencia CC BY-ND; su reproductor enlaza un vídeo de YouTube titulado con el nombre de la obra. Fuentes: https://festival.creativecommons.uy/rios-libres-jugando-en-la-naturaleza/ y https://youtu.be/FPNLIL-YWIo.
 - Creative Commons identifica la licencia enlazada como **CC BY-ND 4.0**. Esta permite compartir la obra incluso con fines comerciales, exige atribución, y no permite distribuir versiones modificadas. Para NOIR VAULT sólo sería aceptable enlazar/reproducir la copia íntegra y sin alteraciones, conservando créditos y licencia; no se recodificará, doblará, subtitulará encima, editará ni recortará el archivo sin un permiso adicional. Fuente: https://creativecommons.org/licenses/by-nd/4.0/deed.es.
