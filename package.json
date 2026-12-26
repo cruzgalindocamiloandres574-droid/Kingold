@@ -52,7 +52,8 @@
     "test:ulises-archive-stream": "node scripts/test-ulises-archive-stream.mjs",
     "test:el-trabajo-del-futuro-stream": "node scripts/test-el-trabajo-del-futuro-stream.mjs",
     "test:ehecatl-commons-mirror-streams": "node scripts/test-ehecatl-commons-mirror-streams.mjs",
-    "test:historias-conocimiento-libre-stream": "node scripts/test-historias-conocimiento-libre-stream.mjs"
+    "test:historias-conocimiento-libre-stream": "node scripts/test-historias-conocimiento-libre-stream.mjs",
+    "test:spanish-latin-shorts-streams": "node scripts/test-spanish-latin-shorts-streams.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
