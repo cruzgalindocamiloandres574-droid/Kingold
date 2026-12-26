@@ -1,5 +1,18 @@
 # Plan de lanzamiento — NOIR VAULT
 
+
+## Auditoría de duraciones de archivo y nuevo candidato latino — 26 de diciembre de 2026
+
+- **Defecto de importación corregido:** un registro privado de Prelinger, `[Gould can S-8: San Francisco Transportation Scenes]`, había recibido `runtime_seconds=575848023` y por eso mostraba 9.597.467 minutos. El valor supera cualquier duración razonable para un programa del catálogo. Se limpió únicamente su `runtime_minutes` y `duration`, se invalidó la revisión anterior y se volvió a poner en la cola de verificación del metadato de vídeo. La ficha sigue `published=false`, `status=soon`, sin reproducción y sin autorización comercial.
+- **Prevención en código:** `lib/internet-archive-import.ts` rechaza ahora duraciones superiores a 24 horas, tanto numéricas como textuales, y permite que el parser pruebe después los campos de duración de los archivos de vídeo. El límite evita interpretar cantidades arbitrarias, por ejemplo tamaños de archivo, como segundos. Pruebas nuevas cubren el valor erróneo, el máximo de 24 horas y la recuperación mediante la longitud del MP4.
+- **Cambio de código:** parser `5570ecaa61cbd533e60b00f4305117220f3969a5`; pruebas `c41b59a0884c0d89091ca90a170ed300fe58496c`. CI #1629, run `51998271692`, se lanzó automáticamente para el commit de pruebas; su resultado se registra al finalizar.
+- **Control de alcance:** una consulta posterior encontró que los otros 215 registros con más de 24 horas son audiolibros; no se tocaron. No se alteraron estados de publicación, enlaces, licencias ni duraciones de las demás fichas.
+- **Nuevo candidato, aún no publicado — Silvia (2014):** Wikimedia Commons identifica a Paula Kuschnir / Wayruro Comunicación Popular, registra la obra completa en WebM de 1 h 06 min 50 s, 1280×720 y licencia CC BY 3.0. La página documenta la publicación original en el canal YouTube de Paula Kuschnir y la revisión de licencia. La ficha de NOIR VAULT permanece `soon`: falta revisar muestras de audio repartidas por el largometraje y validar el stream en el reproductor móvil. Fuentes: https://commons.wikimedia.org/wiki/File:Silvia_-_2014_-_Documental_de_Paula_Kuschnir_de_Wayruro_Comunicaci%C3%B3n.webm y https://creativecommons.org/licenses/by/3.0/.
+- **Otros candidatos:** `Freenet` sigue pendiente porque la copia documentada usa audio alemán con subtítulos en español y aún no se validó la pista completa en el reproductor; `Caja Negra` conserva el embed del canal de Quilomba y la licencia CC BY-SA 4.0 confirmada por Creative Commons Uruguay. No se abrió ni publicó ninguna ficha nueva.
+- No se modificó Producción, DNS, Stripe Live, secretos ni configuración de facturación. No se contrató ningún servicio.
+
+**Resultado:** se eliminó una duración imposible de una ficha oculta y se incorporó un límite preventivo al importador; el trabajo sobre nuevos largometrajes mantiene los filtros de derechos, idioma y reproducción real.
+
 ## CI #1627: validación final con parada ante límites del proveedor — 26 de diciembre de 2026
 
 - GitHub Actions #1627, run `51997156535`, commit `39a91da81c0caf5393a2f6afea5ec93900c5e0bf`, terminó **SUCCESS**. Build/TypeScript, migraciones PostgreSQL, pruebas de idioma y filtros, seguridad de autenticación/origen, derechos, Stripe guard y lint pasaron.
