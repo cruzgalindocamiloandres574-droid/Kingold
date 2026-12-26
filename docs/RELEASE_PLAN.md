@@ -1,5 +1,18 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Auditoría de idioma y estado de pruebas móviles — 26 de diciembre de 2026
+
+- Consulta de solo lectura a public.movies sobre fichas audiovisuales públicas con published=true y status=available (películas, documentales, cortos, series y anime): 32 registros.
+- Política de idioma: 19 registran audio latino y 13 registran subtítulos en español completos y verificados. La consulta no encontró ningún registro que carezca de ambas opciones. Esto comprueba metadata y el estado verified de las pistas; no sustituye una revisión humana de sincronía o visualización en cada dispositivo.
+- Evidencia de reproducción guardada por ficha: 8 de 32 tienen algún playback_verification_status; 7 de esas 8 fichas tienen verificación identificada como móvil/navegador móvil. Una más conserva prueba HTTP Range + ffprobe. 24 no tienen una prueba individual documentada en ese campo.
+- Por tipo: anime 0/2 con prueba registrada; documentales 5/7; película 1/1; series 0/3; cortos 2/19. Las cifras significan evidencia registrada, no que el resto esté roto. Los tests de CI #1627 fueron representativos y limitaron las consultas al detectar HTTP 429, por lo que tampoco certifican todas las fuentes.
+- El test de red actual para cortos de Wikimedia (scripts/test-spanish-latin-shorts-streams.mjs) prueba cinco títulos y sus versiones 1080p/720p; el test de Commons (scripts/test-commons-rebelion-720p.mjs) comprueba cuatro títulos representativos. Ambos se detienen ante 429/5xx y registran la limitación como inconclusa, evitando insistir contra el proveedor. No se hizo un barrido masivo para no provocar bloqueos.
+- Prioridad de verificación siguiente: tres episodios de la serie Pepper & Carrot, dos episodios Morevna, el embed de Caja Negra, el archivo directo de La triste historia del transporte público en Bogotá y los streams de cortos que todavía no tienen evidencia individual. Se deben comprobar pistas/subtítulos en el player y, cuando el origen lo permita, HTTP Range y Content-Type; solo una prueba sostenida en Android permite afirmar playback continuo en ese dispositivo.
+- No se modificaron estados de catálogo, fuentes, subtítulos ni filas. No se ocultó ni retiró contenido por falta de una marca de prueba. Staging, Producción, DNS, Stripe Live y secretos permanecen sin cambios.
+
+Resultado: el catálogo público cumple la regla de idioma según su metadata (19 audio latino, 13 subtítulos completos; cero brechas encontradas), pero la cobertura de pruebas móviles es insuficiente y queda registrada como trabajo pendiente, no como fallo confirmado.
+
+
 ## Nuevos prospectos de animación cubana y documentales Pressenza — 26 de diciembre de 2026
 
 ### Animación cubana: Animados ICAIC
