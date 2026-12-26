@@ -52,6 +52,8 @@ jobs:
         run: node scripts/test-commons-rebelion-720p.mjs
       - name: Test Ulises Archive.org 1080p feature stream
         run: npm run test:ulises-archive-stream
+      - name: Test El trabajo del futuro Colombian documentary stream
+        run: npm run test:el-trabajo-del-futuro-stream
       - name: Check TypeScript and build
         run: npm run build
 
