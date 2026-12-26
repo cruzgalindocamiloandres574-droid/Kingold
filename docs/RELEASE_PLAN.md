@@ -1,5 +1,13 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Candidatos de largometraje revisados; no incorporados — 26 de diciembre de 2026
+
+- **El Cosmonauta (2013):** la página oficial actual de Riot Cinema declara que la película y el material del proyecto se distribuyen bajo Creative Commons, con atribución y compartir igual, y que el uso comercial está permitido. Fuentes: https://thecosmonaut.org/creative-commons/ y https://www.thecosmonaut.org/proyecto/. Creative Commons Wiki identifica CC BY-SA 3.0: https://wiki.creativecommons.org/wiki/Case_Studies/El_Cosmonauta.
+- **Puntos pendientes de El Cosmonauta:** Promofest describe la versión de 99 minutos con audio original italiano e inglés y subtítulos en inglés/español: https://www.promofest.org/films/el-cosmonauta. Una página histórica de Creative Commons Chile la describe como hablada en castellano: https://creativecommons.cl/vitrina/. La película tuvo distribución gratuita online, pero el blog del proyecto registró que esa ventana se retiró en 2015 por costes de mantenimiento y que el visionado pasó a Vimeo On Demand: https://www.thecosmonaut.org/blog/. No se ha identificado un flujo oficial actual de reproducción continua ni se ha resuelto qué versión exacta de idioma/master corresponde. **Decisión:** prospecto para investigación; no publicar ni habilitar reproducción hasta confirmar el master, idioma/subtítulos del archivo y una fuente actual autorizada.
+- **Turistas y Play (Cinépata):** la vitrina de Creative Commons Chile los cita como obras libres, pero el enlace de licencia de esa sección conduce a CC BY-NC 3.0: https://creativecommons.org/licenses/by-nc/3.0/. Esa licencia prohíbe el uso comercial. **Decisión:** no incorporar al catálogo de una suscripción salvo autorización comercial separada y documentada del titular.
+- No se crearon filas, no se cambiaron derechos ni estados de disponibilidad y no se reutilizaron archivos de terceros. El filtro de admisión conserva como requisitos: fuente verificable, versión completa, derechos comerciales documentados, crédito y audio latino o subtítulos completos en español.
+
+
 ## Resultado de CI #1623 y límites por Wikimedia — 26 de diciembre de 2026
 
 - GitHub Actions #1623, run `51995745244`, commit `38bf41e89bd213d555990528feb14689e368024f`, terminó **SUCCESS**. Build/TypeScript, lint, filtros de catálogo, autenticación, seguridad, derechos y suites automatizadas concluyeron correctamente.
