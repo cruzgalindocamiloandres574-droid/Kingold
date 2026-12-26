@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Auditoría de catálogo y nuevas pruebas de cortometrajes — 26 de diciembre de 2026
+
+- **Supabase Staging (consulta de solo lectura):** 43.185 registros; 36.742 publicados; 71 con estado `available`. Los 71 no equivalen a 71 películas reproducibles: 33 tienen vídeo/audio/embed registrado y 38 pertenecen a manga.
+- **Idioma de los 33 registros audiovisuales con medio:** 19 declaran audio latinoamericano; 14 cumplen mediante subtítulos completos verificados en español; 1 tiene audio latino y subtítulos. La consulta de cobertura no encontró registros audiovisuales sin ninguna de esas dos opciones.
+- **Administración e importadores:** se observa 1 perfil administrador y 10 checkpoints de importación. El origen `internet_archive_prelinger_short` registra 1.001 elementos importados y continúa sin marcarse como completado; esto no implica que todas esas fichas tengan derechos o reproducción habilitados.
+- **Prueba añadida a la rama `staging/noir-vault`:** `scripts/test-spanish-latin-shorts-streams.mjs` valida solicitudes HTTP Range para 5 cortometrajes con audio en español latino y sus variantes 1080p/720p: Cuando las recompensas fallan, Qué es el fuera de lugar, Qué es un algoritmo, ¿Cómo funciona un vinilo? y Pasión Oriental. Requiere HTTP 206, `video/webm`, Content-Range correcto y redirección final al host oficial de Wikimedia.
+- **CI:** ejecución #1623, run `51995745244`, asociada al commit `38bf41e89bd213d555990528feb14689e368024f`. En el momento de registrar esta nota, la etapa de prueba adicional de fuentes seguía en curso; no se declara aprobada.
+- **Límites:** HTTP 206 acredita soporte de entrega parcial/rangos, no reproducción continua ni decodificación real en Android. No se cambiaron estados de disponibilidad, campos de verificación móvil, importaciones ni derechos; no se tocó Producción, DNS, Stripe Live ni secretos.
+
+**Resultado:** mejora añadida en CI para detectar enlaces directos y respaldos de cortometrajes latinos sin habilitar automáticamente fuentes no probadas. La publicación comercial y la promoción a Producción siguen bloqueadas por las verificaciones manuales y de derechos aún pendientes.
+
+
 
 
 
