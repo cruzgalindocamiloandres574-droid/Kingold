@@ -50,6 +50,8 @@ jobs:
         run: node --check scripts/audit-media-sources.mjs && node --test scripts/media-audit-classification.test.mjs
       - name: Test representative Commons stream renditions (429 marked inconclusive)
         run: node scripts/test-commons-rebelion-720p.mjs
+      - name: Test additional Latin Spanish short-film streams and 720p fallbacks
+        run: npm run test:spanish-latin-shorts-streams
       - name: Test Ulises Archive.org 1080p feature stream
         run: npm run test:ulises-archive-stream
       - name: Test El trabajo del futuro Colombian documentary stream
