@@ -60,9 +60,12 @@ const assets = [
 const sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 let verified = 0;
 let inconclusive = 0;
+let attempted = 0;
+let stopReason = null;
 
-for (const asset of assets) {
+assetLoop: for (const asset of assets) {
   for (const rendition of asset.renditions) {
+    attempted += 1;
     if (typeof rendition.url !== "string" || !rendition.url.startsWith("https://upload.wikimedia.org/")) {
       throw new Error(`Asset ${asset.title} ${rendition.label} is missing a valid Commons URL`);
     }
@@ -104,8 +107,8 @@ for (const asset of assets) {
         retryAfterSeconds: Number.isFinite(retryAfter) ? retryAfter : null,
       }));
       inconclusive += 1;
-      await sleep(1_500);
-      continue;
+      stopReason = `HTTP ${response.status} from Wikimedia; stopped further probes to respect rate limits.`;
+      break assetLoop;
     }
 
     if (response.status !== 206 && response.status !== 200) {
@@ -143,4 +146,7 @@ console.log(JSON.stringify({
   summary: "Commons rendition smoke test complete",
   verified,
   inconclusive,
+  attempted,
+  skippedDueToRateLimit: assets.reduce((total, asset) => total + asset.renditions.length, 0) - attempted,
+  stopReason,
 }));
