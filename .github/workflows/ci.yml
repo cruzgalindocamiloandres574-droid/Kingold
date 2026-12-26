@@ -61,6 +61,9 @@ jobs:
       - name: Test Latin audio or Spanish subtitle rules
         run: npm run test:catalog-language-coverage
 
+      - name: Test homepage feature language and quality priority
+        run: npm run test:featured-film-selection
+
       - name: Test PostgreSQL audio-track computed filter
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/noir_vault_test
