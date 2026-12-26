@@ -50,7 +50,8 @@
     "test:catalog-language-coverage": "node --experimental-strip-types --test lib/catalog-language-coverage.test.ts",
     "test:featured-film-selection": "node --experimental-strip-types --test lib/featured-film-selection.test.ts",
     "test:ulises-archive-stream": "node scripts/test-ulises-archive-stream.mjs",
-    "test:el-trabajo-del-futuro-stream": "node scripts/test-el-trabajo-del-futuro-stream.mjs"
+    "test:el-trabajo-del-futuro-stream": "node scripts/test-el-trabajo-del-futuro-stream.mjs",
+    "test:ehecatl-commons-mirror-streams": "node scripts/test-ehecatl-commons-mirror-streams.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
