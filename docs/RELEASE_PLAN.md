@@ -1,6 +1,22 @@
 # Plan de lanzamiento — NOIR VAULT
 
 
+## CI #1629, Preview Staging y filtro estricto de idioma — 26 de diciembre de 2026
+
+- **GitHub Actions:** CI #1629, run `51998271692`, commit `c41b59a0884c0d89091ca90a170ed300fe58496c`, terminó **SUCCESS**; las 60 etapas finalizaron correctamente, incluidas la nueva prueba del límite de duración de Internet Archive, build/TypeScript, derechos, idioma y lint.
+- **Vercel Staging:** el commit se desplegó manualmente en el target `staging`, deployment `dpl_GQzsknxCXqRye5E4ySNCvHnB9kkE`, estado **READY**. Alias asignado: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app. No se promovió a Producción.
+- **Smoke HTTP del nuevo Preview:** portada HTTP 200; `/api/catalog?page=1` HTTP 200 con 20 fichas de esa página. Las consultas de reproducción interna por sección devolvieron HTTP 200 y 1 película, 7 documentales, 19 cortos, 3 episodios de series y 2 de anime. Esto confirma que el API entrega fichas filtradas, pero no sustituye la reproducción física en Android.
+- **Política de idioma aplicada en Staging:** `15M: Excelente. Revulsivo. Importante` se retiró de publicación (`published=false`, `status=soon`) porque su audio es es-ES y la pista sólo cubre los diálogos, sin transcribir la canción final. Se conservó el archivo y la pista existente, marcada no verificada; se registró que necesita una versión completa de subtítulos antes de volver a publicarse.
+- **Estado de la biblioteca larga:** tras ese filtro quedan 8 largometrajes/documentales disponibles con `has_latin_spanish=true`. La película `Ulises`, `El trabajo del futuro`, `Caja Negra` y el resto deben conservar su verificación individual de reproducción; el resultado HTTP 200 del catálogo no demuestra reproducción completa en Android.
+- **Duraciones de archivo:** consulta posterior confirma 0 registros no-audiolibro sobre 24 horas; los 215 casos sobre 24 horas pertenecen a audiolibros. La ficha Gould permanece oculta y con la duración vacía, en revisión pendiente (`runtime_review_required=true`).
+- **Candidato Silvia (2014):** Commons describe la copia completa de Paula Kuschnir / Wayruro Comunicación Popular como WebM 1280×720, 66 min 50 s, CC BY 3.0, y enlaza al vídeo original de Paula Kuschnir. Aún no se ha confirmado el dialecto del audio a lo largo del filme ni se ha probado el reproductor; permanece `soon`. Fuentes: https://commons.wikimedia.org/wiki/File:Silvia_-_2014_-_Documental_de_Paula_Kuschnir_de_Wayruro_Comunicaci%C3%B3n.webm y https://creativecommons.org/licenses/by/3.0/.
+- **Candidato Freenet (2016):** Creative Commons Uruguay describe una versión de 94 minutos con subtítulos en español y declara CC BY; la misma página enlaza el reproductor Vimeo `176197742`. La ficha pública del productor Molotov Filmes en Vimeo declara CC BY 4.0 y permite reutilización comercial con atribución. Antes de publicar hay que confirmar que el embed corresponde a la versión subtitulada española completa y validar reproducción continua. Fuentes: https://festival.creativecommons.uy/freenet-2/ y https://vimeo.com/161511483.
+- **Caja Negra:** la página del festival CC Uruguay registra CC BY-SA 4.0; el vídeo de Quilomba describe audio en español y la producción argentina (es-AR). Se mantiene como candidato reproducible por embed, pero falta prueba completa de player/Android y resolver la diferencia de duración publicada entre la ficha de 55 minutos y la descripción del vídeo de 47:50. Fuentes: https://festival.creativecommons.uy/caja-negra/ y https://www.youtube.com/watch?v=zhjVVrVHsrQ.
+- Producción, DNS, Stripe Live y secretos productivos sin cambios. No se crearon cuentas, no se habilitó cobro ni se contrató un servicio nuevo.
+
+**Resultado:** CI y Preview de Staging aprobados; el filtro de idioma sacó de publicación una obra cuya subtitulación está incompleta; las fichas candidatas siguen ocultas hasta superar idioma, derechos y reproducción real.
+
+
 ## Auditoría de duraciones de archivo y nuevo candidato latino — 26 de diciembre de 2026
 
 - **Defecto de importación corregido:** un registro privado de Prelinger, `[Gould can S-8: San Francisco Transportation Scenes]`, había recibido `runtime_seconds=575848023` y por eso mostraba 9.597.467 minutos. El valor supera cualquier duración razonable para un programa del catálogo. Se limpió únicamente su `runtime_minutes` y `duration`, se invalidó la revisión anterior y se volvió a poner en la cola de verificación del metadato de vídeo. La ficha sigue `published=false`, `status=soon`, sin reproducción y sin autorización comercial.
