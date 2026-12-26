@@ -88,6 +88,20 @@ test("parses runtime values in seconds, MM:SS and HH:MM:SS formats", () => {
   assert.equal(parseInternetArchiveRuntimeSeconds("12:99"), null);
 });
 
+test("rejects implausible Archive.org runtime numbers instead of displaying them as multi-year films", () => {
+  assert.equal(parseInternetArchiveRuntimeSeconds(575848023), null);
+  assert.equal(parseInternetArchiveRuntimeSeconds("575848023"), null);
+  assert.equal(parseInternetArchiveRuntimeSeconds("25:00:00"), null);
+  assert.equal(parseInternetArchiveRuntimeSeconds("24 hr"), 86400);
+  assert.equal(
+    parseInternetArchiveItemRuntimeSeconds({
+      metadata: { runtime: 575848023 },
+      files: [{ name: "film.mp4", format: "MPEG4", length: "01:35:58" }],
+    }),
+    5758,
+  );
+});
+
 test("validates the Internet Archive advanced search response shape", () => {
   assert.deepEqual(
     parseInternetArchiveSearchPage({ response: { numFound: 4, docs: [{ identifier: "one" }, null, "invalid"] } }),
