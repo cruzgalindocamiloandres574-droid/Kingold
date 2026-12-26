@@ -28,6 +28,8 @@ type Film = {
   subtitleTracks?: { label: string; language: string; src: string; isDefault?: boolean }[];
   audioLanguages?: string[];
   hasLatinSpanish?: boolean;
+  mediaResolution?: string;
+  mediaBitrateBitsPerSecond?: number;
   silentFilm?: boolean;
   licensePageUrl?: string;
   status: "available" | "soon";
@@ -127,6 +129,20 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     audioLanguages: normalizeSafeAudioLanguages(movie.audio_languages),
     audioChapters: parseAudioChapters(metadata),
     hasLatinSpanish: Boolean(movie.has_latin_spanish),
+    mediaResolution: typeof metadata?.direct_media_resolution === "string" ? metadata.direct_media_resolution : undefined,
+    mediaBitrateBitsPerSecond: (() => {
+      const numeric = metadata?.direct_media_bitrate_bits_per_second;
+      if (typeof numeric === "number" && Number.isFinite(numeric) && numeric > 0) return numeric;
+      const label = typeof metadata?.direct_media_bitrate_label === "string"
+        ? metadata.direct_media_bitrate_label.trim()
+        : "";
+      const match = label.match(/^(\\d+(?:[.,]\\d+)?)\\s*(kbps|mbps)$/i);
+      if (!match) return undefined;
+      const value = Number(match[1].replace(",", "."));
+      return Number.isFinite(value) && value > 0
+        ? value * (match[2].toLowerCase() === "mbps" ? 1_000_000 : 1_000)
+        : undefined;
+    })(),
     status: movie.status === "available" && hasPlayableMedia ? "available" : "soon",
     availability: movie.status === "available" && hasPlayableMedia
       ? "available"
@@ -396,10 +412,19 @@ export default function Home() {
               hasAudioTracks: Boolean(film.audioTracks?.length),
             })
           );
-        const featured = playableFilms.find((film) => hasLatinSpanishAudio(film))
-          || playableFilms.find((film) => Boolean(getSpanishSubtitleDisplayLabel(film.subtitleTracks)))
-          || playableFilms[0]
-          || null;
+        const byMediaQuality = (films: Film[]) => [...films].sort((left, right) => {
+          const resolutionRank = (film: Film) => {
+            const match = film.mediaResolution?.match(/^(\\d{3,5})x(\\d{3,5})$/i);
+            return match ? Number(match[1]) * Number(match[2]) : 0;
+          };
+          return resolutionRank(right) - resolutionRank(left)
+            || (right.mediaBitrateBitsPerSecond || 0) - (left.mediaBitrateBitsPerSecond || 0);
+        });
+        const latinAudioFilms = byMediaQuality(playableFilms.filter((film) => hasLatinSpanishAudio(film)));
+        const spanishSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
+          Boolean(getSpanishSubtitleDisplayLabel(film.subtitleTracks))
+        ));
+        const featured = latinAudioFilms[0] || spanishSubtitleFilms[0] || byMediaQuality(playableFilms)[0] || null;
         setFeaturedFilm(featured);
       });
     return () => { active = false; };
