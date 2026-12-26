@@ -84,14 +84,16 @@ assetLoop: for (const asset of assets) {
         signal: controller.signal,
       });
     } catch (error) {
+      inconclusive += 1;
+      stopReason = error instanceof Error ? error.message : String(error);
       console.warn(JSON.stringify({
         result: "INCONCLUSIVE",
         title: asset.title,
         rendition: rendition.label,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: stopReason,
+        stoppedFurtherProbes: true,
       }));
-      inconclusive += 1;
-      continue;
+      break assetLoop;
     } finally {
       clearTimeout(timeout);
     }
