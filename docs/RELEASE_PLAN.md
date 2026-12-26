@@ -1,5 +1,19 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Auditoría del candidato colombiano y smoke de Staging — 26 de diciembre de 2026
+
+- **La rebelión de los estudiantes (2014)** ya tiene una ficha en `public.movies` (ID `e478e468-3f31-4623-b30e-627a684e67d2`), tipo documental. No se duplicó ni se publicó: sigue `published=false`, `status=soon`, sin URL de reproducción activa y con `commercial_reuse_permitted=false`.
+- **Idioma:** conserva audio original colombiano (`es-CO`), marcado como español latino verificado. La metadata registra dos muestras separadas del documental detectadas como español. No necesita doblaje ni subtítulos para cumplir la preferencia de idioma.
+- **Archivo y duración:** Commons registra WebM VP9/Vorbis, 1920×1080, duración exacta del archivo 1 h 7 min 14 s. La Universidad del Valle describe la obra como documental de 70 minutos. Se conserva la duración del archivo fuente en la ficha y no se publica una duración redondeada como si fuera exacta. Fuentes: https://commons.wikimedia.org/wiki/File:La_Rebeli%C3%B3n_de_los_Estudiantes.webm y https://www.univalle.edu.co/lo-que-pasa-en-la-u/rebelion-estudiantes.
+- **Licencia:** Wikimedia Commons declara CC BY 3.0, atribuye la obra a Indira Gironza y registra que un revisor verificó la licencia original de YouTube en noviembre de 2015. La ficha conserva atribución y enlace. Fuente: https://creativecommons.org/licenses/by/3.0/.
+- **Bloqueo de derechos:** la propia ficha acredita composición musical de Eliseo Benavides. No se encontró evidencia independiente del acuerdo del compositor ni de que la autorización original cubra puesta a disposición comercial por suscripción de NOIR VAULT en Colombia. Se mantiene la reproducción bloqueada hasta documentar el alcance del permiso de todos los titulares pertinentes; esto es una reserva preventiva, no una declaración de infracción. La revisión interna registra la referencia a la Ley 23 de 1982 de Colombia y requiere evaluación de alcance antes de habilitar la obra.
+- **Prueba del Preview:** búsqueda pública de `La Rebelión de los Estudiantes` devuelve cero resultados. Consultas de reproducción por tipo devolvieron 1 película, 7 documentales, 19 cortos, 3 registros de serie y 2 de anime. Las consultas de Ulises y Caja Negra devuelven sus fichas, pero sus mecanismos de reproducción son distintos (archivo MP4 y embed externo respectivamente).
+- **Smoke HTTP adicional:** `/`, `/login`, `/registro` y `/planes` responden HTTP 200. El deployment Staging `dpl_GQzsknxCXqRye5E4ySNCvHnB9kkE` continúa `READY` sobre el commit `c41b59a0884c0d89091ca90a170ed300fe58496c`. La consulta de Vercel de los últimos 30 minutos no mostró eventos `error/fatal`; el plan Hobby no permitió consultar una ventana más larga. Estos resultados HTTP no demuestran una sesión real de usuario ni reproducción continua en Android.
+- **Alcance:** no se modificaron filas, migraciones ni código de la aplicación. Producción, DNS, Stripe Live y secretos permanecen intactos.
+
+**Resultado:** la ficha colombiana queda conservada como candidata interna con audio regional verificado y archivo identificado, pero oculta por la revisión de derechos musicales y de streaming comercial. No se añade contenido nuevo mientras la autorización no esté documentada.
+
+
 
 
 ## Filtro de licencias comerciales: obras descartadas — 26 de diciembre de 2026
