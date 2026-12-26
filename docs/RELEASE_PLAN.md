@@ -1,5 +1,19 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Nuevas pruebas de cuatro cortometrajes en Staging — 26 de diciembre de 2026
+
+- Se probaron por HTTP Range las fuentes originales de **Atormentados (2025)**, **Amapola: Los campesinos no son criminales**, **¿Cómo funciona un vinilo?** y **Wayuu – Sol, Sal, Sed**. Las cuatro respondieron HTTP 206, Content-Type video/webm y Content-Range válido.
+- Se comprobaron también dos respaldos: Atormentados 480p y Amapola 720p; ambos respondieron HTTP 206 con video/webm.
+- ffprobe inspeccionó Atormentados, Amapola, Vinilo y Wayuu: los cuatro tienen VP9 1920×1080 + Opus. Duraciones observadas: 221.870 s, 186.041 s, 176.207 s y 391.635 s, respectivamente. Es metadata del stream remoto; no se descargó ni alojó una copia nueva.
+- Se actualizaron únicamente las claves de evidencia técnica playback_verification_status y playback_verification_note de las cuatro filas existentes en Staging. No se cambiaron status, published, licencia, URL, idioma ni subtítulos. Para Atormentados y Amapola el texto del estado señala expresamente sus respaldos comprobados; para Vinilo y Wayuu solo se marca verificación del archivo principal.
+- Estas pruebas no equivalen a reproducción sostenida en un teléfono Android, sincronización de subtítulos ni experiencia del reproductor de NOIR VAULT; las notas lo dejan explícito.
+- Recuento posterior en las 32 fichas audiovisuales disponibles: **12** tienen alguna evidencia individual de reproducción/entrega registrada; **7** incluyen prueba móvil/navegador móvil, y **5** tienen evidencia HTTP Range. Por sección: anime 0/2, documentales 5/7, película 1/1, series 0/3 y cortos 6/19.
+- El filtro de idioma permanece sin brechas: 19 fichas con audio latino y 13 con subtítulos completos verificados.
+- Producción, DNS, Stripe Live, secretos y permisos de facturación no se tocaron. No hubo coste de servicio nuevo.
+
+Resultado: cuatro cortometrajes más tienen evidencia técnica concreta de entrega y metadatos de archivo; la cobertura total documentada sube de 8 a 12 fichas. Sigue pendiente reproducción continua real en Android.
+
+
 ## Comprobación de las 14 rutas de subtítulos en Staging — 26 de diciembre de 2026
 
 - Se probaron las 14 rutas /api/subtitles/* asociadas a las pistas de subtítulos de contenido audiovisual publicado y disponible en el alias estable de Staging. Las 14 respondieron HTTP 200 con Content-Type text/vtt; el cuerpo empieza con WEBVTT.
