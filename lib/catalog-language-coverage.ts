@@ -31,6 +31,37 @@ export function hasLatinSpanishAudio(input: Pick<
   return verifiedDirectTrack || verifiedEmbeddedLanguage;
 }
 
+/** Explain the audio language evidence accurately in the player. */
+export function getPlayerAudioLanguageNote(input: Pick<
+  LanguageCoverageInput,
+  "hasLatinSpanish" | "audioLanguages" | "audioTracks"
+> & { languageVerificationStatus?: string | null }): string {
+  if (hasVerifiedLatinSpanishTrack(input.audioTracks)) {
+    return "Pista de audio latino verificada y disponible como pista directa.";
+  }
+
+  const languages = Array.isArray(input.audioLanguages)
+    ? input.audioLanguages.filter((value): value is string => typeof value === "string")
+    : [];
+  const hasProviderLatinAudio = hasProviderDeclaredLatinSpanish(languages);
+  const hasVerifiedOriginalAudio = typeof input.languageVerificationStatus === "string"
+    && input.languageVerificationStatus.startsWith("verified_");
+
+  if (input.hasLatinSpanish === true && hasProviderLatinAudio && hasVerifiedOriginalAudio) {
+    return "Audio original latinoamericano verificado por la evidencia de la fuente.";
+  }
+  if (languages.some((language) => language.toLowerCase() === "es-ar")) {
+    return "La fuente declara audio original en español rioplatense; la verificación auditiva sigue pendiente.";
+  }
+  if (hasProviderLatinAudio) {
+    return "La ficha declara audio en español latinoamericano; la verificación auditiva sigue pendiente.";
+  }
+  if (languages.some((language) => /^es(?:-|$)/i.test(language))) {
+    return "La fuente declara audio en español; la variante regional aún no está verificada.";
+  }
+  return "Audio de la fuente (idioma por verificar).";
+}
+
 const INCOMPLETE_SUBTITLE_LABEL = /(?:parcial|incomplet[oa]|partial|incomplete|preview|muestra|sample|fragmento)/i;
 const DESCRIPTIVE_SUBTITLE_LABEL = /(?:descriptiv|sin diálogo|no dialogue)/i;
 const LATIN_AMERICAN_SUBTITLE_LABEL = /(?:latinoamerican|latinoamericano|es-419)/i;
