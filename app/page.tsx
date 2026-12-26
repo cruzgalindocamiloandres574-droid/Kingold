@@ -421,10 +421,21 @@ export default function Home() {
             || (right.mediaBitrateBitsPerSecond || 0) - (left.mediaBitrateBitsPerSecond || 0);
         });
         const latinAudioFilms = byMediaQuality(playableFilms.filter((film) => hasLatinSpanishAudio(film)));
-        const spanishSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
-          Boolean(getSpanishSubtitleDisplayLabel(film.subtitleTracks))
+        const latinSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
+          getSpanishSubtitleDisplayLabel(film.subtitleTracks) === "SUBTÍTULOS LATINOAMERICANOS"
         ));
-        const featured = latinAudioFilms[0] || spanishSubtitleFilms[0] || byMediaQuality(playableFilms)[0] || null;
+        const spanishSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
+          getSpanishSubtitleDisplayLabel(film.subtitleTracks) === "SUBTÍTULOS EN ESPAÑOL"
+        ));
+        const descriptiveSubtitleFilms = byMediaQuality(playableFilms.filter((film) =>
+          getSpanishSubtitleDisplayLabel(film.subtitleTracks) === "SUBTÍTULOS DESCRIPTIVOS EN ESPAÑOL"
+        ));
+        const featured = latinAudioFilms[0]
+          || latinSubtitleFilms[0]
+          || spanishSubtitleFilms[0]
+          || descriptiveSubtitleFilms[0]
+          || byMediaQuality(playableFilms)[0]
+          || null;
         setFeaturedFilm(featured);
       });
     return () => { active = false; };
