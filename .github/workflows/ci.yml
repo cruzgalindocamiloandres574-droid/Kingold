@@ -50,6 +50,8 @@ jobs:
         run: node --check scripts/audit-media-sources.mjs && node --test scripts/media-audit-classification.test.mjs
       - name: Test representative Commons stream renditions (429 marked inconclusive)
         run: node scripts/test-commons-rebelion-720p.mjs
+      - name: Test Ulises Archive.org 1080p feature stream
+        run: npm run test:ulises-archive-stream
       - name: Check TypeScript and build
         run: npm run build
 
