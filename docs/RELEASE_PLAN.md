@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Dos subtítulos latinoamericanos revisados y despliegue READY — 27 de diciembre de 2026
+
+- **CI #1648** (run 52125201144, commit `322f450f93d4bd7ee2edd76b5c5e5d90e6af6956`) terminó **SUCCESS**. Pasaron build, TypeScript, lint, la prueba de revisión de subtítulos y todas las demás suites.
+- **Vercel Staging** deployment `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ`, commit `322f450f93d4bd7ee2edd76b5c5e5d90e6af6956`, terminó **READY**. Preview: https://noir-vault-9ibvched9-cruzgalindocamiloandres574-8998.vercel.app/
+- **Cuando las recompensas fallan**: 24 correcciones editoriales; 91 cues; último 00:04:44.600. Se conservaron exactamente IDs y tiempos. Crédito Janelle C., CC BY-SA 4.0 y aviso de adaptación preservados.
+- **Qué es el fuera de lugar**: cuatro correcciones editoriales; 111 cues; último 00:03:52.160. Se conservaron exactamente IDs y tiempos. Atribución original y CC BY-SA 4.0 preservadas.
+- Ambos endpoints respondieron HTTP 200 y `text/vtt; charset=utf-8` en el deployment nuevo y en el alias estable, con encabezado `reviewed-orthography-and-transcription`.
+- La portada y el catálogo respondieron HTTP 200; se devolvieron 19 cortos. No se encontraron logs de error, warning ni fatal en los 30 minutos consultados.
+- La entrega WebVTT y los tiempos están verificados; la sincronización en reproducción continua de Android físico sigue pendiente. Ocho rutas Wikimedia adicionales siguen en pausa debido a los límites 429.
+- Solo se desplegó `staging/noir-vault`; Producción, DNS, Supabase Production y Stripe Live no se modificaron ni promovieron.
+
+## CI #1646 y despliegue de Staging verificado — 27 de diciembre de 2026
 ## Subtítulos es-419 revisados y despliegue READY — 27 de diciembre de 2026
 
 - **CI #1646** (run 52124370597, commit `783641bff29b1c40401811623afe1a68e915e983`) terminó **SUCCESS**. Pasaron build, TypeScript, lint y todas las suites, incluida la nueva prueba de 24 correcciones editoriales.
@@ -10,7 +22,6 @@
 - Esto valida entrega WebVTT y consistencia de tiempos, no sincronización en un Android físico. Ocho rutas Wikimedia siguen pendientes y no se repitieron mientras el proveedor conserva límites 429.
 - Solo se desplegó `staging/noir-vault`; no se promovió Producción ni se modificaron DNS, Supabase Production o Stripe Live.
 
-## CI #1645 y despliegue de Staging verificado — 27 de diciembre de 2026
 ## CI #1645 y despliegue de Staging verificado — 27 de diciembre de 2026
 
 - **CI #1645** (run 52122389494, commit `8848ce8d53c1c4d61c50e3a03b4ade20cbdc3172`) terminó **SUCCESS**. Build, TypeScript, lint y suites automatizadas pasaron, incluidas las nuevas pruebas de selección segura de página fuente.
