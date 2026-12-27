@@ -1,5 +1,6 @@
 import { getSafeExternalEmbedUrl } from "./safe-external-embed.ts";
 import { getSafeAudioUrl, getSafeVideoUrl } from "./safe-media-url.ts";
+import { hasSafePublicHttpsEvidenceUrls } from "./safe-rights-evidence-url.ts";
 import { parseNoirStorageReference } from "./supabase/noir-media-signing.ts";
 
 type PremiumMediaCandidate = {
@@ -10,22 +11,47 @@ type PremiumMediaCandidate = {
   content_metadata?: unknown;
 };
 
-function hasUnresolvedRightsReview(candidate: PremiumMediaCandidate): boolean {
+function getMetadata(candidate: PremiumMediaCandidate): Record<string, unknown> | null {
   const metadata = candidate.content_metadata;
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
-  const record = metadata as Record<string, unknown>;
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  return metadata as Record<string, unknown>;
+}
+
+function hasVerifiedCommercialRights(metadata: Record<string, unknown> | null): boolean {
+  if (!metadata) return false;
+
+  const permission = metadata.commercial_reuse_permitted === true
+    || metadata.commercial_reuse_permitted === "true";
+  const commercialBasis = typeof metadata.commercial_reuse_basis === "string"
+    && metadata.commercial_reuse_basis.trim().length > 0;
+  const licenseBasis = typeof metadata.license_basis === "string"
+    && metadata.license_basis.trim().length > 0;
+  const evidenceIsSafe = hasSafePublicHttpsEvidenceUrls([
+    metadata.license_url,
+    metadata.rights_evidence_url,
+    metadata.source_page_url,
+  ]);
+
+  return permission && commercialBasis && licenseBasis && evidenceIsSafe;
+}
+
+function hasUnresolvedRightsReview(metadata: Record<string, unknown> | null): boolean {
+  if (!metadata) return true;
   return ["rights_review_note", "commercial_reuse_review_note"].some((key) => {
-    const note = record[key];
+    const note = metadata[key];
     if (note == null) return false;
     return typeof note !== "string" || note.trim().length > 0;
   });
 }
 
-/** True only when rights review is resolved and a media source is accepted by the player. */
+/**
+ * True only when commercial permission, license evidence, and a safe player
+ * source are all present. Keep this gate self-contained so a future caller
+ * cannot accidentally treat a playable URL as proof of commercial rights.
+ */
 export function hasSafePremiumPlayback(candidate: PremiumMediaCandidate): boolean {
-  // Checkout uses a service-role query that intentionally bypasses RLS.
-  // Recheck review notes here so an unresolved media row can never open billing.
-  if (hasUnresolvedRightsReview(candidate)) return false;
+  const metadata = getMetadata(candidate);
+  if (!hasVerifiedCommercialRights(metadata) || hasUnresolvedRightsReview(metadata)) return false;
 
   if (
     getSafeVideoUrl(candidate.video_url)
@@ -42,10 +68,8 @@ export function hasSafePremiumPlayback(candidate: PremiumMediaCandidate): boolea
     return true;
   }
 
-  const metadata = candidate.content_metadata;
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
   return Boolean(
-    getSafeExternalEmbedUrl((metadata as Record<string, unknown>).external_embed_url)
+    getSafeExternalEmbedUrl(metadata.external_embed_url)
       || parseNoirStorageReference(metadata),
   );
 }
