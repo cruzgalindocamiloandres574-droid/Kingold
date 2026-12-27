@@ -23,6 +23,8 @@ Ejecución CI: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actio
 - Ocho rutas WebVTT respondieron HTTP 200 y `text/vtt; charset=utf-8` en el deployment `dpl_EoymYfRpFmyCqLHN445G9GPsK135`. Incluyen Cuando las recompensas fallan (91 cues), Qué es el fuera de lugar (111), THE DEADLINE (18), Morevna 3 (59), Morevna 4 (61), Pepper & Carrot 3 (20), 4 (22) y 6 (98).
 - Los dos endpoints de detalle de los cortos devuelven `content_metadata.source_page_url` correcto. El helper de interfaz ahora prioriza esa página canónica y valida el enlace con HTTPS, usando el campo `catalog_source` como respaldo.
 - No se encontraron logs Vercel de error, warning ni fatal en los 30 minutos consultados. El smoke test no sustituye la reproducción completa o sincronización en dispositivo físico.
+- Filtros públicos en el deployment READY: `type=short&audio=latin` devolvió 11 fichas y `type=short&audio=spanish` devolvió 10; dos fichas aparecen en ambos, cubriendo la unión de 19 cortos. Esta consulta no reemplaza la revisión auditiva individual. `Wayuu – Sol, Sal, Sed` mantiene `pending_audio_sample_review`.
+- El alias estable de rama también respondió HTTP 200 para la portada y ambos filtros de idioma.
 ## Salud Supabase
 
 - Los checks de salud no reportaron alertas de salud.
