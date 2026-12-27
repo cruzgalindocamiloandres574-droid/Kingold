@@ -1,5 +1,12 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Subtítulos latinoamericanos conectados en dos cortos — 27 de diciembre de 2026
+
+- Se vincularon en Supabase Staging las pistas es-419 de **Cuando las recompensas fallan** y **Qué es el fuera de lugar** con las rutas same-origin ya implementadas. Ambas se ofrecen en los controles de subtítulos y no se activan por defecto.
+- **Pasión Oriental** conserva audio original es-AR y **Qué es un algoritmo** es-CO; ambas cumplen el criterio de audio latino sin necesitar doblaje.
+- Los cuatro cortos siguen pendientes de verificación de entrega de vídeo. El último sondeo Wikimedia quedó inconcluso por HTTP 429 y no se registró como fallo ni como reproducción confirmada.
+- La prueba en vivo de los dos endpoints WebVTT y la sincronización en un Android físico continúan pendientes. No se alteraron derechos, URL de medios, audio, idioma, publicación ni producción.
+
 ## Auditoría de fuentes y reducción de reintentos — 27 de diciembre de 2026
 
 - **CI #1640** (run 52119393570, commit `83a990bc63ad0e9dfd254aa9be7863a90881a97e`) terminó **SUCCESS**. La prueba dedicada registró HTTP 206 y `video/mp4` para 8/8 cortos Blender Studio/Able Player. No descarga el archivo completo; verifica solo un byte mediante Range.
