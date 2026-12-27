@@ -11,7 +11,7 @@ import { selectFeaturedFilmByLanguageAndQuality } from "@/lib/featured-film-sele
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
-import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
+import { getCatalogSourcePageUrl, getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { hasFeaturedPlaybackSurface, hasPlayerSurface } from "@/lib/player-surface";
 
 
@@ -125,7 +125,7 @@ function mapCatalogMovie(movie: Record<string, unknown>): Film {
     creator: String(movie.creator || "Autoría por confirmar"),
     license: String(movie.license || "Licencia por confirmar"),
     credit: String(movie.credit || ""),
-    sourcePageUrl: getSafeExternalPageUrl(movie.catalog_source),
+    sourcePageUrl: getCatalogSourcePageUrl(metadata?.source_page_url, movie.catalog_source),
     audioTracks,
     subtitleTracks: normalizeSafeSubtitleTracks(movie.subtitle_tracks),
     audioLanguages: normalizeSafeAudioLanguages(movie.audio_languages),
