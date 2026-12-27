@@ -1,5 +1,16 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Refuerzo de derechos Premium y nueva publicación de Staging — 27 de diciembre de 2026
+
+- **Seguridad Premium:** `hasSafePremiumPlayback` ahora exige de forma autocontenida permiso de reutilización comercial afirmativo, fundamento comercial no vacío, fundamento/licencia no vacíos, al menos una URL pública HTTPS de evidencia validada, ausencia de notas de revisión pendientes y una fuente multimedia admitida. Una URL de vídeo reproducible por sí sola ya no satisface la compuerta Premium.
+- **Pruebas:** GitHub Actions NOIR VAULT CI #1638 (run 52118711407), commit `f55bc93af759a996ad55405369b9be745ad92e95`, terminó **SUCCESS**. Pasaron build de Next.js, TypeScript, lint y todas las suites automatizadas, incluidas reproducción Premium, URLs de evidencia y elegibilidad administrativa.
+- **Staging:** deployment `dpl_2KZf5cc7Qcv3zjihRUk4VQoexFoa`, commit `f55bc93af759a996ad55405369b9be745ad92e95`, alcanzó **READY** en el target `staging`. Next.js completó 51/51 páginas estáticas. Preview: https://noir-vault-4v88c2dwi-cruzgalindocamiloandres574-8998.vercel.app. Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app. No se promovió a Producción.
+- **Runtime:** no aparecieron registros de nivel error/warning/fatal para el deployment en la consulta de los últimos 30 minutos; Vercel tampoco informó errores de runtime agrupados en la última hora. Esto no sustituye una prueba HTTP externa ni una sesión real.
+- **Límite de smoke externo:** las herramientas disponibles no pudieron resolver el host del Preview para probar HTTP; no se afirma que `/`, `/login`, `/registro`, `/planes` o `/api/catalog` hayan devuelto 200 en esta revisión. La prueba manual en un Android físico, incluyendo reproducción sostenida, sonido, búsqueda y subtítulos, sigue pendiente.
+- **Catálogo de cortos:** en Staging hay 19 cortometrajes publicados/disponibles; 12 no tienen todavía estado individual de prueba guardado. El Corredor Verde de Cali conserva `verified_http_range_video_webm` tras respuestas HTTP 206 y Content-Type video/webm en 1080p y 720p durante CI #1636. La nota aclara que esto solo acredita entrega parcial por rangos, no reproducción completa ni Android.
+- **Protección de proveedor:** los sondeos de Wikimedia que recibieron HTTP 429 se registraron como inconclusos y se detuvieron; no se insistió ni se marcaron los archivos como rotos.
+- Producción, DNS, dominio personalizado, Supabase Production, Stripe Live, claves y facturación no se modificaron. No se contrató ningún servicio.
+
 ## Corrección de mensajes de audio y validación del nuevo Preview — 26 de diciembre de 2026
 
 - **Hallazgo corregido:** la portada y el filtro de catálogo respetaban la bandera de idioma y los subtítulos, pero el reproductor solo reconocía una pista de audio alternativa verificada. Como resultado, algunas fichas con audio original latino verificado por muestras y procedencia mostraban un aviso incorrecto de “pista no verificada”.
