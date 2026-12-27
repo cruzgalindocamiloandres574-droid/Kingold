@@ -43,6 +43,34 @@ test("player keeps explicit default subtitles and does not replace verified Lati
   }), 0);
 });
 
+test("unverified or partial default subtitles are ignored in favor of verified Spanish", () => {
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: false,
+    audioLanguages: ["en"],
+    subtitleTracks: [
+      { label: "English", language: "en", src: "/api/subtitles/unverified-default", isDefault: true },
+      { label: "Español completo", language: "es-419", src: "/api/subtitles/complete", verified: true },
+    ],
+  }), 1);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: false,
+    audioLanguages: ["en"],
+    subtitleTracks: [
+      { label: "Español parcial", language: "es-419", src: "/api/subtitles/partial-default", verified: true, isDefault: true },
+      { label: "Español completo", language: "es-419", src: "/api/subtitles/complete", verified: true },
+    ],
+  }), 1);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "verified_original_audio",
+    subtitleTracks: [
+      { label: "Español parcial", language: "es-419", src: "/api/subtitles/partial-default", verified: true, isDefault: true },
+      { label: "Español completo", language: "es-419", src: "/api/subtitles/complete", verified: true },
+    ],
+  }), -1);
+});
+
 test("player automatically selects only verified complete Spanish subtitles when Latin audio is unavailable", () => {
   assert.equal(getInitialSpanishSubtitleIndex({
     hasLatinSpanish: false,
