@@ -5,7 +5,9 @@ Alcance: fichas de `public.movies` con `content_type='short'`, `status='availabl
 
 ## Resultado
 
-Se encontraron **12 cortometrajes** sin `playback_verification_status` guardado en su propia ficha. No se clasifican como fallidos. **El Corredor Verde de Cali** ya no forma parte de ese grupo: tras revisar los logs originales de CI #1636, su ficha de Staging conserva `verified_http_range_video_webm` para las variantes 1080p y 720p, con una nota que aclara que HTTP Range no equivale a reproducción completa. El sondeo separado de `Cuando las recompensas fallan` recibió HTTP 429 y quedó inconcluso; el script se detuvo y omitió los nueve sondeos restantes. Las fichas mantienen licencia abierta verificada en el campo de revisión de derechos; esta auditoría no vuelve a certificar los derechos ni el audio.
+La consulta de Staging del 27 de diciembre de 2026 devuelve **19 cortometrajes publicados y disponibles**. De ellos, **4** siguen sin `playback_verification_status` individual: `Cuando las recompensas fallan`, `Pasión Oriental`, `Qué es el fuera de lugar` y `Qué es un algoritmo`. Las cuatro fuentes son de Wikimedia Commons y los sondeos de CI recibieron HTTP 429; quedaron inconclusos, no se clasificaron como fallidos y no se insistió con nuevas solicitudes.
+
+**El Corredor Verde de Cali** conserva `verified_http_range_video_webm` para 1080p y 720p desde CI #1636. Otras **8 fichas** (BIG BUCK BUNNY, CHARGE, COSMOS LAUNDROMAT: FIRST CYCLE, ELEPHANTS DREAM, GLASS HALF, SPRING, SPRITE FRIGHT y THE DEADLINE) ya conservan `verified_http_range_video_mp4` tras CI #1640. Esta verificación confirma entrega parcial por rangos HTTP y el MIME del archivo; no equivale a reproducción continua, sincronización de subtítulos ni compatibilidad Android.
 
 ### Cobertura de idioma
 
@@ -34,32 +36,51 @@ Ocho fichas tienen pista de subtítulos en español:
 
 La existencia de un objeto `subtitle_tracks` o del código de una ruta solo acredita configuración/revisión estática; no demuestra que el endpoint del deployment responda en este momento ni que los subtítulos aparezcan sincronizados en un teléfono real.
 
-## Evidencia reciente de CI #1636
+## Evidencia reciente de CI #1636, #1640 y #1641
 
-- `scripts/test-commons-rebelion-720p.mjs` registró HTTP 206, `video/webm` y Content-Range válido para El Corredor Verde de Cali en 1080p y 720p.
-- `scripts/test-spanish-latin-shorts-streams.mjs` empezó por Cuando las recompensas fallan y recibió HTTP 429 en 1080p. Por su política de protección del proveedor, detuvo la ejecución antes de solicitar 720p o consultar los otros cuatro títulos del lote. Resultado: 0 variantes verificadas por ese script, 1 inconclusa y 9 no solicitadas.
-- Por tanto, los estados Range y de reproducción continua siguen siendo conceptos distintos; no se deben convertir automáticamente en `verified playback`.
+- CI #1636: `scripts/test-commons-rebelion-720p.mjs` registró HTTP 206, `video/webm` y Content-Range válido para El Corredor Verde de Cali en 1080p y 720p.
+- CI #1640: `scripts/test-blender-open-shorts.mjs` comprobó 8/8 fuentes (siete de Blender Studio y una de Able Player). Las ocho respondieron HTTP 206, `video/mp4` y Content-Range válido:
+  - BIG BUCK BUNNY: 110,916,740 bytes.
+  - CHARGE: 100,635,721 bytes.
+  - COSMOS LAUNDROMAT: FIRST CYCLE: 201,297,066 bytes.
+  - ELEPHANTS DREAM: 117,134,159 bytes.
+  - GLASS HALF: 41,836,933 bytes.
+  - SPRING: 97,446,257 bytes.
+  - SPRITE FRIGHT: 102,392,846 bytes.
+  - THE DEADLINE: 12,769,545 bytes.
+- CI #1641: se confirmó otra vez la entrega de las ocho fuentes anteriores. Además, `Historias de conocimiento libre` respondió HTTP 206, `video/webm` en 1080p (295,792,380 bytes) y 480p (79,015,170 bytes).
+- CI #1641 también comprobó las fuentes primarias Archive.org de tres documentales existentes: `Buscando lugar` (100,687,099 bytes), `Nuestras maestras` (124,806,792 bytes) y `Tragedia dorada` (34,263,508 bytes). Las tres respondieron HTTP 206 y `video/mp4`. Los espejos de Wikimedia de Buscando lugar y Nuestras maestras recibieron 429; los sondeos restantes a ese host se omitieron.
+- La ficha de Staging de cada uno de esos cuatro títulos adicionales (`Historias de conocimiento libre`, `Buscando lugar`, `Nuestras maestras` y `Tragedia dorada`) conserva la evidencia de rango en `direct_media_range_verification_status`, sin reemplazar el historial de reproducción Chromium móvil que ya tenía la ficha.
+- CI #1641 incluye el cambio de scripts para hacer **un solo intento por URL** y dejar de sondear un host después de HTTP 429/5xx o un error de red. La prueba de Ehécatl registró 3 fuentes Archive.org verificadas, un espejo Wikimedia inconcluso y otro omitido; `Historias de conocimiento libre` verificó sus dos variantes sin reintentos.
+- Los sondeos Wikimedia de Cuando las recompensas fallan, Pasión Oriental, Qué es el fuera de lugar y Qué es un algoritmo siguen inconclusos por HTTP 429. No se alteraron sus URLs, idiomas, licencias ni estados.
+- Por tanto, una respuesta Range 206 acredita entrega parcial del recurso, no reproducción completa. No debe convertirse automáticamente en `verified playback`.
 
 ## Siguiente orden de pruebas
 
-1. Ejecutar una sola prueba de entrega por título y endpoint de subtítulos, con pausa y límite por proveedor. No repetir solicitudes cuando haya HTTP 429; clasificarlas como inconclusas.
-2. En los cinco títulos con audio declarado es-CO/es-AR, revisar muestras auditivas separadas (inicio, centro y final) y anotar el resultado por título.
-3. En los ocho títulos subtitulados, comprobar el endpoint de subtítulos en el deployment y la sincronía durante reproducción; distinguir subtítulos descriptivos de subtítulos de diálogo.
-4. Solo después de esas pruebas, actualizar `playback_verification_status`. No marcar como verificado un HTTP 200, una respuesta de rango o la mera existencia de la URL.
-5. No ocultar ni eliminar automáticamente fichas por una falta de evidencia; separar «inconcluso» de «fallido» y tomar decisiones editoriales tras pruebas válidas.
+1. Mantener en pausa las cuatro variantes Wikimedia pendientes mientras el proveedor responda HTTP 429. Cuando sea apropiado repetir, hacer una sola solicitud por host/variante, con límite y sin reintentos automáticos.
+2. En los cuatro títulos pendientes con audio declarado es-CO/es-AR, revisar muestras auditivas separadas (inicio, centro y final) antes de modificar cualquier etiqueta de idioma.
+3. Probar en el deployment los ocho endpoints WebVTT y sincronización durante reproducción real; distinguir subtítulos descriptivos de subtítulos de diálogo.
+4. Realizar una sesión de reproducción sostenida en un teléfono Android físico, con sonido, avance, 1080p/720p y selección de subtítulos.
+5. Solo después de esas pruebas, actualizar estados de reproducción completa. No confundir HTTP Range 206 con decodificación, continuidad o subtítulos sincronizados.
+6. No ocultar ni eliminar automáticamente fichas por una falta de evidencia; separar «inconcluso» de «fallido» y mantener la revisión editorial de calidad y derechos.
 
 ## Límites
 
 - No hubo reproducción física en Android durante esta revisión.
 - El navegador de investigación no pudo abrir los endpoints API del preview; tampoco se dispone de conectividad de red desde el entorno de ejecución para probarlos directamente.
-- No se hizo ninguna consulta adicional a Wikimedia durante esta revisión, para evitar repetir solicitudes tras respuestas 429 previas.
-- No se alteró ninguna ficha de catálogo, licencia, audio, subtítulo ni estado de publicación.
+- CI #1640/1641 hizo pruebas controladas de Blender Studio, Able Player, Archive.org y Wikimedia Commons. Las fuentes Wikimedia con 429 se clasificaron como inconclusas; CI #1641 eliminó los reintentos y omitió variantes del host limitado.
+- Se actualizaron solo claves de evidencia técnica en 8 fichas de cortos y 4 fichas adicionales (un corto y tres documentales). No se alteraron licencias, URLs, audio, subtítulos, idioma, publicación ni elegibilidad Premium.
+- No hubo reproducción física en Android ni verificación en vivo de sincronización de WebVTT.
 - No se modificó Producción, DNS, Stripe Live ni la facturación.
 
 ## Evidencia de código revisada
 
+- `app/api/subtitles/big-buck-bunny-es/route.ts`
+- `app/api/subtitles/charge-es/route.ts`
+- `app/api/subtitles/cosmos-laundromat-es/route.ts`
 - `app/api/subtitles/elephants-dream-es-419/route.ts`
 - `app/api/subtitles/glass-half-es-419/route.ts`
+- `app/api/subtitles/spring-es/route.ts`
 - `app/api/subtitles/sprite-fright-es/route.ts`
 - `app/api/subtitles/deadline-es/route.ts`
 - `docs/STAGING_AUDIT_2026-12-27.md`

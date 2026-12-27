@@ -1,5 +1,17 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Auditoría de fuentes y reducción de reintentos — 27 de diciembre de 2026
+
+- **CI #1640** (run 52119393570, commit `83a990bc63ad0e9dfd254aa9be7863a90881a97e`) terminó **SUCCESS**. La prueba dedicada registró HTTP 206 y `video/mp4` para 8/8 cortos Blender Studio/Able Player. No descarga el archivo completo; verifica solo un byte mediante Range.
+- **CI #1641** (run 52120006876, commit `a6b4f9a7719dd7a54b7b312850ed7a3a241ba99d`) terminó **SUCCESS**. Build, TypeScript, lint y las suites de catálogo, autenticación, licencias, importación y Premium pasaron.
+- **Respeto de límites:** se quitaron los reintentos automáticos de los sondeos de Ehécatl y de Historias de conocimiento libre. Un HTTP 429/5xx o error de red ahora se registra como inconcluso y detiene más solicitudes al host limitado. CI #1641 comprobó Archive.org de forma independiente y omitió el espejo de Wikimedia al recibir 429, sin repetirlo.
+- **Resultados adicionales de CI #1641:** Historias de conocimiento libre 1080p/480p respondió HTTP 206 video/webm; los MP4 primarios de Buscando lugar, Nuestras maestras y Tragedia dorada respondieron HTTP 206. Los espejos Commons de Buscando lugar y Nuestras maestras quedaron inconclusos por 429.
+- **Staging:** se añadieron notas técnicas de rango a las fichas de Historias de conocimiento libre, Buscando lugar, Nuestras maestras y Tragedia dorada, conservando sus estados de publicación, licencias, idioma, URLs, pistas de audio/subtítulos y sus pruebas previas de Chromium móvil.
+- **Recuento Supabase Staging:** 32 audiovisuales públicos/disponibles; 20 fichas con evidencia HTTP Range guardada; 11 con pruebas Chromium móvil simulado; 1 con un endpoint embed HTTP 200. Las categorías se solapan y no representan pruebas de reproducción completa. De los 19 cortos publicados/disponibles, 4 siguen sin prueba individual porque Wikimedia devolvió HTTP 429.
+- **NOIR VAULT de cortos:** ocho fichas ya guardan `verified_http_range_video_mp4`; El Corredor Verde de Cali conserva `verified_http_range_video_webm`. Las otras cuatro variantes pendientes siguen inconclusas, no fallidas.
+- **Límites:** ni HTTP 206 ni la existencia de una ruta WebVTT certifican reproducción continua, sonido, sincronización de subtítulos o compatibilidad física con Android. Sigue pendiente la prueba sostenida en un teléfono Android.
+- Los commits de esta etapa modifican los scripts de CI, datos técnicos de Staging y documentación; no cambian el runtime de la aplicación, no requieren despliegue web y no han sido promovidos a Producción. Producción, DNS, Supabase Production, Stripe Live, secretos y facturación siguen intactos.
+
 ## Refuerzo de derechos Premium y nueva publicación de Staging — 27 de diciembre de 2026
 
 - **Seguridad Premium:** `hasSafePremiumPlayback` ahora exige de forma autocontenida permiso de reutilización comercial afirmativo, fundamento comercial no vacío, fundamento/licencia no vacíos, al menos una URL pública HTTPS de evidencia validada, ausencia de notas de revisión pendientes y una fuente multimedia admitida. Una URL de vídeo reproducible por sí sola ya no satisface la compuerta Premium.
@@ -7,7 +19,7 @@
 - **Staging:** deployment `dpl_2KZf5cc7Qcv3zjihRUk4VQoexFoa`, commit `f55bc93af759a996ad55405369b9be745ad92e95`, alcanzó **READY** en el target `staging`. Next.js completó 51/51 páginas estáticas. Preview: https://noir-vault-4v88c2dwi-cruzgalindocamiloandres574-8998.vercel.app. Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app. No se promovió a Producción.
 - **Runtime:** no aparecieron registros de nivel error/warning/fatal para el deployment en la consulta de los últimos 30 minutos; Vercel tampoco informó errores de runtime agrupados en la última hora. Esto no sustituye una prueba HTTP externa ni una sesión real.
 - **Límite de smoke externo:** las herramientas disponibles no pudieron resolver el host del Preview para probar HTTP; no se afirma que `/`, `/login`, `/registro`, `/planes` o `/api/catalog` hayan devuelto 200 en esta revisión. La prueba manual en un Android físico, incluyendo reproducción sostenida, sonido, búsqueda y subtítulos, sigue pendiente.
-- **Catálogo de cortos:** en Staging hay 19 cortometrajes publicados/disponibles; 12 no tienen todavía estado individual de prueba guardado. El Corredor Verde de Cali conserva `verified_http_range_video_webm` tras respuestas HTTP 206 y Content-Type video/webm en 1080p y 720p durante CI #1636. La nota aclara que esto solo acredita entrega parcial por rangos, no reproducción completa ni Android.
+- **Catálogo de cortos (recuento actualizado tras CI #1640/1641):** en Staging hay 19 cortometrajes publicados/disponibles; 4 siguen sin prueba individual por respuestas HTTP 429 de Wikimedia. Ocho fichas conservan `verified_http_range_video_mp4` y El Corredor Verde de Cali `verified_http_range_video_webm`. Las respuestas 206 acreditan entrega parcial por rangos, no reproducción completa ni prueba Android.
 - **Protección de proveedor:** los sondeos de Wikimedia que recibieron HTTP 429 se registraron como inconclusos y se detuvieron; no se insistió ni se marcaron los archivos como rotos.
 - Producción, DNS, dominio personalizado, Supabase Production, Stripe Live, claves y facturación no se modificaron. No se contrató ningún servicio.
 
