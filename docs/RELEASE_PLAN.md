@@ -1,5 +1,16 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## Subtítulos es-419 revisados y despliegue READY — 27 de diciembre de 2026
+
+- **CI #1646** (run 52124370597, commit `783641bff29b1c40401811623afe1a68e915e983`) terminó **SUCCESS**. Pasaron build, TypeScript, lint y todas las suites, incluida la nueva prueba de 24 correcciones editoriales.
+- **Vercel Staging** deployment `dpl_ERYX7DqCvFiMzCMTc7di8k1jprmB`, commit `783641bff29b1c40401811623afe1a68e915e983`, terminó **READY**. Preview: https://noir-vault-oqpjbtlvr-cruzgalindocamiloandres574-8998.vercel.app/
+- El adaptador es-419 de Cuando las recompensas fallan ahora corrige 24 errores ortográficos/gramaticales/de transcripción; mantiene 91 cues, los 91 IDs y exactamente los mismos 91 tiempos que la fuente anterior. El último cue sigue en 00:04:44.600.
+- La respuesta incluye atribución original, crédito de Janelle C., CC BY-SA 4.0, declaración de adaptación NOIR VAULT y encabezado `x-subtitle-editorial-review`.
+- El smoke test final devolvió HTTP 200 para la portada, el catálogo de 19 cortos y el endpoint de subtítulos corregido. No se encontraron logs de error, warning o fatal en los 30 minutos consultados.
+- Esto valida entrega WebVTT y consistencia de tiempos, no sincronización en un Android físico. Ocho rutas Wikimedia siguen pendientes y no se repitieron mientras el proveedor conserva límites 429.
+- Solo se desplegó `staging/noir-vault`; no se promovió Producción ni se modificaron DNS, Supabase Production o Stripe Live.
+
+## CI #1645 y despliegue de Staging verificado — 27 de diciembre de 2026
 ## CI #1645 y despliegue de Staging verificado — 27 de diciembre de 2026
 
 - **CI #1645** (run 52122389494, commit `8848ce8d53c1c4d61c50e3a03b4ade20cbdc3172`) terminó **SUCCESS**. Build, TypeScript, lint y suites automatizadas pasaron, incluidas las nuevas pruebas de selección segura de página fuente.
