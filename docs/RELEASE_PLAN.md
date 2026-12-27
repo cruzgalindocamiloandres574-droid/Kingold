@@ -6,7 +6,8 @@
 - **Vercel Staging** deployment `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ`, commit `322f450f93d4bd7ee2edd76b5c5e5d90e6af6956`, terminó **READY**. Preview: https://noir-vault-9ibvched9-cruzgalindocamiloandres574-8998.vercel.app/
 - **Cuando las recompensas fallan**: 24 correcciones editoriales; 91 cues; último 00:04:44.600. Se conservaron exactamente IDs y tiempos. Crédito Janelle C., CC BY-SA 4.0 y aviso de adaptación preservados.
 - **Qué es el fuera de lugar**: cuatro correcciones editoriales; 111 cues; último 00:03:52.160. Se conservaron exactamente IDs y tiempos. Atribución original y CC BY-SA 4.0 preservadas.
-- Ambos endpoints respondieron HTTP 200 y `text/vtt; charset=utf-8` en el deployment nuevo y en el alias estable, con encabezado `reviewed-orthography-and-transcription`.
+- Ambos endpoints corregidos respondieron HTTP 200 y `text/vtt; charset=utf-8` en el deployment nuevo y en el alias estable, con encabezado `reviewed-orthography-and-transcription`.
+- Los ocho endpoints WebVTT asociados fueron verificados en este mismo deployment: Cuando las recompensas fallan (91 cues), Qué es el fuera de lugar (111), The Deadline (18), Morevna 3 y 4 (59 y 61), Pepper & Carrot 3, 4 y 6 (20, 22 y 98). Todos devolvieron HTTP 200 y `text/vtt; charset=utf-8`.
 - La portada y el catálogo respondieron HTTP 200; se devolvieron 19 cortos. No se encontraron logs de error, warning ni fatal en los 30 minutos consultados.
 - La entrega WebVTT y los tiempos están verificados; la sincronización en reproducción continua de Android físico sigue pendiente. Ocho rutas Wikimedia adicionales siguen en pausa debido a los límites 429.
 - Solo se desplegó `staging/noir-vault`; Producción, DNS, Supabase Production y Stripe Live no se modificaron ni promovieron.
