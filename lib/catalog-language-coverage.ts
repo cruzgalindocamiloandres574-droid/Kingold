@@ -19,15 +19,18 @@ export type LanguageCoverageInput = {
   audioLanguages?: unknown;
   audioTracks?: unknown;
   subtitleTracks?: unknown;
+  languageVerificationStatus?: string | null;
 };
 
 export function hasLatinSpanishAudio(input: Pick<
   LanguageCoverageInput,
-  "hasLatinSpanish" | "audioLanguages" | "audioTracks"
+  "hasLatinSpanish" | "audioLanguages" | "audioTracks" | "languageVerificationStatus"
 >): boolean {
   const verifiedDirectTrack = hasVerifiedLatinSpanishTrack(input.audioTracks);
   const verifiedEmbeddedLanguage = input.hasLatinSpanish === true
-    && hasProviderDeclaredLatinSpanish(input.audioLanguages);
+    && hasProviderDeclaredLatinSpanish(input.audioLanguages)
+    && typeof input.languageVerificationStatus === "string"
+    && input.languageVerificationStatus.startsWith("verified_");
   return verifiedDirectTrack || verifiedEmbeddedLanguage;
 }
 
@@ -83,15 +86,7 @@ export function getInitialSpanishSubtitleIndex(input: Pick<
   );
   if (defaultIndex >= 0) return defaultIndex;
 
-  const hasVerifiedLatinAudio = hasVerifiedLatinSpanishTrack(input.audioTracks)
-    || (
-      input.hasLatinSpanish === true
-      && hasProviderDeclaredLatinSpanish(input.audioLanguages)
-      && typeof input.languageVerificationStatus === "string"
-      && input.languageVerificationStatus.startsWith("verified_")
-    );
-
-  if (hasVerifiedLatinAudio) return -1;
+  if (hasLatinSpanishAudio(input)) return -1;
   return tracks.findIndex(isUsableSpanishSubtitleTrack);
 }
 

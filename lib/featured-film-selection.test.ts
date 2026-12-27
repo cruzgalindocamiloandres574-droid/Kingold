@@ -43,6 +43,7 @@ test("verified Latin Spanish audio outranks every subtitle-only title", () => {
   const LatinAudio = film("latin-audio-360p", {
     hasLatinSpanish: true,
     audioLanguages: ["es-CO"],
+    languageVerificationStatus: "verified_original_audio",
     mediaResolution: "640x360",
     mediaBitrateBitsPerSecond: 600_000,
   });
@@ -57,18 +58,21 @@ test("ranks Latin-audio candidates by resolution before bitrate", () => {
   const lowResolution = film("720p-fast", {
     hasLatinSpanish: true,
     audioLanguages: ["es-MX"],
+    languageVerificationStatus: "verified_original_audio",
     mediaResolution: "1280x720",
     mediaBitrateBitsPerSecond: 5_000_000,
   });
   const highResolution = film("1080p", {
     hasLatinSpanish: true,
     audioLanguages: ["es-CO"],
+    languageVerificationStatus: "verified_original_audio",
     mediaResolution: "1920x1080",
     mediaBitrateBitsPerSecond: 1_000_000,
   });
   const highBitrate1080p = film("1080p-higher-bitrate", {
     hasLatinSpanish: true,
     audioLanguages: ["es-419"],
+    languageVerificationStatus: "verified_original_audio",
     mediaResolution: "1920x1080",
     mediaBitrateBitsPerSecond: 2_560_000,
   });
@@ -76,6 +80,25 @@ test("ranks Latin-audio candidates by resolution before bitrate", () => {
   assert.equal(
     selectFeaturedFilmByLanguageAndQuality([lowResolution, highResolution, highBitrate1080p])?.id,
     "1080p-higher-bitrate",
+  );
+});
+
+test("pending Latin-audio metadata cannot outrank verified Spanish subtitles", () => {
+  const pendingAudio = film("pending-audio-4k", {
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "pending_audio_sample_review",
+    mediaResolution: "3840x2160",
+    mediaBitrateBitsPerSecond: 8_000_000,
+  });
+  const verifiedSpanishSubtitles = film("verified-spanish-720p", {
+    subtitleTracks: genericSpanishSubtitle,
+    mediaResolution: "1280x720",
+  });
+
+  assert.equal(
+    selectFeaturedFilmByLanguageAndQuality([pendingAudio, verifiedSpanishSubtitles])?.id,
+    "verified-spanish-720p",
   );
 });
 
@@ -128,12 +151,14 @@ test("malformed resolution and bitrate metadata safely rank as zero", () => {
   const malformed = film("malformed", {
     hasLatinSpanish: true,
     audioLanguages: ["es-AR"],
+    languageVerificationStatus: "verified_original_audio",
     mediaResolution: "unknown",
     mediaBitrateBitsPerSecond: Number.NaN,
   });
   const valid = film("valid", {
     hasLatinSpanish: true,
     audioLanguages: ["es-AR"],
+    languageVerificationStatus: "verified_original_audio",
     mediaResolution: "1920x1080",
     mediaBitrateBitsPerSecond: 900_000,
   });

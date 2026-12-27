@@ -5,6 +5,7 @@ export type FeaturedFilmCandidate = {
   audioLanguages?: unknown;
   audioTracks?: unknown;
   subtitleTracks?: unknown;
+  languageVerificationStatus?: string | null;
   mediaResolution?: string;
   mediaBitrateBitsPerSecond?: number;
 };

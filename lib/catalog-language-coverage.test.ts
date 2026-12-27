@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getInitialSpanishSubtitleIndex, getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
+import { getInitialSpanishSubtitleIndex, getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
 
 const verifiedAudio = [{
   label: "Español latino",
@@ -95,6 +95,36 @@ test("player automatically selects only verified complete Spanish subtitles when
     subtitleTracks: [{ label: "Español latinoamericano", language: "es-419", src: "/api/subtitles/es-419", verified: true }],
   }), 0);
   assert.equal(getInitialSpanishSubtitleIndex({ hasLatinSpanish: false, audioLanguages: ["en"], subtitleTracks: [] }), -1);
+});
+
+test("provider-declared Latin audio remains pending until its language evidence is verified", () => {
+  assert.equal(hasLatinSpanishAudio({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "pending_audio_sample_review",
+  }), false);
+  assert.equal(hasLatinSpanishAudio({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "verified_original_audio",
+  }), true);
+  assert.equal(hasLatinSpanishAudio({ audioTracks: verifiedAudio }), true);
+});
+
+test("pending provider-declared Latin audio needs verified Spanish subtitles for catalogue coverage", () => {
+  assert.equal(hasRequiredLanguageCoverage({
+    contentType: "short",
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "pending_audio_sample_review",
+  }), false);
+  assert.equal(hasRequiredLanguageCoverage({
+    contentType: "short",
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "pending_audio_sample_review",
+    subtitleTracks: spanishSubtitles,
+  }), true);
 });
 
 test("audiovisual content accepts explicitly verified Latin Spanish audio", () => {
