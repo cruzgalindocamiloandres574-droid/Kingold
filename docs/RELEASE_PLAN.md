@@ -12,7 +12,6 @@
 - La entrega WebVTT y los tiempos están verificados; la sincronización en reproducción continua de Android físico sigue pendiente. Ocho rutas Wikimedia adicionales siguen en pausa debido a los límites 429.
 - Solo se desplegó `staging/noir-vault`; Producción, DNS, Supabase Production y Stripe Live no se modificaron ni promovieron.
 
-## CI #1646 y despliegue de Staging verificado — 27 de diciembre de 2026
 ## Subtítulos es-419 revisados y despliegue READY — 27 de diciembre de 2026
 
 - **CI #1646** (run 52124370597, commit `783641bff29b1c40401811623afe1a68e915e983`) terminó **SUCCESS**. Pasaron build, TypeScript, lint y todas las suites, incluida la nueva prueba de 24 correcciones editoriales.
