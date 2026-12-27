@@ -34,6 +34,7 @@ Ejecución CI: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actio
 - `/api/subtitles/cuando-recompensas-fallan-es-419`: HTTP 200, es-419, 91 cues, último 00:04:44.600, revisión editorial declarada. Se aplicaron 24 correcciones; los 91 IDs y tiempos coinciden exactamente con el deployment previo.
 - `/api/subtitles/fuera-de-lugar-es-419`: HTTP 200, es-419, 111 cues, último 00:03:52.160, revisión editorial declarada. Se aplicaron cuatro correcciones; los 111 IDs y tiempos coinciden exactamente con el deployment previo.
 - Ambos endpoints se validaron también por el alias estable de rama; las respuestas conservan `text/vtt; charset=utf-8`, atribución, referencia CC BY-SA 4.0 y encabezado `x-subtitle-editorial-review`.
+- En el deployment actual `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ`, las otras seis rutas ya asociadas también respondieron HTTP 200 y `text/vtt`: THE DEADLINE (18 cues), Morevna 3 (59), Morevna 4 (61), Pepper & Carrot 3 (20), 4 (22) y 6 (98). Así, las ocho pistas comprobadas siguen disponibles en el mismo build READY.
 - No hubo logs Vercel de error, warning o fatal en los 30 minutos consultados del deployment actual. No se ha comprobado la sincronización en un Android físico.
 ## Salud Supabase
 
