@@ -24,6 +24,7 @@ GRANT USAGE ON SCHEMA public TO service_role;
 GRANT SELECT ON public.movies TO service_role;
 GRANT EXECUTE ON FUNCTION public.has_playable_audio_track(public.movies) TO service_role;
 GRANT EXECUTE ON FUNCTION public.has_catalog_language_coverage(public.movies) TO service_role;
+GRANT EXECUTE ON FUNCTION public.has_verified_latin_spanish_audio(public.movies) TO service_role;
 GRANT EXECUTE ON FUNCTION public.has_spanish_subtitle_track(public.movies) TO service_role;
 SQL
 
@@ -92,6 +93,13 @@ false_response="$(curl --silent --show-error --fail \
   --data-urlencode "has_playable_audio_track=eq.false" \
   --data-urlencode "order=id")"
 assert_ids "$false_response" "2,3,4,5,6,8,10,11,12,14,15,17,19,20,21,22,23" "False computed-field filter"
+
+audio_language_response="$(curl --silent --show-error --fail \
+  --get "$base_url/movies" \
+  --data-urlencode "select=id" \
+  --data-urlencode "has_verified_latin_spanish_audio=eq.true" \
+  --data-urlencode "order=id")"
+assert_ids "$audio_language_response" "12,13,18,25" "Verified Latin audio computed filter"
 
 language_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \

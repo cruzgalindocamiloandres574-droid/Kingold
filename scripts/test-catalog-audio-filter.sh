@@ -9,6 +9,7 @@ manga_migration="supabase/migrations/20261221120000_require_regional_manga_editi
 subtitle_migration="supabase/migrations/20261221140000_require_verified_complete_spanish_subtitles.sql"
 strict_manga_migration="supabase/migrations/20261221160000_require_explicit_manga_edition_language.sql"
 rls_language_migration="supabase/migrations/20261221170000_enforce_catalog_language_coverage_rls.sql"
+verified_audio_language_migration="supabase/migrations/20261227155801_require_verified_source_language_for_embedded_audio.sql"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $roles$
@@ -49,6 +50,7 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$manga_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$subtitle_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$strict_manga_migration"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$rls_language_migration"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$verified_audio_language_migration"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO public.movies (id, audio_tracks) VALUES
@@ -64,7 +66,7 @@ INSERT INTO public.movies (id, audio_tracks) VALUES
 
 UPDATE public.movies SET content_type='movie' WHERE id IN (1,2,3,4,5,6,8,9,10);
 INSERT INTO public.movies (id, content_type, original_language, content_metadata, has_latin_spanish, audio_languages, audio_tracks, subtitle_tracks) VALUES
-  (12, 'movie', NULL, '{}'::jsonb, true, ARRAY['es-419'], '[]'::jsonb, '[]'::jsonb),
+  (12, 'movie', NULL, '{"language_verification_status":"verified_original_audio"}'::jsonb, true, ARRAY['es-419'], '[]'::jsonb, '[]'::jsonb),
   (13, 'movie', NULL, '{}'::jsonb, false, ARRAY[]::text[], '[{"url":"https://media.example/audio.mp3","language":"es-MX","verified":true}]'::jsonb, '[]'::jsonb),
   (14, 'movie', NULL, '{}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español completo","language":"es","src":"/api/subtitles/title-14","verified":true}]'::jsonb),
   (15, 'movie', NULL, '{}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español completo","language":"es-ES","src":"/api/subtitles/title-15","verified":true}]'::jsonb),
@@ -75,7 +77,9 @@ INSERT INTO public.movies (id, content_type, original_language, content_metadata
   (20, 'manga', 'ja', '{"edition_language":"es-MX"}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
   (21, 'manga', 'es-MX', '{}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
   (22, 'movie', NULL, '{}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[{"label":"Español (parcial)","language":"es","src":"/api/subtitles/title-22","verified":true}]'::jsonb),
-  (23, 'unknown_section', NULL, '{"edition_language":"es-MX"}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb);
+  (23, 'unknown_section', NULL, '{"edition_language":"es-MX"}'::jsonb, false, ARRAY[]::text[], '[]'::jsonb, '[]'::jsonb),
+  (24, 'movie', NULL, '{"language_verification_status":"pending_audio_sample_review"}'::jsonb, true, ARRAY['es-CO'], '[]'::jsonb, '[]'::jsonb),
+  (25, 'movie', NULL, '{"language_verification_status":"verified_original_audio"}'::jsonb, true, ARRAY['es-CO'], '[]'::jsonb, '[]'::jsonb);
 
 DO $assertions$
 DECLARE
@@ -100,12 +104,27 @@ BEGIN
     RAISE EXCEPTION 'A valid later track was not detected';
   END IF;
 
-  IF (SELECT count(*) FROM public.movies AS movie WHERE public.has_catalog_language_coverage(movie)) <> 6 THEN
+  IF (SELECT count(*) FROM public.movies AS movie WHERE public.has_catalog_language_coverage(movie)) <> 7 THEN
     RAISE EXCEPTION 'Expected 6 records with required language coverage';
   END IF;
 
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 12) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Regional Latino audio declaration must be accepted';
+  END IF;
+  IF (SELECT public.has_verified_latin_spanish_audio(movie) FROM public.movies AS movie WHERE movie.id = 12) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Verified regional source-language evidence must qualify as Latino audio';
+  END IF;
+  IF (SELECT public.has_verified_latin_spanish_audio(movie) FROM public.movies AS movie WHERE movie.id = 24) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Pending source-language review must not qualify as verified Latino audio';
+  END IF;
+  IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 24) IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Pending audio without subtitles must not satisfy public language coverage';
+  END IF;
+  IF (SELECT public.has_verified_latin_spanish_audio(movie) FROM public.movies AS movie WHERE movie.id = 25) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Verified regional source-language evidence must remain eligible';
+  END IF;
+  IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 25) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Verified regional source-language evidence must satisfy public language coverage';
   END IF;
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 13) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Verified direct Latino audio must be accepted';
