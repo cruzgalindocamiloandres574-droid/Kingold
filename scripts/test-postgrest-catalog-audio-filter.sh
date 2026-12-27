@@ -94,7 +94,7 @@ false_response="$(curl --silent --show-error --fail \
   --data-urlencode "order=id")"
 assert_ids "$false_response" "2,3,4,5,6,8,10,11,12,14,15,17,19,20,21,22,23,24,25" "False computed-field filter"
 
-audio_audio_language_response="$(curl --silent --show-error --fail \
+audio_language_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
   --data-urlencode "select=id" \
   --data-urlencode "has_verified_latin_spanish_audio=eq.true" \
