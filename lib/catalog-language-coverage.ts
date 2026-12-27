@@ -66,12 +66,26 @@ const INCOMPLETE_SUBTITLE_LABEL = /(?:parcial|incomplet[oa]|partial|incomplete|p
 const DESCRIPTIVE_SUBTITLE_LABEL = /(?:descriptiv|sin diálogo|no dialogue)/i;
 const LATIN_AMERICAN_SUBTITLE_LABEL = /(?:latinoamerican|latinoamericano|es-419)/i;
 
+function isUsableSpanishSubtitleTrack(track: ReturnType<typeof normalizeSafeSubtitleTracks>[number]): boolean {
+  return track.verified === true
+    && /^es(?:-|$)/i.test(track.language)
+    && !INCOMPLETE_SUBTITLE_LABEL.test(track.label);
+}
+
+/** Select an explicit default, or complete verified Spanish subtitles when Latin audio is unavailable. */
+export function getInitialSpanishSubtitleIndex(input: Pick<
+  LanguageCoverageInput,
+  "hasLatinSpanish" | "audioLanguages" | "audioTracks" | "subtitleTracks"
+>): number {
+  const tracks = normalizeSafeSubtitleTracks(input.subtitleTracks);
+  const defaultIndex = tracks.findIndex((track) => track.isDefault === true);
+  if (defaultIndex >= 0) return defaultIndex;
+  if (hasLatinSpanishAudio(input)) return -1;
+  return tracks.findIndex(isUsableSpanishSubtitleTrack);
+}
+
 export function getSpanishSubtitleDisplayLabel(value: unknown): string | null {
-  const track = normalizeSafeSubtitleTracks(value).find((candidate) =>
-    candidate.verified === true
-    && /^es(?:-|$)/i.test(candidate.language)
-    && !INCOMPLETE_SUBTITLE_LABEL.test(candidate.label)
-  );
+  const track = normalizeSafeSubtitleTracks(value).find(isUsableSpanishSubtitleTrack);
   if (!track) return null;
 
   if (DESCRIPTIVE_SUBTITLE_LABEL.test(track.label)) {
