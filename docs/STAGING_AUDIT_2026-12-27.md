@@ -40,9 +40,10 @@ Consulta directa de `public.movies`, solo fichas audiovisuales `published=true` 
 - 1 tiene evidencia de que el endpoint de embed responde HTTP 200.
 - **4 de los 19 cortometrajes** publicados/disponibles siguen sin prueba individual de reproducción/entrega guardada; dependen de Wikimedia y los sondeos actuales quedaron inconclusos por HTTP 429.
 - **10 de los 19 cortometrajes** tienen ahora una pista de subtítulos asociada en Staging. Se conectaron las rutas internas es-419 para `Cuando las recompensas fallan` y `Qué es el fuera de lugar`; ambas son opcionales (no predeterminadas). `Pasión Oriental` (es-AR) y `Qué es un algoritmo` (es-CO) conservan audio original latino y no requieren subtítulos para el criterio de idioma.
+- **8 de las 16 rutas de subtítulos asociadas** respondieron HTTP 200 con `text/vtt` en el smoke test de Preview: Cuando las recompensas fallan, Qué es el fuera de lugar, THE DEADLINE, Morevna episodios 3 y 4, y Pepper & Carrot episodios 3, 4 y 6. Los ocho adaptadores restantes siguen pendientes de comprobación HTTP en vivo.
 - El recuento mezcla estados de evidencia independientes y no debe sumarse como si fueran reproducciones completas únicas: 11 fichas cuentan con prueba en Chromium móvil simulado, 20 con HTTP Range y 1 con endpoint de embed HTTP 200.
 - Desglose de los cuatro cortos pendientes, cobertura de audio/subtítulos y pruebas CI: [SHORT_FILM_PLAYBACK_GAP_2026-12-27.md](./SHORT_FILM_PLAYBACK_GAP_2026-12-27.md).
-- Ninguna de estas categorías equivale a reproducción continua confirmada en un teléfono Android físico. Las 11 pruebas móviles son emulación de navegador.
+- Ninguna de estas categorías equivale a reproducción continua confirmada en un teléfono Android físico. Las 11 pruebas móviles son emulación de navegador. El smoke test HTTP de ocho WebVTT tampoco confirma sincronización durante reproducción real.
 
 ## Revisión de idioma más fina
 
