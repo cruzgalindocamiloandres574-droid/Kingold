@@ -55,3 +55,7 @@ No se publicaron las seis fichas nuevas, no se habilitó la reproducción públi
 - La prueba de `Historias de conocimiento libre` también recibió HTTP 429 en 1080p y 480p; ambas respuestas se clasificaron como inconclusas, no como fallo del archivo.
 - Resultado: la CI confirma que el manejo de límites del proveedor y el build funcionan. No confirma la entrega HTTP ni reproducción de esos dos archivos en esta ejecución. Se requiere repetir en una ventana permitida, sin insistir contra Wikimedia.
 - Ejecución: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52050058587
+
+## Comprobación de la regla de idioma en Staging
+
+La consulta directa de la función de cobertura de idioma de Supabase devolvió 32 de 32 fichas audiovisuales públicas/disponibles cumpliendo la regla (audio latino verificado o subtítulos en español); 0 quedaron sin ambas opciones. Las siete candidatas RAGCyT ocultas siguen sin cubrir la regla porque la revisión de audio está pendiente; permanecen sin publicar.
