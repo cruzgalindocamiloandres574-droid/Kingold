@@ -96,6 +96,8 @@ jobs:
         run: npm run test:subtitle-duration
       - name: Test browser subtitle track mode synchronization
         run: npm run test:subtitle-track-mode
+      - name: Test admin language review labels
+        run: npm run test:admin-language-review-badge
       - name: Test reviewed Spanish subtitle wording corrections
         run: npm run test:subtitle-text-corrections
       - name: Test auth redirect validation

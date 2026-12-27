@@ -57,7 +57,8 @@
     "test:ragcyt-dora-stream": "node scripts/test-ragcyt-dora-stream.mjs",
     "test:spanish-latin-shorts-streams": "node scripts/test-spanish-latin-shorts-streams.mjs",
     "test:blender-open-shorts": "node scripts/test-blender-open-shorts.mjs",
-    "test:subtitle-track-mode": "node --experimental-strip-types --test lib/subtitle-track-mode.test.ts"
+    "test:subtitle-track-mode": "node --experimental-strip-types --test lib/subtitle-track-mode.test.ts",
+    "test:admin-language-review-badge": "node --experimental-strip-types --test lib/admin-language-review-badge.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
