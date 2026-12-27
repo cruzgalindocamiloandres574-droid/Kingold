@@ -29,6 +29,18 @@ test("player keeps explicit default subtitles and does not replace verified Lati
     audioTracks: verifiedAudio,
     subtitleTracks: [{ label: "Español", language: "es-419", src: "/api/subtitles/latin", verified: true }],
   }), -1);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "verified_original_audio",
+    subtitleTracks: [{ label: "Español", language: "es-419", src: "/api/subtitles/verified", verified: true }],
+  }), -1);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-CO"],
+    languageVerificationStatus: "pending_audio_sample_review",
+    subtitleTracks: [{ label: "Español", language: "es-419", src: "/api/subtitles/pending-audio", verified: true }],
+  }), 0);
 });
 
 test("player automatically selects only verified complete Spanish subtitles when Latin audio is unavailable", () => {
