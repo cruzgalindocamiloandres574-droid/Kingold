@@ -269,6 +269,7 @@ export default function Home() {
       audioLanguages: film.audioLanguages,
       audioTracks: film.audioTracks,
       subtitleTracks: film.subtitleTracks,
+      languageVerificationStatus: film.languageVerificationStatus,
     }));
     setResumeAt(0);
     completedProgressMoviesRef.current.delete(film.id);
