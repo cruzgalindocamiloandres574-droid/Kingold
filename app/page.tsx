@@ -11,6 +11,7 @@ import { selectFeaturedFilmByLanguageAndQuality } from "@/lib/featured-film-sele
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
 import { normalizeSafeSubtitleTracks } from "@/lib/safe-subtitle-track";
+import { syncSubtitleTrackModes } from "@/lib/subtitle-track-mode";
 import { getCatalogSourcePageUrl, getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { hasFeaturedPlaybackSurface, hasPlayerSurface } from "@/lib/player-surface";
 
@@ -331,6 +332,12 @@ export default function Home() {
     });
     return () => { active = false; };
   }, [supabase]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    syncSubtitleTrackModes(Array.from(video.textTracks), selectedSubtitleIndex);
+  }, [selected?.id, selectedSubtitleIndex, sourceIndex, selectedAudioIndex, videoAttempt, embedFallbackActive]);
 
   useEffect(() => {
     if (resumeAt <= 15) return;
