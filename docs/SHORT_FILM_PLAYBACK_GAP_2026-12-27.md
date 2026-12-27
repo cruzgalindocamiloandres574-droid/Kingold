@@ -94,7 +94,7 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 
 ## Deployment de Staging y smoke test posterior — 27 de diciembre de 2026
 
-- **Vercel Staging:** deployment `dpl_EoymYfRpFmyCqLHN445G9GPsK135`, estado **READY**, commit `e25b76edf672eb1781c051446cdca014cd8c6b8d`. Preview: https://noir-vault-8lm26btrx-cruzgalindocamiloandres574-8998.vercel.app/ . Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/ .
+- **Vercel Staging actual:** deployment `dpl_ERYX7DqCvFiMzCMTc7di8k1jprmB`, estado **READY**, commit `783641bff29b1c40401811623afe1a68e915e983`. Preview: https://noir-vault-oqpjbtlvr-cruzgalindocamiloandres574-8998.vercel.app/ Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/ .
 - Portada `/` respondió HTTP 200. `/api/catalog?type=short&page=1` respondió HTTP 200, devolvió 19 cortos y `hasMore=false`.
 - Los dos endpoints de detalle `/api/catalog?id=...` de **Cuando las recompensas fallan** y **Qué es el fuera de lugar** respondieron HTTP 200 y devolvieron sus páginas canónicas en `content_metadata.source_page_url`, junto con las pistas es-419.
 - Las ocho rutas de subtítulos enumeradas en la tabla de smoke test se volvieron a comprobar en este deployment nuevo: las ocho respondieron HTTP 200 y `text/vtt; charset=utf-8`, con los conteos y últimos cues indicados. Total actual: 8 rutas comprobadas en vivo de 16 pistas asociadas; 8 siguen pendientes, todas ligadas a adaptadores Wikimedia.
@@ -102,6 +102,16 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 - No hubo logs de runtime con nivel error, warning o fatal en los 30 minutos consultados para este deployment.
 - Límites: HTTP 200/WebVTT no demuestra sincronización real; no hubo reproducción física en Android. No se consultaron de nuevo los endpoints restantes que dependen de Wikimedia, para respetar los límites del proveedor.
 - No se promovió Producción, no se cambió DNS, Supabase Production ni Stripe Live; no se compraron servicios.
+## Revisión editorial y revalidación en Staging — 27 de diciembre de 2026
+
+- **CI #1646** (run 52124370597, commit `783641bff29b1c40401811623afe1a68e915e983`) terminó **SUCCESS**; pasaron build, TypeScript, lint y todas las suites, incluida la prueba nueva de 24 correcciones editoriales.
+- Vercel Staging deployment `dpl_ERYX7DqCvFiMzCMTc7di8k1jprmB` terminó **READY** con ese commit. Preview: https://noir-vault-oqpjbtlvr-cruzgalindocamiloandres574-8998.vercel.app/ .
+- La ruta `/api/subtitles/cuando-recompensas-fallan-es-419` respondió HTTP 200, `text/vtt; charset=utf-8`, idioma `es-419`, cobertura `complete-dialogue` y encabezado `x-subtitle-editorial-review: reviewed-orthography-and-transcription`.
+- El WebVTT final contiene 91 cues numerados; el último termina a `00:04:44.600` (284.6 s). Comparado con el deployment anterior, se conservaron exactamente los 91 identificadores y las 91 líneas de tiempo.
+- Se corrigieron 24 errores claros de ortografía, concordancia y transcripción. El crédito original de Janelle C. y la referencia a CC BY-SA 4.0 permanecen en la nota WebVTT; la adaptación se atribuye a NOIR VAULT y mantiene las condiciones share-alike.
+- La portada y el catálogo público de cortos respondieron HTTP 200; se devolvieron 19 cortos. El alias estable de rama también sirvió la pista editorial corregida.
+- No se encontraron logs Vercel de error, warning ni fatal en los 30 minutos consultados para este deployment. No se probó sincronización física en Android.
+- No se modificaron Producción, DNS, Supabase Production ni Stripe Live.
 ### Filtros públicos de idioma en el deployment READY — 27 de diciembre de 2026
 
 - `/api/catalog?type=short&audio=latin&page=1` respondió HTTP 200 con **11** fichas; `/api/catalog?type=short&audio=spanish&page=1` respondió HTTP 200 con **10** fichas.
