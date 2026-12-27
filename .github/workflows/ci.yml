@@ -60,6 +60,8 @@ jobs:
         run: npm run test:ehecatl-commons-mirror-streams
       - name: Test Historias de conocimiento libre direct streams
         run: npm run test:historias-conocimiento-libre-stream
+      - name: Test RAGCYT Dora Barrancos stream delivery (429 marked inconclusive)
+        run: npm run test:ragcyt-dora-stream
       - name: Check TypeScript and build
         run: npm run build
 
