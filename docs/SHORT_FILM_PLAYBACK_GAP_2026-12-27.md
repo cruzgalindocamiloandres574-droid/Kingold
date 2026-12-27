@@ -102,6 +102,12 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 - No hubo logs de runtime con nivel error, warning o fatal en los 30 minutos consultados para este deployment.
 - Límites: HTTP 200/WebVTT no demuestra sincronización real; no hubo reproducción física en Android. No se consultaron de nuevo los endpoints restantes que dependen de Wikimedia, para respetar los límites del proveedor.
 - No se promovió Producción, no se cambió DNS, Supabase Production ni Stripe Live; no se compraron servicios.
+### Filtros públicos de idioma en el deployment READY — 27 de diciembre de 2026
+
+- `/api/catalog?type=short&audio=latin&page=1` respondió HTTP 200 con **11** fichas; `/api/catalog?type=short&audio=spanish&page=1` respondió HTTP 200 con **10** fichas.
+- Dos cortos aparecen en ambos filtros (Cuando las recompensas fallan y Qué es el fuera de lugar); la unión cubre los **19** cortometrajes publicados/disponibles.
+- Los filtros representan metadatos de audio o pista de subtítulos. No certifican por sí mismos una escucha de toda la pista; `Wayuu – Sol, Sal, Sed` permanece con `pending_audio_sample_review` y el reproductor mantiene esa advertencia.
+- Los títulos anime (2) y series (3) también se devolvieron por sus secciones correctas con las pistas de subtítulos asociadas y el idioma original identificado en el título/ficha.
 ## Límites
 
 - No hubo reproducción física en Android durante esta revisión.
