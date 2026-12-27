@@ -15,13 +15,13 @@ Cinco fichas declaran idioma de audio regional latinoamericano:
 
 | Título | Idioma declarado | Pista de subtítulos |
 | --- | --- | --- |
-| Cuando las recompensas fallan | es-CO | No |
+| Cuando las recompensas fallan | es-CO | Sí: `/api/subtitles/cuando-recompensas-fallan-es-419` (es-419, opcional; endpoint aún sin smoke test en vivo) |
 | El Corredor Verde de Cali | es-CO | No; HTTP Range 206 en 1080p y 720p en CI #1636 (no es reproducción completa) |
 | Pasión Oriental | es-AR | No |
-| Qué es el fuera de lugar | es-CO | No |
+| Qué es el fuera de lugar | es-CO | Sí: `/api/subtitles/fuera-de-lugar-es-419` (es-419, opcional; endpoint aún sin smoke test en vivo) |
 | Qué es un algoritmo | es-CO | No |
 
-Ocho fichas tienen pista de subtítulos en español:
+Diez cortometrajes tienen una pista de subtítulos en español asociada en Staging:
 
 | Título | Pista | Lo que acredita la revisión de metadatos/código |
 | --- | --- | --- |
@@ -64,12 +64,19 @@ La existencia de un objeto `subtitle_tracks` o del código de una ruta solo acre
 5. Solo después de esas pruebas, actualizar estados de reproducción completa. No confundir HTTP Range 206 con decodificación, continuidad o subtítulos sincronizados.
 6. No ocultar ni eliminar automáticamente fichas por una falta de evidencia; separar «inconcluso» de «fallido» y mantener la revisión editorial de calidad y derechos.
 
+## Vinculación de subtítulos en Staging — 27 de diciembre de 2026
+
+- Se asociaron en `public.movies.subtitle_tracks` las rutas internas `/api/subtitles/cuando-recompensas-fallan-es-419` y `/api/subtitles/fuera-de-lugar-es-419` con sus fichas respectivas. Las dos pistas quedan con idioma `es-419`, `verified=true` por la revisión de metadatos/código e `isDefault=false`; el usuario puede activarlas desde los controles del reproductor.
+- La aplicación ya normaliza estas pistas como rutas same-origin (`lib/safe-subtitle-track.ts`) y el reproductor mantiene `selectedSubtitleIndex=-1` al abrir un título salvo que una pista esté marcada como predeterminada. No se activa ninguna automáticamente.
+- `Pasión Oriental` (es-AR) y `Qué es un algoritmo` (es-CO) siguen sin pista VTT asociada, pero tienen audio original declarado en español latinoamericano. No necesitan doblaje ni subtítulos para cumplir el criterio de idioma.
+- Esta modificación no cambia las URLs de vídeo, audio, licencias, derechos, idioma ni estado de publicación. Los cuatro siguen sin `playback_verification_status`; la entrega de vídeo permanece inconclusa por HTTP 429. Tampoco se confirmó el endpoint WebVTT en vivo ni la sincronización en Android.
+
 ## Límites
 
 - No hubo reproducción física en Android durante esta revisión.
 - El navegador de investigación no pudo abrir los endpoints API del preview; tampoco se dispone de conectividad de red desde el entorno de ejecución para probarlos directamente.
 - CI #1640/1641 hizo pruebas controladas de Blender Studio, Able Player, Archive.org y Wikimedia Commons. Las fuentes Wikimedia con 429 se clasificaron como inconclusas; CI #1641 eliminó los reintentos y omitió variantes del host limitado.
-- Se actualizaron solo claves de evidencia técnica en 8 fichas de cortos y 4 fichas adicionales (un corto y tres documentales). No se alteraron licencias, URLs, audio, subtítulos, idioma, publicación ni elegibilidad Premium.
+- Se actualizaron claves de evidencia técnica en 8 fichas de cortos y 4 fichas adicionales (un corto y tres documentales), y se asociaron dos pistas de subtítulos ya revisadas a fichas de Staging. No se alteraron licencias, URLs de vídeo/audio, idioma, publicación ni elegibilidad Premium.
 - No hubo reproducción física en Android ni verificación en vivo de sincronización de WebVTT.
 - No se modificó Producción, DNS, Stripe Live ni la facturación.
 
@@ -83,4 +90,6 @@ La existencia de un objeto `subtitle_tracks` o del código de una ruta solo acre
 - `app/api/subtitles/spring-es/route.ts`
 - `app/api/subtitles/sprite-fright-es/route.ts`
 - `app/api/subtitles/deadline-es/route.ts`
+- `app/api/subtitles/cuando-recompensas-fallan-es-419/route.ts`
+- `app/api/subtitles/fuera-de-lugar-es-419/route.ts`
 - `docs/STAGING_AUDIT_2026-12-27.md`
