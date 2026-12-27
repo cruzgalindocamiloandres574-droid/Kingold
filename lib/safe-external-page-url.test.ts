@@ -58,3 +58,41 @@ test("rejects local, intranet and IP-literal navigation destinations", () => {
     assert.equal(getSafeExternalPageUrl(value), undefined, value);
   }
 });
+
+
+test("prefers the canonical source page stored in catalogue metadata", () => {
+  assert.equal(
+    getCatalogSourcePageUrl(
+      "https://commons.wikimedia.org/wiki/File:Cuando_las_recompensas_fallan.webm",
+      "wikimedia_commons",
+    ),
+    "https://commons.wikimedia.org/wiki/File:Cuando_las_recompensas_fallan.webm",
+  );
+});
+
+test("falls back to a safe URL-shaped catalogue source when metadata has no URL", () => {
+  assert.equal(
+    getCatalogSourcePageUrl(
+      null,
+      "https://www.promofest.org/films/pasion-oriental",
+    ),
+    "https://www.promofest.org/films/pasion-oriental",
+  );
+});
+
+test("falls back when the metadata source page is unsafe", () => {
+  assert.equal(
+    getCatalogSourcePageUrl(
+      "javascript:alert(1)",
+      "https://commons.wikimedia.org/wiki/File:Example.webm",
+    ),
+    "https://commons.wikimedia.org/wiki/File:Example.webm",
+  );
+});
+
+test("does not return an unsafe metadata or catalogue source", () => {
+  assert.equal(
+    getCatalogSourcePageUrl("javascript:alert(1)", "wikimedia_commons"),
+    undefined,
+  );
+});
