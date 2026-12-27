@@ -28,3 +28,13 @@ export function getSafeExternalPageUrl(value: unknown): string | undefined {
     return undefined;
   }
 }
+
+
+/** Prefer the record's canonical source page, then fall back to a URL-shaped provider field. */
+export function getCatalogSourcePageUrl(
+  metadataSourcePage: unknown,
+  catalogSource: unknown,
+): string | undefined {
+  return getSafeExternalPageUrl(metadataSourcePage)
+    ?? getSafeExternalPageUrl(catalogSource);
+}
