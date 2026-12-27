@@ -69,7 +69,27 @@ La existencia de un objeto `subtitle_tracks` o del código de una ruta solo acre
 - Se asociaron en `public.movies.subtitle_tracks` las rutas internas `/api/subtitles/cuando-recompensas-fallan-es-419` y `/api/subtitles/fuera-de-lugar-es-419` con sus fichas respectivas. Las dos pistas quedan con idioma `es-419`, `verified=true` por la revisión de metadatos/código e `isDefault=false`; el usuario puede activarlas desde los controles del reproductor.
 - La aplicación ya normaliza estas pistas como rutas same-origin (`lib/safe-subtitle-track.ts`) y el reproductor mantiene `selectedSubtitleIndex=-1` al abrir un título salvo que una pista esté marcada como predeterminada. No se activa ninguna automáticamente.
 - `Pasión Oriental` (es-AR) y `Qué es un algoritmo` (es-CO) siguen sin pista VTT asociada, pero tienen audio original declarado en español latinoamericano. No necesitan doblaje ni subtítulos para cumplir el criterio de idioma.
-- Esta modificación no cambia las URLs de vídeo, audio, licencias, derechos, idioma ni estado de publicación. Los cuatro siguen sin `playback_verification_status`; la entrega de vídeo permanece inconclusa por HTTP 429. Tampoco se confirmó el endpoint WebVTT en vivo ni la sincronización en Android.
+- Esta modificación no cambia las URLs de vídeo, audio, licencias, derechos, idioma ni estado de publicación. Los cuatro siguen sin `playback_verification_status`; la entrega de vídeo permanece inconclusa por HTTP 429. Las dos rutas WebVTT asociadas ya respondieron HTTP 200 en Preview; la sincronización en Android sigue pendiente.
+
+## Smoke test de subtítulos en Preview — 27 de diciembre de 2026
+
+Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvieron **HTTP 200** y `Content-Type: text/vtt; charset=utf-8`. Los conteos y tiempos finales proceden del cuerpo WebVTT:
+
+| Título | Ruta | Idioma | Cues | Último cue | Indicador de cobertura |
+| --- | --- | --- | ---: | --- | --- |
+| Cuando las recompensas fallan | `/api/subtitles/cuando-recompensas-fallan-es-419` | es-419 | 91 | 00:04:44.600 | `complete-dialogue` |
+| Qué es el fuera de lugar | `/api/subtitles/fuera-de-lugar-es-419` | es-419 | 111 | 00:03:52.160 | `complete` |
+| THE DEADLINE | `/api/subtitles/deadline-es` | es | 18 | 00:00:54.853 | `complete-dialogue-and-audio-cues` |
+| MOREVNA: EPISODIO 3 — UNDERGROUND | `/api/subtitles/morevna-ep3-es` | Español | 59 | 00:09:36.040 | `complete` |
+| MOREVNA: EPISODIO 4 — DEATH(LESS) | `/api/subtitles/morevna-ep4-es` | Español | 61 | 00:10:11.720 | `complete` |
+| PEPPER & CARROT — EPISODIO 3 | `/api/subtitles/pepper-carrot-ep3` | es-419 | 20 | 00:02:22.952 | `complete` |
+| PEPPER & CARROT — EPISODIO 4 | `/api/subtitles/pepper-carrot-ep4` | es-419 | 22 | 00:02:38.780 | `complete` |
+| PEPPER & CARROT — EPISODIO 6 | `/api/subtitles/pepper-carrot-ep6` | Español | 98 | 00:06:36.420 | `complete` |
+
+- `/api/catalog?type=short&page=1` respondió HTTP 200 y devolvió 19 cortos; las pistas nuevas de Cuando las recompensas fallan y Qué es el fuera de lugar aparecen asociadas a sus fichas con `verified=true` y `isDefault=false`. La página 2 respondió HTTP 200 sin registros adicionales.
+- La prueba confirma entrega del WebVTT y su estructura declarada; no valida sincronización visual/audio durante reproducción continua.
+- Hay 16 pistas asociadas en el catálogo; 8 rutas han tenido este smoke test en vivo y 8 siguen pendientes (7 adaptadores Blender/Commons y el adaptador del documental de Bogotá). No se reintentó Wikimedia durante esta comprobación.
+- No se ha realizado reproducción física sostenida ni prueba de sincronización en Android.
 
 ## Límites
 
