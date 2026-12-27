@@ -6,16 +6,23 @@ Entorno auditado: Supabase `noir-vault-staging` (`pyytoowwcmedwepwksqp`) y rama 
 
 - GitHub Actions **NOIR VAULT CI #1640** (run 52119393570) terminó **SUCCESS**. Build, TypeScript, lint y suites automatizadas pasaron; la prueba dedicada de Blender Studio/Able Player registró 8/8 rangos HTTP 206 con Content-Type video/mp4.
 - GitHub Actions **NOIR VAULT CI #1641** (run 52120006876) terminó **SUCCESS**. La compilación, TypeScript, lint y todas las suites pasaron después de eliminar reintentos automáticos de los sondeos de Ehécatl y de Historias de conocimiento libre.
+- GitHub Actions **NOIR VAULT CI #1645** (run 52122389494) terminó **SUCCESS**. Validó el helper de selección de página fuente canónica, sus cuatro casos nuevos, TypeScript, compilación y todas las suites.
 - Los logs de CI #1641 verifican además HTTP 206 para Historias de conocimiento libre 1080p/480p y para tres MP4 principales de Archive.org (Buscando lugar, Nuestras maestras y Tragedia dorada). Los espejos Commons que respondieron 429 quedaron inconclusos y se omitieron sin reintentos.
 - Ejecuciones: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52119393570 y https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52120006876
 
 - GitHub Actions **NOIR VAULT CI #1636** (run 52050058587) terminó **SUCCESS**. Pasaron build/Next.js, TypeScript, lint y las suites automatizadas.
 - La prueba de stream de Dora Barrancos recibió HTTP 429 en el primer intento 1080p; se detuvo antes de consultar el 720p para respetar Wikimedia. Resultado: 0 variantes verificadas, 1 inconclusa y 1 no consultada.
 - La prueba de `Historias de conocimiento libre` también recibió HTTP 429 en 1080p y 480p. Se clasificó como inconclusa, no como fallo de los archivos.
-- El deployment de Staging que sirve la aplicación continúa READY en `dpl_2KZf5cc7Qcv3zjihRUk4VQoexFoa`, commit de aplicación `f55bc93af759a996ad55405369b9be745ad92e95`. Los cambios recientes de scripts y documentación no alteran el runtime; la vinculación de las dos pistas se hizo en datos de Supabase Staging y no requiere un nuevo despliegue de aplicación.
+- El deployment activo de Staging es **READY** en `dpl_EoymYfRpFmyCqLHN445G9GPsK135`, commit `e25b76edf672eb1781c051446cdca014cd8c6b8d`. URL: https://noir-vault-8lm26btrx-cruzgalindocamiloandres574-8998.vercel.app/ . Es un deployment solo de `staging/noir-vault`; Producción no fue promovida.
 
 Ejecución CI: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52050058587
 
+## Smoke test del deployment READY — 27 de diciembre de 2026
+
+- Portada HTTP 200; catálogo público de cortos HTTP 200 con 19 registros y sin página adicional.
+- Ocho rutas WebVTT respondieron HTTP 200 y `text/vtt; charset=utf-8` en el deployment `dpl_EoymYfRpFmyCqLHN445G9GPsK135`. Incluyen Cuando las recompensas fallan (91 cues), Qué es el fuera de lugar (111), THE DEADLINE (18), Morevna 3 (59), Morevna 4 (61), Pepper & Carrot 3 (20), 4 (22) y 6 (98).
+- Los dos endpoints de detalle de los cortos devuelven `content_metadata.source_page_url` correcto. El helper de interfaz ahora prioriza esa página canónica y valida el enlace con HTTPS, usando el campo `catalog_source` como respaldo.
+- No se encontraron logs Vercel de error, warning ni fatal en los 30 minutos consultados. El smoke test no sustituye la reproducción completa o sincronización en dispositivo físico.
 ## Salud Supabase
 
 - Los checks de salud no reportaron alertas de salud.
