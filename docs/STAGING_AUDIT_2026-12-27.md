@@ -8,13 +8,14 @@ Entorno auditado: Supabase `noir-vault-staging` (`pyytoowwcmedwepwksqp`) y rama 
 - GitHub Actions **NOIR VAULT CI #1641** (run 52120006876) terminó **SUCCESS**. La compilación, TypeScript, lint y todas las suites pasaron después de eliminar reintentos automáticos de los sondeos de Ehécatl y de Historias de conocimiento libre.
 - GitHub Actions **NOIR VAULT CI #1645** (run 52122389494) terminó **SUCCESS**. Validó el helper de selección de página fuente canónica, sus cuatro casos nuevos, TypeScript, compilación y todas las suites.
 - GitHub Actions **NOIR VAULT CI #1646** (run 52124370597) terminó **SUCCESS**. Añadió y validó 24 correcciones editoriales en los subtítulos es-419 de Cuando las recompensas fallan, manteniendo IDs, tiempos, atribución y licencia.
+- GitHub Actions **NOIR VAULT CI #1648** (run 52125201144) terminó **SUCCESS**. Extendió el corrector editorial a Qué es el fuera de lugar con 4 cambios de redacción, preservando los 111 IDs y tiempos; pasó compilación, TypeScript, lint y todas las suites.
 - Los logs de CI #1641 verifican además HTTP 206 para Historias de conocimiento libre 1080p/480p y para tres MP4 principales de Archive.org (Buscando lugar, Nuestras maestras y Tragedia dorada). Los espejos Commons que respondieron 429 quedaron inconclusos y se omitieron sin reintentos.
 - Ejecuciones: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52119393570 y https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52120006876
 
 - GitHub Actions **NOIR VAULT CI #1636** (run 52050058587) terminó **SUCCESS**. Pasaron build/Next.js, TypeScript, lint y las suites automatizadas.
 - La prueba de stream de Dora Barrancos recibió HTTP 429 en el primer intento 1080p; se detuvo antes de consultar el 720p para respetar Wikimedia. Resultado: 0 variantes verificadas, 1 inconclusa y 1 no consultada.
 - La prueba de `Historias de conocimiento libre` también recibió HTTP 429 en 1080p y 480p. Se clasificó como inconclusa, no como fallo de los archivos.
-- El deployment activo de Staging es **READY** en `dpl_ERYX7DqCvFiMzCMTc7di8k1jprmB`, commit `783641bff29b1c40401811623afe1a68e915e983`. URL: https://noir-vault-oqpjbtlvr-cruzgalindocamiloandres574-8998.vercel.app/ Es un deployment solo de `staging/noir-vault`; Producción no fue promovida.
+- El deployment activo de Staging es **READY** en `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ`, commit `322f450f93d4bd7ee2edd76b5c5e5d90e6af6956`. URL: https://noir-vault-9ibvched9-cruzgalindocamiloandres574-8998.vercel.app/ Es un deployment solo de `staging/noir-vault`; Producción no fue promovida.
 
 Ejecución CI: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52050058587
 
@@ -27,6 +28,13 @@ Ejecución CI: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actio
 - En el deployment actual, `cuando-recompensas-fallan-es-419` devuelve 91 cues, último cue 284.6 s, `complete-dialogue` y el encabezado de revisión editorial; los 91 IDs y tiempos coinciden exactamente con la versión anterior. CI #1646 verifica las 24 sustituciones y falla de forma cerrada si cambia el texto de origen.
 - Filtros públicos en el deployment READY: `type=short&audio=latin` devolvió 11 fichas y `type=short&audio=spanish` devolvió 10; dos fichas aparecen en ambos, cubriendo la unión de 19 cortos. Esta consulta no reemplaza la revisión auditiva individual. `Wayuu – Sol, Sal, Sed` mantiene `pending_audio_sample_review`.
 - El alias estable de rama también respondió HTTP 200 para la portada y ambos filtros de idioma.
+## Revisión editorial doble y smoke test del deployment actual — 27 de diciembre de 2026
+
+- Portada HTTP 200 y catálogo de cortos HTTP 200 con 19 fichas.
+- `/api/subtitles/cuando-recompensas-fallan-es-419`: HTTP 200, es-419, 91 cues, último 00:04:44.600, revisión editorial declarada. Se aplicaron 24 correcciones; los 91 IDs y tiempos coinciden exactamente con el deployment previo.
+- `/api/subtitles/fuera-de-lugar-es-419`: HTTP 200, es-419, 111 cues, último 00:03:52.160, revisión editorial declarada. Se aplicaron cuatro correcciones; los 111 IDs y tiempos coinciden exactamente con el deployment previo.
+- Ambos endpoints se validaron también por el alias estable de rama; las respuestas conservan `text/vtt; charset=utf-8`, atribución, referencia CC BY-SA 4.0 y encabezado `x-subtitle-editorial-review`.
+- No hubo logs Vercel de error, warning o fatal en los 30 minutos consultados del deployment actual. No se ha comprobado la sincronización en un Android físico.
 ## Salud Supabase
 
 - Los checks de salud no reportaron alertas de salud.
