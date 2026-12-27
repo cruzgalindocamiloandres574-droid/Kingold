@@ -884,7 +884,9 @@ INSERT INTO public.movies (
 -- does not mask the rights-policy assertions below.
 UPDATE public.movies
 SET has_latin_spanish = true,
-    audio_languages = ARRAY['es-419']::text[]
+    audio_languages = ARRAY['es-419']::text[],
+    content_metadata = COALESCE(content_metadata, '{}'::jsonb)
+      || '{"language_verification_status":"verified_original_audio"}'::jsonb
 WHERE title LIKE 'CI RIGHTS %';
 
 INSERT INTO public.subscriptions (
