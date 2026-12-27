@@ -8,6 +8,7 @@
 - Las ocho rutas WebVTT comprobadas dieron HTTP 200, `text/vtt; charset=utf-8` y los conteos de cues revisados. Quedan ocho de las 16 rutas sin prueba en vivo; siete adaptadores dependen de Wikimedia y no se reintentaron por los límites 429.
 - El reproductor ahora obtiene primero la página canónica HTTPS de `content_metadata.source_page_url`; `catalog_source` queda como fallback validado. La corrección se aplica a las 15 fichas que tenían fuente canónica pero un identificador de proveedor en el otro campo.
 - No hay logs de error, warning o fatal de Vercel en los 30 minutos consultados. No hubo reproducción física Android ni sincronización continua demostrada.
+- Los filtros públicos de idioma devolvieron 11 cortos en `audio=latin` y 10 en `audio=spanish`, con dos títulos en ambos grupos; la unión cubre los 19 cortos. `Wayuu – Sol, Sal, Sed` conserva la revisión auditiva pendiente, por lo que el filtro no debe confundirse con una escucha humana de cada pista.
 - Solo se desplegó `staging/noir-vault`; Producción, DNS, Supabase Production y Stripe Live no se modificaron ni promovieron.
 ## Subtítulos latinoamericanos conectados en dos cortos — 27 de diciembre de 2026
 
