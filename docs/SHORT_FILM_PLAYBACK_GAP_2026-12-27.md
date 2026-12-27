@@ -94,7 +94,7 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 
 ## Deployment de Staging y smoke test posterior — 27 de diciembre de 2026
 
-- **Vercel Staging actual:** deployment `dpl_ERYX7DqCvFiMzCMTc7di8k1jprmB`, estado **READY**, commit `783641bff29b1c40401811623afe1a68e915e983`. Preview: https://noir-vault-oqpjbtlvr-cruzgalindocamiloandres574-8998.vercel.app/ Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/ .
+- **Vercel Staging actual:** deployment `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ`, estado **READY**, commit `322f450f93d4bd7ee2edd76b5c5e5d90e6af6956`. Preview: https://noir-vault-9ibvched9-cruzgalindocamiloandres574-8998.vercel.app/ Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/
 - Portada `/` respondió HTTP 200. `/api/catalog?type=short&page=1` respondió HTTP 200, devolvió 19 cortos y `hasMore=false`.
 - Los dos endpoints de detalle `/api/catalog?id=...` de **Cuando las recompensas fallan** y **Qué es el fuera de lugar** respondieron HTTP 200 y devolvieron sus páginas canónicas en `content_metadata.source_page_url`, junto con las pistas es-419.
 - Las ocho rutas de subtítulos enumeradas en la tabla de smoke test se volvieron a comprobar en este deployment nuevo: las ocho respondieron HTTP 200 y `text/vtt; charset=utf-8`, con los conteos y últimos cues indicados. Total actual: 8 rutas comprobadas en vivo de 16 pistas asociadas; 8 siguen pendientes, todas ligadas a adaptadores Wikimedia.
@@ -107,9 +107,13 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 - **CI #1646** (run 52124370597, commit `783641bff29b1c40401811623afe1a68e915e983`) terminó **SUCCESS**; pasaron build, TypeScript, lint y todas las suites, incluida la prueba nueva de 24 correcciones editoriales.
 - Vercel Staging deployment `dpl_ERYX7DqCvFiMzCMTc7di8k1jprmB` terminó **READY** con ese commit. Preview: https://noir-vault-oqpjbtlvr-cruzgalindocamiloandres574-8998.vercel.app/ .
 - La ruta `/api/subtitles/cuando-recompensas-fallan-es-419` respondió HTTP 200, `text/vtt; charset=utf-8`, idioma `es-419`, cobertura `complete-dialogue` y encabezado `x-subtitle-editorial-review: reviewed-orthography-and-transcription`.
-- El WebVTT final contiene 91 cues numerados; el último termina a `00:04:44.600` (284.6 s). Comparado con el deployment anterior, se conservaron exactamente los 91 identificadores y las 91 líneas de tiempo.
+- El WebVTT de **Cuando las recompensas fallan** contiene 91 cues; el último termina a `00:04:44.600` (284.6 s). Comparado con el deployment anterior, se conservaron exactamente los 91 identificadores y las 91 líneas de tiempo.
 - Se corrigieron 24 errores claros de ortografía, concordancia y transcripción. El crédito original de Janelle C. y la referencia a CC BY-SA 4.0 permanecen en la nota WebVTT; la adaptación se atribuye a NOIR VAULT y mantiene las condiciones share-alike.
-- La portada y el catálogo público de cortos respondieron HTTP 200; se devolvieron 19 cortos. El alias estable de rama también sirvió la pista editorial corregida.
+- **Qué es el fuera de lugar** también recibió 4 correcciones editoriales de gramática y redacción regional. Su WebVTT conserva 111 cues, IDs y tiempos; el último termina a `00:03:52.160` (232.16 s).
+- La portada y el catálogo público de cortos respondieron HTTP 200; se devolvieron 19 cortos. El alias estable de rama también sirvió las pistas editoriales corregidas.
+- La segunda pista `/api/subtitles/fuera-de-lugar-es-419` también devuelve HTTP 200, 111 cues y `x-subtitle-editorial-review: reviewed-orthography-and-transcription`. Sus correcciones son: «sigamos la norma al pie de la letra», «¿Y eso qué quiere decir?», «Desde 2005, los rebotes no reinician la jugada» y «¿Dónde estaba el atacante cuando salió el pase?».
+- La comparación entre la versión anterior y la nueva confirma que los 111 IDs y los 111 tiempos no cambiaron. La atribución de colaboradores originales, la licencia CC BY-SA 4.0 y la indicación de adaptación por NOIR VAULT se mantienen.
+- Los dos endpoints corregidos fueron comprobados también a través del alias estable de Staging; ambos devuelven HTTP 200, la marca editorial y sus cue counts/timestamps.
 - No se encontraron logs Vercel de error, warning ni fatal en los 30 minutos consultados para este deployment. No se probó sincronización física en Android.
 - No se modificaron Producción, DNS, Supabase Production ni Stripe Live.
 ### Filtros públicos de idioma en el deployment READY — 27 de diciembre de 2026
