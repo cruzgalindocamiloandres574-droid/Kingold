@@ -15,12 +15,20 @@ const spanishSubtitles = [{
   verified: true,
 }];
 
-test("player keeps explicit default subtitles and does not replace verified Latin audio", () => {
+test("player defaults only to complete verified Spanish tracks", () => {
   assert.equal(getInitialSpanishSubtitleIndex({
     hasLatinSpanish: false,
     subtitleTracks: [
-      { label: "Español", language: "es-419", src: "/api/subtitles/latin", verified: true },
-      { label: "English", language: "en", src: "/api/subtitles/english", verified: true, isDefault: true },
+      { label: "Español", language: "es-419", src: "/api/subtitles/latin-default", verified: true, isDefault: true },
+      { label: "English", language: "en", src: "/api/subtitles/english", verified: true },
+    ],
+  }), 0);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: false,
+    audioLanguages: ["en"],
+    subtitleTracks: [
+      { label: "English", language: "en", src: "/api/subtitles/english-default", verified: true, isDefault: true },
+      { label: "Español", language: "es-419", src: "/api/subtitles/spanish", verified: true },
     ],
   }), 1);
   assert.equal(getInitialSpanishSubtitleIndex({
