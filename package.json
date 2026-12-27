@@ -54,7 +54,8 @@
     "test:ehecatl-commons-mirror-streams": "node scripts/test-ehecatl-commons-mirror-streams.mjs",
     "test:historias-conocimiento-libre-stream": "node scripts/test-historias-conocimiento-libre-stream.mjs",
     "test:ragcyt-dora-stream": "node scripts/test-ragcyt-dora-stream.mjs",
-    "test:spanish-latin-shorts-streams": "node scripts/test-spanish-latin-shorts-streams.mjs"
+    "test:spanish-latin-shorts-streams": "node scripts/test-spanish-latin-shorts-streams.mjs",
+    "test:blender-open-shorts": "node scripts/test-blender-open-shorts.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

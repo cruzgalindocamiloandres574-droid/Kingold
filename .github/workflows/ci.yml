@@ -62,6 +62,8 @@ jobs:
         run: npm run test:historias-conocimiento-libre-stream
       - name: Test RAGCYT Dora Barrancos stream delivery (429 marked inconclusive)
         run: npm run test:ragcyt-dora-stream
+      - name: Test Blender Studio and open-caption short streams (provider limits marked inconclusive)
+        run: npm run test:blender-open-shorts
       - name: Check TypeScript and build
         run: npm run build
 
