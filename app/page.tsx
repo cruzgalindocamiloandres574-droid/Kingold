@@ -6,7 +6,7 @@ import { SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { createBrowserClient } from "@supabase/ssr";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, normalizeSafeAudioLanguages, normalizeSafeAudioTracks, hasProviderDeclaredLatinSpanish } from "@/lib/safe-media-url";
-import { getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
+import { getInitialSpanishSubtitleIndex, getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasLatinSpanishAudio } from "@/lib/catalog-language-coverage";
 import { selectFeaturedFilmByLanguageAndQuality } from "@/lib/featured-film-selection";
 import { normalizeSafeAudioChapters } from "@/lib/safe-audio-chapters";
 import { getLicenseUrl } from "@/lib/license-url";
@@ -26,7 +26,7 @@ type Film = {
   audioChapters?: AudioChapter[];
   creator: string; license: string; credit: string; sourcePageUrl?: string;
   audioTracks?: { label: string; language: string; url: string; verified?: boolean }[];
-  subtitleTracks?: { label: string; language: string; src: string; isDefault?: boolean }[];
+  subtitleTracks?: { label: string; language: string; src: string; isDefault?: boolean; verified?: boolean }[];
   audioLanguages?: string[];
   hasLatinSpanish?: boolean;
   languageVerificationStatus?: string;
@@ -264,7 +264,12 @@ export default function Home() {
     setEmbedFallbackActive(false);
     setSelectedAudioIndex(initialTrackIndex);
     setActiveAudioChapterIndex(0);
-    setSelectedSubtitleIndex(film.subtitleTracks?.findIndex((track) => track.isDefault) ?? -1);
+    setSelectedSubtitleIndex(getInitialSpanishSubtitleIndex({
+      hasLatinSpanish: film.hasLatinSpanish,
+      audioLanguages: film.audioLanguages,
+      audioTracks: film.audioTracks,
+      subtitleTracks: film.subtitleTracks,
+    }));
     setResumeAt(0);
     completedProgressMoviesRef.current.delete(film.id);
     lastProgressRef.current = { movieId: film.id, seconds: 0, trackIndex: initialTrackIndex };
