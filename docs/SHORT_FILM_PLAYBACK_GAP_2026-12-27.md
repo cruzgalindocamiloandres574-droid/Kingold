@@ -87,7 +87,7 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 | PEPPER & CARROT — EPISODIO 6 | `/api/subtitles/pepper-carrot-ep6` | Español | 98 | 00:06:36.420 | `complete` |
 
 - `/api/catalog?type=short&page=1` respondió HTTP 200 y devolvió 19 cortos; las pistas nuevas de Cuando las recompensas fallan y Qué es el fuera de lugar aparecen asociadas a sus fichas con `verified=true` y `isDefault=false`. La página 2 respondió HTTP 200 sin registros adicionales.
-- Las ocho rutas se revalidaron en el deployment READY `dpl_EoymYfRpFmyCqLHN445G9GPsK135` (commit `e25b76e`); la portada y el catálogo también dieron HTTP 200. Los dos endpoints de detalle devolvieron las páginas canónicas seguras de las fichas.
+- Las ocho rutas se revalidaron en el deployment READY actual `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ` (commit `322f450`); la portada y el catálogo también dieron HTTP 200. Los dos endpoints de detalle devolvieron las páginas canónicas seguras de las fichas.
 - La prueba confirma entrega del WebVTT y su estructura declarada; no valida sincronización visual/audio durante reproducción continua.
 - Hay 16 pistas asociadas en el catálogo; 8 rutas han tenido este smoke test en vivo y 8 siguen pendientes (7 adaptadores Blender/Commons y el adaptador del documental de Bogotá). No se reintentó Wikimedia durante esta comprobación.
 - No se ha realizado reproducción física sostenida ni prueba de sincronización en Android.
@@ -111,6 +111,7 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 - Se corrigieron 24 errores claros de ortografía, concordancia y transcripción. El crédito original de Janelle C. y la referencia a CC BY-SA 4.0 permanecen en la nota WebVTT; la adaptación se atribuye a NOIR VAULT y mantiene las condiciones share-alike.
 - **Qué es el fuera de lugar** también recibió 4 correcciones editoriales de gramática y redacción regional. Su WebVTT conserva 111 cues, IDs y tiempos; el último termina a `00:03:52.160` (232.16 s).
 - La portada y el catálogo público de cortos respondieron HTTP 200; se devolvieron 19 cortos. El alias estable de rama también sirvió las pistas editoriales corregidas.
+- En el deployment actual `dpl_2Pp9mgqVwaStDgq6ueRMRSJ67xNJ` se revalidaron las ocho rutas asociadas: Cuando las recompensas fallan (91 cues), Qué es el fuera de lugar (111), THE DEADLINE (18), Morevna episodios 3 y 4 (59 y 61), Pepper & Carrot episodios 3, 4 y 6 (20, 22 y 98). Todas respondieron HTTP 200 y `text/vtt; charset=utf-8`.
 - La segunda pista `/api/subtitles/fuera-de-lugar-es-419` también devuelve HTTP 200, 111 cues y `x-subtitle-editorial-review: reviewed-orthography-and-transcription`. Sus correcciones son: «sigamos la norma al pie de la letra», «¿Y eso qué quiere decir?», «Desde 2005, los rebotes no reinician la jugada» y «¿Dónde estaba el atacante cuando salió el pase?».
 - La comparación entre la versión anterior y la nueva confirma que los 111 IDs y los 111 tiempos no cambiaron. La atribución de colaboradores originales, la licencia CC BY-SA 4.0 y la indicación de adaptación por NOIR VAULT se mantienen.
 - Los dos endpoints corregidos fueron comprobados también a través del alias estable de Staging; ambos devuelven HTTP 200, la marca editorial y sus cue counts/timestamps.
