@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
+import { getInitialSpanishSubtitleIndex, getPlayerAudioLanguageNote, getSpanishSubtitleDisplayLabel, hasRequiredLanguageCoverage } from "./catalog-language-coverage.ts";
 
 const verifiedAudio = [{
   label: "Español latino",
@@ -14,6 +14,40 @@ const spanishSubtitles = [{
   src: "/api/subtitles/title-123",
   verified: true,
 }];
+
+test("player keeps explicit default subtitles and does not replace verified Latin audio", () => {
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: false,
+    subtitleTracks: [
+      { label: "Español", language: "es-419", src: "/api/subtitles/latin", verified: true },
+      { label: "English", language: "en", src: "/api/subtitles/english", verified: true, isDefault: true },
+    ],
+  }), 1);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: true,
+    audioLanguages: ["es-419"],
+    audioTracks: verifiedAudio,
+    subtitleTracks: [{ label: "Español", language: "es-419", src: "/api/subtitles/latin", verified: true }],
+  }), -1);
+});
+
+test("player automatically selects only verified complete Spanish subtitles when Latin audio is unavailable", () => {
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: false,
+    audioLanguages: ["en"],
+    subtitleTracks: [
+      { label: "Español (parcial)", language: "es-419", src: "/api/subtitles/partial", verified: true },
+      { label: "Español", language: "es", src: "/api/subtitles/unverified" },
+      { label: "Español latinoamericano", language: "es-419", src: "/api/subtitles/complete", verified: true },
+    ],
+  }), 2);
+  assert.equal(getInitialSpanishSubtitleIndex({
+    hasLatinSpanish: false,
+    audioLanguages: ["es-ES"],
+    subtitleTracks: [{ label: "Español latinoamericano", language: "es-419", src: "/api/subtitles/es-419", verified: true }],
+  }), 0);
+  assert.equal(getInitialSpanishSubtitleIndex({ hasLatinSpanish: false, audioLanguages: ["en"], subtitleTracks: [] }), -1);
+});
 
 test("audiovisual content accepts explicitly verified Latin Spanish audio", () => {
   assert.equal(hasRequiredLanguageCoverage({
