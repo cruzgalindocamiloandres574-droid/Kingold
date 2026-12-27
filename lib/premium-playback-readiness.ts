@@ -51,6 +51,7 @@ function hasUnresolvedRightsReview(metadata: Record<string, unknown> | null): bo
  */
 export function hasSafePremiumPlayback(candidate: PremiumMediaCandidate): boolean {
   const metadata = getMetadata(candidate);
+  if (!metadata) return false;
   if (!hasVerifiedCommercialRights(metadata) || hasUnresolvedRightsReview(metadata)) return false;
 
   if (
