@@ -94,7 +94,7 @@ false_response="$(curl --silent --show-error --fail \
   --data-urlencode "order=id")"
 assert_ids "$false_response" "2,3,4,5,6,8,10,11,12,14,15,17,19,20,21,22,23" "False computed-field filter"
 
-audio_language_response="$(curl --silent --show-error --fail \
+audio_audio_language_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
   --data-urlencode "select=id" \
   --data-urlencode "has_verified_latin_spanish_audio=eq.true" \
@@ -106,14 +106,14 @@ language_response="$(curl --silent --show-error --fail \
   --data-urlencode "select=id" \
   --data-urlencode "has_catalog_language_coverage=eq.true" \
   --data-urlencode "order=id")"
-assert_ids "$language_response" "12,13,14,15,18,20" "Latino audio or Spanish subtitle computed filter"
+assert_ids "$language_response" "12,13,14,15,18,20,25" "Latino audio or Spanish subtitle computed filter"
 
 language_or_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \
   --data-urlencode "select=id" \
   --data-urlencode "or=(has_catalog_language_coverage.eq.true,id.eq.16)" \
   --data-urlencode "order=id")"
-assert_ids "$language_or_response" "12,13,14,15,16,18,20" "Language coverage computed-field filter inside OR"
+assert_ids "$language_or_response" "12,13,14,15,16,18,20,25" "Language coverage computed-field filter inside OR"
 
 subtitle_response="$(curl --silent --show-error --fail \
   --get "$base_url/movies" \

@@ -105,7 +105,7 @@ BEGIN
   END IF;
 
   IF (SELECT count(*) FROM public.movies AS movie WHERE public.has_catalog_language_coverage(movie)) <> 7 THEN
-    RAISE EXCEPTION 'Expected 6 records with required language coverage';
+    RAISE EXCEPTION 'Expected 7 records with required language coverage';
   END IF;
 
   IF (SELECT public.has_catalog_language_coverage(movie) FROM public.movies AS movie WHERE movie.id = 12) IS DISTINCT FROM true THEN
