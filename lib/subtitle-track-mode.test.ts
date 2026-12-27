@@ -3,7 +3,7 @@ import test from "node:test";
 import { syncSubtitleTrackModes } from "./subtitle-track-mode.ts";
 
 function createTracks(count: number) {
-  return Array.from({ length: count }, () => ({ mode: "disabled" as const | "showing" }));
+  return Array.from({ length: count }, () => ({ mode: "disabled" as "disabled" | "showing" }));
 }
 
 test("selecting a subtitle enables only the selected browser text track", () => {
