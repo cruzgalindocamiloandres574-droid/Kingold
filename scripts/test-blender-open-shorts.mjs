@@ -185,16 +185,6 @@ for (let index = 0; index < assets.length; index += 1) {
   if (index < assets.length - 1) await sleep(PROVIDER_DELAY_MS);
 }
 
-summary.skippedAfterProviderLimit = assets.filter((asset) =>
-  stoppedHosts.has(asset.expectedHost)
-).length - summary.attempted + assets.filter((asset) =>
-  stoppedHosts.has(asset.expectedHost)
-).length - assets.filter((asset, index) => {
-  // Count only entries skipped after the first inconclusive request per host.
-  return stoppedHosts.has(asset.expectedHost)
-    && assets.findIndex((candidate) => candidate.expectedHost === asset.expectedHost) < index;
-}).length;
-
 console.log(JSON.stringify({
   summary: "Blender Studio and Able Player short-stream range audit complete",
   ...summary,
