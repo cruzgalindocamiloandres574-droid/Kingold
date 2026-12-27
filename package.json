@@ -56,7 +56,8 @@
     "test:historias-conocimiento-libre-stream": "node scripts/test-historias-conocimiento-libre-stream.mjs",
     "test:ragcyt-dora-stream": "node scripts/test-ragcyt-dora-stream.mjs",
     "test:spanish-latin-shorts-streams": "node scripts/test-spanish-latin-shorts-streams.mjs",
-    "test:blender-open-shorts": "node scripts/test-blender-open-shorts.mjs"
+    "test:blender-open-shorts": "node scripts/test-blender-open-shorts.mjs",
+    "test:subtitle-track-mode": "node --experimental-strip-types --test lib/subtitle-track-mode.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
