@@ -5,7 +5,7 @@ Alcance: fichas de `public.movies` con `content_type='short'`, `status='availabl
 
 ## Resultado
 
-Se encontraron **13 cortometrajes** sin `playback_verification_status` guardado en su propia ficha. No se clasifican como fallidos. Además, los logs de CI #1636 contienen una comprobación HTTP Range exitosa para El Corredor Verde de Cali (1080p y 720p); la ficha todavía no conserva esa evidencia. El sondeo separado de `Cuando las recompensas fallan` recibió HTTP 429 y quedó inconcluso; el script se detuvo y omitió los nueve sondeos restantes. Las fichas mantienen licencia abierta verificada en el campo de revisión de derechos; esta auditoría no vuelve a certificar los derechos ni el audio.
+Se encontraron **12 cortometrajes** sin `playback_verification_status` guardado en su propia ficha. No se clasifican como fallidos. **El Corredor Verde de Cali** ya no forma parte de ese grupo: tras revisar los logs originales de CI #1636, su ficha de Staging conserva `verified_http_range_video_webm` para las variantes 1080p y 720p, con una nota que aclara que HTTP Range no equivale a reproducción completa. El sondeo separado de `Cuando las recompensas fallan` recibió HTTP 429 y quedó inconcluso; el script se detuvo y omitió los nueve sondeos restantes. Las fichas mantienen licencia abierta verificada en el campo de revisión de derechos; esta auditoría no vuelve a certificar los derechos ni el audio.
 
 ### Cobertura de idioma
 

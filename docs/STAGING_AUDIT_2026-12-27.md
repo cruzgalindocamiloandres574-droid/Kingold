@@ -31,9 +31,9 @@ Consulta directa de `public.movies`, solo fichas audiovisuales `published=true` 
 ### Evidencia de reproducción por ficha
 
 - 11 fichas tienen evidencia guardada de prueba en Chromium móvil simulado.
-- 7 tienen evidencia de entrega HTTP Range y/o inspección de metadata del archivo.
+- 8 tienen evidencia de entrega HTTP Range y/o inspección de metadata del archivo, incluida la verificación 1080p/720p de El Corredor Verde de Cali registrada en Staging como `verified_http_range_video_webm`.
 - 1 tiene evidencia de que el endpoint de embed responde HTTP 200.
-- 13 no tienen una prueba individual guardada en el campo `playback_verification_status`.
+- 12 no tienen una prueba individual guardada en el campo `playback_verification_status`.
 - Desglose de esos 13 cortos, su cobertura de audio/subtítulos y las pruebas CI recientes: [SHORT_FILM_PLAYBACK_GAP_2026-12-27.md](./SHORT_FILM_PLAYBACK_GAP_2026-12-27.md).
 - Ninguna de estas categorías equivale a reproducción continua confirmada en un teléfono Android físico. Las 11 pruebas móviles son emulación de navegador.
 
