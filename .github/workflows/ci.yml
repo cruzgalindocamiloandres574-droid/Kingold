@@ -94,6 +94,8 @@ jobs:
         run: npm run test:stripe-test-config
       - name: Test subtitle cue duration parsing
         run: npm run test:subtitle-duration
+      - name: Test reviewed Spanish subtitle wording corrections
+        run: npm run test:subtitle-text-corrections
       - name: Test auth redirect validation
         run: npm run test:auth-redirect
 

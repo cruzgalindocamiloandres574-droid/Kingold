@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLastCueEndSeconds } from "@/lib/subtitle-duration";
+import { applyReviewedSpanishSubtitleCorrections } from "@/lib/subtitle-text-corrections";
 
 export const runtime = "nodejs";
 export const revalidate = 86400;
@@ -51,7 +52,7 @@ function addAttribution(source: string) {
   // extends past the source video's final frame. Preserve that credit below
   // instead of serving a cue that the player cannot display in full.
   const retainedBlocks = blocks.filter((block) => block !== finalCue);
-  const retainedVtt = retainedBlocks.join("\n\n");
+  const retainedVtt = applyReviewedSpanishSubtitleCorrections(retainedBlocks.join("\n\n"));
   const cueCount = (retainedVtt.match(/\s-->\s/g) || []).length;
   if (cueCount < MINIMUM_CUE_COUNT) {
     throw new Error("The playable Spanish subtitle source contains too few dialogue cues.");
@@ -66,7 +67,8 @@ function addAttribution(source: string) {
     "Original film: Cuando las recompensas fallan (2019), Magic Markers; CC BY 3.0.",
     "Film source: " + SOURCE_PAGE,
     "Subtitle contributor credit in the source's out-of-range final cue: Janelle C.",
-    "Modification: the out-of-range subtitler-credit cue was moved into this NOTE; all 91 dialogue cues and their timings are preserved.",
+    "Modification: the out-of-range subtitler-credit cue was moved into this NOTE; 24 reviewed orthographic, grammatical and transcription corrections were applied without changing the 91 cue timings.",
+    "Editorial adaptation: NOIR VAULT; original contributor credit is retained and the adapted subtitle text remains under CC BY-SA 4.0.",
     "Completeness review: 91 Spanish Latin American dialogue cues; final dialogue cue ends at 00:04:44.600 against a 00:04:45.434 film runtime.",
   ].join("\n");
 
@@ -116,6 +118,7 @@ export async function GET() {
         "x-content-type-options": "nosniff",
         "x-subtitle-language": "es-419",
         "x-subtitle-completeness": "complete-dialogue",
+        "x-subtitle-editorial-review": "reviewed-orthography-and-transcription",
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
         Link: '<' + SOURCE_TIMEDTEXT_PAGE + '>; rel="source", <' + SOURCE_HISTORY + '>; rel="history", <' + SOURCE_PAGE + '>; rel="describedby", <' + FILM_LICENSE + '>; rel="license", <' + SUBTITLE_LICENSE + '>; rel="license"',
       },
