@@ -54,18 +54,18 @@ function createOffsideReviewedSource(exclude?: string): string {
       String(index + 1),
       "00:00:00.000 --> 00:00:01.000",
       text,
-    ].join("\\n"));
-  return ["WEBVTT", "", ...cues].join("\\n\\n");
+    ].join("\n"));
+  return ["WEBVTT", "", ...cues].join("\n\n");
 }
 
 test("corrects offside explainer wording while preserving cue IDs and timestamps", () => {
   const source = createOffsideReviewedSource();
   const corrected = applyReviewedOffsideSpanishSubtitleCorrections(source);
   assert.deepEqual(
-    corrected.match(/^\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+-->\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}$/gm),
-    source.match(/^\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+-->\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}$/gm),
+    corrected.match(/^\d{2}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}\.\d{3}$/gm),
+    source.match(/^\d{2}:\d{2}:\d{2}\.\d{3}\s+-->\s+\d{2}:\d{2}:\d{2}\.\d{3}$/gm),
   );
-  assert.deepEqual(corrected.match(/^\\d+$/gm), source.match(/^\\d+$/gm));
+  assert.deepEqual(corrected.match(/^\d+$/gm), source.match(/^\d+$/gm));
   assert.ok(corrected.includes("Primero, sigamos la norma al pie de la letra."));
   assert.ok(corrected.includes("Desde 2005, los rebotes no reinician la jugada."));
   assert.ok(corrected.includes("¿Dónde estaba el atacante cuando salió el pase?"));
