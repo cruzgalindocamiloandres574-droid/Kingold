@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   applyReviewedSpanishSubtitleCorrections,
   REVIEWED_SPANISH_CUE_CORRECTIONS,
+  REVIEWED_OFFSIDE_SPANISH_CUE_CORRECTIONS,
+  applyReviewedOffsideSpanishSubtitleCorrections,
 } from "./subtitle-text-corrections.ts";
 
 function createReviewedSource(exclude?: string): string {
@@ -41,6 +43,38 @@ test("fails closed when a reviewed source cue has changed or disappeared", () =>
   const firstKey = Object.keys(REVIEWED_SPANISH_CUE_CORRECTIONS)[0];
   assert.throws(
     () => applyReviewedSpanishSubtitleCorrections(createReviewedSource(firstKey)),
+    /manual editorial review is required/,
+  );
+});
+
+function createOffsideReviewedSource(exclude?: string): string {
+  const cues = Object.keys(REVIEWED_OFFSIDE_SPANISH_CUE_CORRECTIONS)
+    .filter((text) => text !== exclude)
+    .map((text, index) => [
+      String(index + 1),
+      "00:00:00.000 --> 00:00:01.000",
+      text,
+    ].join("\\n"));
+  return ["WEBVTT", "", ...cues].join("\\n\\n");
+}
+
+test("corrects offside explainer wording while preserving cue IDs and timestamps", () => {
+  const source = createOffsideReviewedSource();
+  const corrected = applyReviewedOffsideSpanishSubtitleCorrections(source);
+  assert.deepEqual(
+    corrected.match(/^\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+-->\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}$/gm),
+    source.match(/^\\d{2}:\\d{2}:\\d{2}\\.\\d{3}\\s+-->\\s+\\d{2}:\\d{2}:\\d{2}\\.\\d{3}$/gm),
+  );
+  assert.deepEqual(corrected.match(/^\\d+$/gm), source.match(/^\\d+$/gm));
+  assert.ok(corrected.includes("Primero, sigamos la norma al pie de la letra."));
+  assert.ok(corrected.includes("Desde 2005, los rebotes no reinician la jugada."));
+  assert.ok(corrected.includes("¿Dónde estaba el atacante cuando salió el pase?"));
+});
+
+test("fails closed when an offside subtitle source cue changes", () => {
+  const firstKey = Object.keys(REVIEWED_OFFSIDE_SPANISH_CUE_CORRECTIONS)[0];
+  assert.throws(
+    () => applyReviewedOffsideSpanishSubtitleCorrections(createOffsideReviewedSource(firstKey)),
     /manual editorial review is required/,
   );
 });

@@ -32,7 +32,7 @@ export const REVIEWED_SPANISH_CUE_CORRECTIONS = {
   "se vale darle like al vídeo, suscribirse, compartirlo, darle click a la campanita, de todo.": "se vale darle like al vídeo, suscribirse, compartirlo, darle clic a la campanita, de todo."
 } as const;
 
-export function applyReviewedSpanishSubtitleCorrections(vtt: string): string {
+function applyExactReviewedCueCorrections(vtt: string, corrections: Record<string, string>, trackName: string): string {
   if (!vtt.startsWith("WEBVTT")) {
     throw new Error("Reviewed Spanish subtitle corrections require a WebVTT document.");
   }
@@ -47,22 +47,38 @@ export function applyReviewedSpanishSubtitleCorrections(vtt: string): string {
     return lines.map((line, index) => {
       if (index <= timingIndex) return line;
       const key = line.trim();
-      if (!Object.prototype.hasOwnProperty.call(REVIEWED_SPANISH_CUE_CORRECTIONS, key)) {
+      if (!Object.prototype.hasOwnProperty.call(corrections, key)) {
         return line;
       }
 
       applied.set(key, (applied.get(key) || 0) + 1);
-      return line.replace(key, REVIEWED_SPANISH_CUE_CORRECTIONS[key as keyof typeof REVIEWED_SPANISH_CUE_CORRECTIONS]);
+      return line.replace(key, corrections[key]);
     }).join("\n");
   });
 
-  const missingOrRepeated = Object.keys(REVIEWED_SPANISH_CUE_CORRECTIONS)
+  const missingOrRepeated = Object.keys(corrections)
     .filter((key) => applied.get(key) !== 1);
   if (missingOrRepeated.length > 0) {
     throw new Error(
-      "The reviewed Spanish subtitle source changed; manual editorial review is required before serving it.",
+      `The reviewed ${trackName} subtitle source changed; manual editorial review is required before serving it.`,
     );
   }
 
   return correctedBlocks.join("\n\n");
+}
+
+
+export function applyReviewedSpanishSubtitleCorrections(vtt: string): string {
+  return applyExactReviewedCueCorrections(vtt, REVIEWED_SPANISH_CUE_CORRECTIONS, "Cobra Effect");
+}
+
+export const REVIEWED_OFFSIDE_SPANISH_CUE_CORRECTIONS = {
+  "Primero, sigamos el pie de la letra.": "Primero, sigamos la norma al pie de la letra.",
+  "Y ¿eso qué quiere decir?": "¿Y eso qué quiere decir?",
+  "desde el 2005 los rebotes no resetean la jugada.": "Desde 2005, los rebotes no reinician la jugada.",
+  "¿en dónde estaba el atacante cuando salió el pase?": "¿Dónde estaba el atacante cuando salió el pase?"
+} as const;
+
+export function applyReviewedOffsideSpanishSubtitleCorrections(vtt: string): string {
+  return applyExactReviewedCueCorrections(vtt, REVIEWED_OFFSIDE_SPANISH_CUE_CORRECTIONS, "offside explainer");
 }

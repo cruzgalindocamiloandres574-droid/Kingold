@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getLastCueEndSeconds } from "@/lib/subtitle-duration";
+import { applyReviewedOffsideSpanishSubtitleCorrections } from "@/lib/subtitle-text-corrections";
 
 export const runtime = "nodejs";
 export const revalidate = 86400;
@@ -37,7 +38,8 @@ function addAttribution(source: string) {
     "Subtitle text license: CC BY-SA 4.0; retain attribution and share-alike terms for adaptations.",
     "Original film: Qué es el fuera de lugar (2015), Magic Markers; CC BY 3.0.",
     "Film source: " + SOURCE_PAGE,
-    "Modification: subtitle track delivered as WebVTT through the Wikimedia Commons timed-text API; wording and cue timings preserved.",
+    "Modification: 4 reviewed editorial corrections improve grammar and regional phrasing; the original 111 cue IDs and timings are preserved.",
+    "Editorial adaptation: NOIR VAULT; original contributor attribution is retained and the adapted subtitle remains under CC BY-SA 4.0.",
     "Completeness review: 111 Spanish Latin American cues; final cue ends at 00:03:52.160 against a 00:03:52.297 film runtime.",
   ].join("\n");
 
@@ -70,7 +72,7 @@ export async function GET() {
       });
     }
 
-    const vtt = addAttribution(source);
+    const vtt = addAttribution(applyReviewedOffsideSpanishSubtitleCorrections(source));
     const lastCueSeconds = getLastCueEndSeconds(vtt);
     if (lastCueSeconds < EXPECTED_LAST_CUE_SECONDS - 0.5
       || lastCueSeconds > EXPECTED_LAST_CUE_SECONDS + 0.5) {
@@ -88,6 +90,7 @@ export async function GET() {
         "x-content-type-options": "nosniff",
         "x-subtitle-language": "es-419",
         "x-subtitle-completeness": "complete",
+        "x-subtitle-editorial-review": "reviewed-orthography-and-transcription",
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
         "Link": '<' + SOURCE_TIMEDTEXT_PAGE + '>; rel="source", <' + SOURCE_HISTORY + '>; rel="history", <' + SOURCE_PAGE + '>; rel="describedby", <' + FILM_LICENSE + '>; rel="license", <' + SUBTITLE_LICENSE + '>; rel="license"',
       },
