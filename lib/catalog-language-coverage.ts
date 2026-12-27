@@ -76,11 +76,20 @@ function isUsableSpanishSubtitleTrack(track: ReturnType<typeof normalizeSafeSubt
 export function getInitialSpanishSubtitleIndex(input: Pick<
   LanguageCoverageInput,
   "hasLatinSpanish" | "audioLanguages" | "audioTracks" | "subtitleTracks"
->): number {
+> & { languageVerificationStatus?: string | null }): number {
   const tracks = normalizeSafeSubtitleTracks(input.subtitleTracks);
   const defaultIndex = tracks.findIndex((track) => track.isDefault === true);
   if (defaultIndex >= 0) return defaultIndex;
-  if (hasLatinSpanishAudio(input)) return -1;
+
+  const hasVerifiedLatinAudio = hasVerifiedLatinSpanishTrack(input.audioTracks)
+    || (
+      input.hasLatinSpanish === true
+      && hasProviderDeclaredLatinSpanish(input.audioLanguages)
+      && typeof input.languageVerificationStatus === "string"
+      && input.languageVerificationStatus.startsWith("verified_")
+    );
+
+  if (hasVerifiedLatinAudio) return -1;
   return tracks.findIndex(isUsableSpanishSubtitleTrack);
 }
 
