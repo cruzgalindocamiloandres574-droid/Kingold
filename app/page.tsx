@@ -334,12 +334,6 @@ export default function Home() {
   }, [supabase]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-    syncSubtitleTrackModes(Array.from(video.textTracks), selectedSubtitleIndex);
-  }, [selected?.id, selectedSubtitleIndex, sourceIndex, selectedAudioIndex, videoAttempt, embedFallbackActive]);
-
-  useEffect(() => {
     if (resumeAt <= 15) return;
     const video = videoRef.current;
     if (video && video.readyState >= 1 && Math.abs(video.currentTime - resumeAt) > 2) {
@@ -439,10 +433,7 @@ export default function Home() {
     const video = videoRef.current;
     if (!video || !selected) return;
     const syncSubtitleMode = () => {
-      const tracks = video.textTracks;
-      for (let index = 0; index < tracks.length; index += 1) {
-        tracks[index].mode = index === selectedSubtitleIndex ? "showing" : "disabled";
-      }
+      syncSubtitleTrackModes(Array.from(video.textTracks), selectedSubtitleIndex);
     };
     syncSubtitleMode();
     video.addEventListener("loadedmetadata", syncSubtitleMode);
