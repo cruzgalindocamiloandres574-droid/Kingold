@@ -5,7 +5,7 @@ Alcance: fichas de `public.movies` con `content_type='short'`, `status='availabl
 
 ## Resultado
 
-Se encontraron **13 cortometrajes** sin evidencia individual de reproducción guardada. No se clasifican como fallidos: falta una prueba individual registrada. Las fichas mantienen licencia abierta verificada en el campo de revisión de derechos; esta auditoría no vuelve a certificar los derechos ni el audio.
+Se encontraron **13 cortometrajes** sin `playback_verification_status` guardado en su propia ficha. No se clasifican como fallidos. Además, los logs de CI #1636 contienen una comprobación HTTP Range exitosa para El Corredor Verde de Cali (1080p y 720p); la ficha todavía no conserva esa evidencia. El sondeo separado de `Cuando las recompensas fallan` recibió HTTP 429 y quedó inconcluso; el script se detuvo y omitió los nueve sondeos restantes. Las fichas mantienen licencia abierta verificada en el campo de revisión de derechos; esta auditoría no vuelve a certificar los derechos ni el audio.
 
 ### Cobertura de idioma
 
@@ -14,7 +14,7 @@ Cinco fichas declaran idioma de audio regional latinoamericano:
 | Título | Idioma declarado | Pista de subtítulos |
 | --- | --- | --- |
 | Cuando las recompensas fallan | es-CO | No |
-| El Corredor Verde de Cali | es-CO | No |
+| El Corredor Verde de Cali | es-CO | No; HTTP Range 206 en 1080p y 720p en CI #1636 (no es reproducción completa) |
 | Pasión Oriental | es-AR | No |
 | Qué es el fuera de lugar | es-CO | No |
 | Qué es un algoritmo | es-CO | No |
@@ -33,6 +33,12 @@ Ocho fichas tienen pista de subtítulos en español:
 | THE DEADLINE | Español | 18 cues hasta 54.853 s; la ruta devuelve `complete-dialogue-and-audio-cues`. El audio de la versión listada no es doblaje latinoamericano. |
 
 La existencia de un objeto `subtitle_tracks` o del código de una ruta solo acredita configuración/revisión estática; no demuestra que el endpoint del deployment responda en este momento ni que los subtítulos aparezcan sincronizados en un teléfono real.
+
+## Evidencia reciente de CI #1636
+
+- `scripts/test-commons-rebelion-720p.mjs` registró HTTP 206, `video/webm` y Content-Range válido para El Corredor Verde de Cali en 1080p y 720p.
+- `scripts/test-spanish-latin-shorts-streams.mjs` empezó por Cuando las recompensas fallan y recibió HTTP 429 en 1080p. Por su política de protección del proveedor, detuvo la ejecución antes de solicitar 720p o consultar los otros cuatro títulos del lote. Resultado: 0 variantes verificadas por ese script, 1 inconclusa y 9 no solicitadas.
+- Por tanto, los estados Range y de reproducción continua siguen siendo conceptos distintos; no se deben convertir automáticamente en `verified playback`.
 
 ## Siguiente orden de pruebas
 
