@@ -1,11 +1,20 @@
 # Plan de lanzamiento — NOIR VAULT
 
+## CI #1645 y despliegue de Staging verificado — 27 de diciembre de 2026
+
+- **CI #1645** (run 52122389494, commit `8848ce8d53c1c4d61c50e3a03b4ade20cbdc3172`) terminó **SUCCESS**. Build, TypeScript, lint y suites automatizadas pasaron, incluidas las nuevas pruebas de selección segura de página fuente.
+- **Vercel Staging** deployment `dpl_EoymYfRpFmyCqLHN445G9GPsK135`, commit `e25b76edf672eb1781c051446cdca014cd8c6b8d`, terminó **READY**. Preview: https://noir-vault-8lm26btrx-cruzgalindocamiloandres574-8998.vercel.app/ .
+- Portada y API de catálogo de cortos respondieron HTTP 200; 19 cortos se devolvieron en una sola página. Los dos detalles de cortos conectados devuelven correctamente sus páginas canónicas de origen.
+- Las ocho rutas WebVTT comprobadas dieron HTTP 200, `text/vtt; charset=utf-8` y los conteos de cues revisados. Quedan ocho de las 16 rutas sin prueba en vivo; siete adaptadores dependen de Wikimedia y no se reintentaron por los límites 429.
+- El reproductor ahora obtiene primero la página canónica HTTPS de `content_metadata.source_page_url`; `catalog_source` queda como fallback validado. La corrección se aplica a las 15 fichas que tenían fuente canónica pero un identificador de proveedor en el otro campo.
+- No hay logs de error, warning o fatal de Vercel en los 30 minutos consultados. No hubo reproducción física Android ni sincronización continua demostrada.
+- Solo se desplegó `staging/noir-vault`; Producción, DNS, Supabase Production y Stripe Live no se modificaron ni promovieron.
 ## Subtítulos latinoamericanos conectados en dos cortos — 27 de diciembre de 2026
 
 - Se vincularon en Supabase Staging las pistas es-419 de **Cuando las recompensas fallan** y **Qué es el fuera de lugar** con las rutas same-origin ya implementadas. Ambas se ofrecen en los controles de subtítulos y no se activan por defecto.
 - **Pasión Oriental** conserva audio original es-AR y **Qué es un algoritmo** es-CO; ambas cumplen el criterio de audio latino sin necesitar doblaje.
 - Los cuatro cortos siguen pendientes de verificación de entrega de vídeo. El último sondeo Wikimedia quedó inconcluso por HTTP 429 y no se registró como fallo ni como reproducción confirmada.
-- La prueba en vivo de los dos endpoints WebVTT y la sincronización en un Android físico continúan pendientes. No se alteraron derechos, URL de medios, audio, idioma, publicación ni producción.
+- Los dos endpoints WebVTT ya se comprobaron en vivo con HTTP 200; la sincronización durante reproducción en Android físico continúa pendiente. No se alteraron derechos, URL de medios, audio, idioma, publicación ni producción.
 
 ## Auditoría de fuentes y reducción de reintentos — 27 de diciembre de 2026
 
