@@ -12,66 +12,126 @@ const streams = [
   },
 ];
 
+const HOST = "upload.wikimedia.org";
+const PROVIDER_DELAY_MS = 1_500;
+let attempted = 0;
+let verified = 0;
+let inconclusive = 0;
+let skippedAfterProviderLimit = 0;
+let providerStopped = false;
+let stopReason = null;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function verify(stream) {
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20_000);
-    try {
-      const response = await fetch(stream.url, {
-        headers: { Range: "bytes=0-0", "User-Agent": "NOIR-VAULT media smoke test/1.0" },
-        redirect: "follow",
-        signal: controller.signal,
-      });
-      const contentType = response.headers.get("content-type") || "";
-      const contentRange = response.headers.get("content-range") || "";
-      const retryAfter = Number(response.headers.get("retry-after"));
-      await response.body?.cancel();
-
-      if (response.status === 429 || response.status >= 500) {
-        if (attempt < 3) {
-          const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
-            ? Math.min(retryAfter * 1000, 5_000)
-            : attempt * 1_500;
-          await sleep(waitMs);
-          continue;
-        }
-        console.warn(JSON.stringify({
-          result: "INCONCLUSIVE",
-          title: "Historias de conocimiento libre",
-          rendition: stream.label,
-          httpStatus: response.status,
-          retries: attempt,
-          optional: Boolean(stream.optional),
-        }));
-        return;
-      }
-
-      if (response.status !== 206) {
-        throw new Error(`${stream.label}: HTTP ${response.status}, expected 206`);
-      }
-      if (!contentType.toLowerCase().includes("video/webm")) {
-        throw new Error(`${stream.label}: unexpected Content-Type ${contentType}`);
-      }
-      const match = contentRange.match(/^bytes 0-0\/(\d+)$/i);
-      if (!match || Number(match[1]) !== stream.expectedBytes) {
-        throw new Error(`${stream.label}: unexpected Content-Range ${contentRange}`);
-      }
-      console.log(JSON.stringify({
-        result: "VERIFIED",
-        title: "Historias de conocimiento libre",
-        rendition: stream.label,
-        httpStatus: response.status,
-        contentType,
-        contentRange,
-        finalUrl: response.url,
-      }));
-      return;
-    } finally {
-      clearTimeout(timeout);
-    }
+for (let index = 0; index < streams.length; index += 1) {
+  const stream = streams[index];
+  if (providerStopped) {
+    skippedAfterProviderLimit += 1;
+    console.warn(JSON.stringify({
+      result: "SKIPPED",
+      title: "Historias de conocimiento libre",
+      rendition: stream.label,
+      reason: "Wikimedia returned a transient limit/error earlier in this run; no retry was sent.",
+    }));
+    continue;
   }
+
+  const parsed = new URL(stream.url);
+  if (parsed.protocol !== "https:" || parsed.hostname !== HOST) {
+    throw new Error(`${stream.label}: source must use approved HTTPS Wikimedia host`);
+  }
+
+  attempted += 1;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  let response;
+
+  try {
+    response = await fetch(stream.url, {
+      headers: {
+        Range: "bytes=0-0",
+        "User-Agent": "NOIR-VAULT media smoke test/1.0",
+      },
+      redirect: "follow",
+      signal: controller.signal,
+    });
+  } catch (error) {
+    inconclusive += 1;
+    providerStopped = true;
+    stopReason = error instanceof Error ? error.message : String(error);
+    console.warn(JSON.stringify({
+      result: "INCONCLUSIVE",
+      title: "Historias de conocimiento libre",
+      rendition: stream.label,
+      reason: stopReason,
+      retryAttempts: 0,
+      stoppedFurtherProbesToProvider: true,
+    }));
+    continue;
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const status = response.status;
+  const contentType = response.headers.get("content-type") || "";
+  const contentRange = response.headers.get("content-range") || "";
+  const finalHost = new URL(response.url).hostname;
+  const retryAfter = response.headers.get("retry-after");
+  await response.body?.cancel();
+
+  if (status === 200 || status === 408 || status === 429 || status >= 500) {
+    inconclusive += 1;
+    providerStopped = true;
+    stopReason = status === 200
+      ? "Provider ignored the Range request."
+      : `Wikimedia returned HTTP ${status}.`;
+    console.warn(JSON.stringify({
+      result: "INCONCLUSIVE",
+      title: "Historias de conocimiento libre",
+      rendition: stream.label,
+      httpStatus: status,
+      contentType,
+      retryAfter,
+      retryAttempts: 0,
+      stoppedFurtherProbesToProvider: true,
+    }));
+    continue;
+  }
+
+  if (status !== 206) {
+    throw new Error(`${stream.label}: definitive HTTP ${status}; expected 206`);
+  }
+  if (finalHost !== HOST) {
+    throw new Error(`${stream.label}: unexpected redirect host ${finalHost}`);
+  }
+  if (!contentType.toLowerCase().includes("video/webm")) {
+    throw new Error(`${stream.label}: unexpected Content-Type ${contentType || "(missing)"}`);
+  }
+  const match = contentRange.match(/^bytes 0-0\/(\d+)$/i);
+  if (!match || Number(match[1]) !== stream.expectedBytes) {
+    throw new Error(`${stream.label}: unexpected Content-Range ${contentRange || "(missing)"}`);
+  }
+
+  verified += 1;
+  console.log(JSON.stringify({
+    result: "VERIFIED_HTTP_RANGE",
+    title: "Historias de conocimiento libre",
+    rendition: stream.label,
+    httpStatus: status,
+    contentType,
+    contentRange,
+    finalUrl: response.url,
+  }));
+  if (index < streams.length - 1) await sleep(PROVIDER_DELAY_MS);
 }
 
-for (const stream of streams) await verify(stream);
+console.log(JSON.stringify({
+  summary: "Historias de conocimiento libre stream range audit complete",
+  attempted,
+  verified,
+  inconclusive,
+  skippedAfterProviderLimit,
+  retryAttempts: 0,
+  stopReason,
+  note: "A single inconclusive Wikimedia response stops further probes; HTTP Range does not prove sustained playback or Android compatibility.",
+}));
