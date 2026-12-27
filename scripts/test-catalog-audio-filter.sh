@@ -233,7 +233,7 @@ BEGIN
   SELECT COALESCE(string_agg(id::text, ',' ORDER BY id), '')
     INTO actual_ids
   FROM public.movies;
-  IF actual_ids <> '12,13,14,15,18,20' THEN
+  IF actual_ids <> '12,13,14,15,18,20,25' THEN
     RAISE EXCEPTION 'Anonymous Data API read bypassed language RLS: %', actual_ids;
   END IF;
 END;
@@ -250,7 +250,7 @@ BEGIN
   SELECT COALESCE(string_agg(id::text, ',' ORDER BY id), '')
     INTO actual_ids
   FROM public.movies;
-  IF actual_ids <> '12,13,14,15,18,20' THEN
+  IF actual_ids <> '12,13,14,15,18,20,25' THEN
     RAISE EXCEPTION 'Authenticated Data API read bypassed language RLS: %', actual_ids;
   END IF;
 END;
@@ -266,7 +266,7 @@ DO $admin_read$
 DECLARE actual_count integer;
 BEGIN
   SELECT count(*) INTO actual_count FROM public.movies;
-  IF actual_count <> 22 THEN
+  IF actual_count <> 24 THEN
     RAISE EXCEPTION 'Administrator lost access to hidden catalogue entries: %', actual_count;
   END IF;
 END;
