@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getSafeExternalPageUrl } from "./safe-external-page-url.ts";
+import { getCatalogSourcePageUrl, getSafeExternalPageUrl } from "./safe-external-page-url.ts";
 
 test("accepts HTTPS navigation links and preserves useful query and fragment data", () => {
   assert.equal(
