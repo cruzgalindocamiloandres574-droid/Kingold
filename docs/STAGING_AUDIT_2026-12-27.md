@@ -34,6 +34,7 @@ Consulta directa de `public.movies`, solo fichas audiovisuales `published=true` 
 - 7 tienen evidencia de entrega HTTP Range y/o inspección de metadata del archivo.
 - 1 tiene evidencia de que el endpoint de embed responde HTTP 200.
 - 13 no tienen una prueba individual guardada en el campo `playback_verification_status`.
+- Desglose de esos 13 cortos, su cobertura de audio/subtítulos y las pruebas CI recientes: [SHORT_FILM_PLAYBACK_GAP_2026-12-27.md](./SHORT_FILM_PLAYBACK_GAP_2026-12-27.md).
 - Ninguna de estas categorías equivale a reproducción continua confirmada en un teléfono Android físico. Las 11 pruebas móviles son emulación de navegador.
 
 ## Revisión de idioma más fina
