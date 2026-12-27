@@ -12,7 +12,7 @@ Entorno auditado: Supabase `noir-vault-staging` (`pyytoowwcmedwepwksqp`) y rama 
 - GitHub Actions **NOIR VAULT CI #1636** (run 52050058587) terminó **SUCCESS**. Pasaron build/Next.js, TypeScript, lint y las suites automatizadas.
 - La prueba de stream de Dora Barrancos recibió HTTP 429 en el primer intento 1080p; se detuvo antes de consultar el 720p para respetar Wikimedia. Resultado: 0 variantes verificadas, 1 inconclusa y 1 no consultada.
 - La prueba de `Historias de conocimiento libre` también recibió HTTP 429 en 1080p y 480p. Se clasificó como inconclusa, no como fallo de los archivos.
-- El deployment de Staging que sirve la aplicación continúa READY en `dpl_F8xyrFyu3T7nLEZosi2vjFBDWzDL`, commit de aplicación `bdc445c1f3058e217eea58616b039b1593a3480a`. Los cambios recientes de script/CI y documentación no alteran por sí mismos la aplicación web ni requieren promover Producción.
+- El deployment de Staging que sirve la aplicación continúa READY en `dpl_2KZf5cc7Qcv3zjihRUk4VQoexFoa`, commit de aplicación `f55bc93af759a996ad55405369b9be745ad92e95`. Los cambios recientes de scripts y documentación no alteran el runtime; la vinculación de las dos pistas se hizo en datos de Supabase Staging y no requiere un nuevo despliegue de aplicación.
 
 Ejecución CI: https://github.com/cruzgalindocamiloandres574-droid/Kingold/actions/runs/52050058587
 
@@ -39,6 +39,7 @@ Consulta directa de `public.movies`, solo fichas audiovisuales `published=true` 
 - **20 fichas** tienen evidencia guardada de entrega parcial por HTTP Range: incluye la evidencia previa, El Corredor Verde de Cali (WebM 1080p/720p), los ocho cortos MP4 auditados en CI #1640 y cuatro registros con evidencia adicional en CI #1641.
 - 1 tiene evidencia de que el endpoint de embed responde HTTP 200.
 - **4 de los 19 cortometrajes** publicados/disponibles siguen sin prueba individual de reproducción/entrega guardada; dependen de Wikimedia y los sondeos actuales quedaron inconclusos por HTTP 429.
+- **10 de los 19 cortometrajes** tienen ahora una pista de subtítulos asociada en Staging. Se conectaron las rutas internas es-419 para `Cuando las recompensas fallan` y `Qué es el fuera de lugar`; ambas son opcionales (no predeterminadas). `Pasión Oriental` (es-AR) y `Qué es un algoritmo` (es-CO) conservan audio original latino y no requieren subtítulos para el criterio de idioma.
 - El recuento mezcla estados de evidencia independientes y no debe sumarse como si fueran reproducciones completas únicas: 11 fichas cuentan con prueba en Chromium móvil simulado, 20 con HTTP Range y 1 con endpoint de embed HTTP 200.
 - Desglose de los cuatro cortos pendientes, cobertura de audio/subtítulos y pruebas CI: [SHORT_FILM_PLAYBACK_GAP_2026-12-27.md](./SHORT_FILM_PLAYBACK_GAP_2026-12-27.md).
 - Ninguna de estas categorías equivale a reproducción continua confirmada en un teléfono Android físico. Las 11 pruebas móviles son emulación de navegador.
