@@ -15,10 +15,10 @@ Cinco fichas declaran idioma de audio regional latinoamericano:
 
 | Título | Idioma declarado | Pista de subtítulos |
 | --- | --- | --- |
-| Cuando las recompensas fallan | es-CO | Sí: `/api/subtitles/cuando-recompensas-fallan-es-419` (es-419, opcional; endpoint aún sin smoke test en vivo) |
+| Cuando las recompensas fallan | es-CO | Sí: `/api/subtitles/cuando-recompensas-fallan-es-419` (es-419, opcional; HTTP 200 confirmado en Preview) |
 | El Corredor Verde de Cali | es-CO | No; HTTP Range 206 en 1080p y 720p en CI #1636 (no es reproducción completa) |
 | Pasión Oriental | es-AR | No |
-| Qué es el fuera de lugar | es-CO | Sí: `/api/subtitles/fuera-de-lugar-es-419` (es-419, opcional; endpoint aún sin smoke test en vivo) |
+| Qué es el fuera de lugar | es-CO | Sí: `/api/subtitles/fuera-de-lugar-es-419` (es-419, opcional; HTTP 200 confirmado en Preview) |
 | Qué es un algoritmo | es-CO | No |
 
 Diez cortometrajes tienen una pista de subtítulos en español asociada en Staging:
@@ -87,10 +87,21 @@ Las ocho rutas siguientes se consultaron en el Preview de Vercel. Todas devolvie
 | PEPPER & CARROT — EPISODIO 6 | `/api/subtitles/pepper-carrot-ep6` | Español | 98 | 00:06:36.420 | `complete` |
 
 - `/api/catalog?type=short&page=1` respondió HTTP 200 y devolvió 19 cortos; las pistas nuevas de Cuando las recompensas fallan y Qué es el fuera de lugar aparecen asociadas a sus fichas con `verified=true` y `isDefault=false`. La página 2 respondió HTTP 200 sin registros adicionales.
+- Las ocho rutas se revalidaron en el deployment READY `dpl_EoymYfRpFmyCqLHN445G9GPsK135` (commit `e25b76e`); la portada y el catálogo también dieron HTTP 200. Los dos endpoints de detalle devolvieron las páginas canónicas seguras de las fichas.
 - La prueba confirma entrega del WebVTT y su estructura declarada; no valida sincronización visual/audio durante reproducción continua.
 - Hay 16 pistas asociadas en el catálogo; 8 rutas han tenido este smoke test en vivo y 8 siguen pendientes (7 adaptadores Blender/Commons y el adaptador del documental de Bogotá). No se reintentó Wikimedia durante esta comprobación.
 - No se ha realizado reproducción física sostenida ni prueba de sincronización en Android.
 
+## Deployment de Staging y smoke test posterior — 27 de diciembre de 2026
+
+- **Vercel Staging:** deployment `dpl_EoymYfRpFmyCqLHN445G9GPsK135`, estado **READY**, commit `e25b76edf672eb1781c051446cdca014cd8c6b8d`. Preview: https://noir-vault-8lm26btrx-cruzgalindocamiloandres574-8998.vercel.app/ . Alias de rama: https://noir-vault-git-staging-n-f9f78f-cruzgalindocamiloandres574-8998.vercel.app/ .
+- Portada `/` respondió HTTP 200. `/api/catalog?type=short&page=1` respondió HTTP 200, devolvió 19 cortos y `hasMore=false`.
+- Los dos endpoints de detalle `/api/catalog?id=...` de **Cuando las recompensas fallan** y **Qué es el fuera de lugar** respondieron HTTP 200 y devolvieron sus páginas canónicas en `content_metadata.source_page_url`, junto con las pistas es-419.
+- Las ocho rutas de subtítulos enumeradas en la tabla de smoke test se volvieron a comprobar en este deployment nuevo: las ocho respondieron HTTP 200 y `text/vtt; charset=utf-8`, con los conteos y últimos cues indicados. Total actual: 8 rutas comprobadas en vivo de 16 pistas asociadas; 8 siguen pendientes, todas ligadas a adaptadores Wikimedia.
+- La prueba del helper de fuente original pasó en CI #1645. El reproductor prioriza `content_metadata.source_page_url` y usa `catalog_source` como respaldo seguro; esto resuelve 15 fichas que tenían página canónica registrada pero un identificador de proveedor en `catalog_source`.
+- No hubo logs de runtime con nivel error, warning o fatal en los 30 minutos consultados para este deployment.
+- Límites: HTTP 200/WebVTT no demuestra sincronización real; no hubo reproducción física en Android. No se consultaron de nuevo los endpoints restantes que dependen de Wikimedia, para respetar los límites del proveedor.
+- No se promovió Producción, no se cambió DNS, Supabase Production ni Stripe Live; no se compraron servicios.
 ## Límites
 
 - No hubo reproducción física en Android durante esta revisión.
