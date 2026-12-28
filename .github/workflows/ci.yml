@@ -126,6 +126,8 @@ jobs:
 
       - name: Test exhausted catalogue page ranges
         run: npm run test:catalog-page-range
+      - name: Test safe public availability filters
+        run: node --experimental-strip-types --test lib/catalog-availability-filter.test.ts
 
       - name: Test active Premium subscription entitlement
         run: npm run test:premium-entitlement
