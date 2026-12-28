@@ -374,9 +374,6 @@ export async function POST(request: NextRequest) {
           newRows.push(row);
           continue;
         }
-        const priorMetadata = prior.content_metadata && typeof prior.content_metadata === "object"
-          ? prior.content_metadata as Record<string, unknown>
-          : {};
         const providerId = typeof row.content_metadata.provider_id === "string"
           ? row.content_metadata.provider_id
           : "";
