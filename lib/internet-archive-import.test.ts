@@ -9,6 +9,7 @@ import {
   parseInternetArchiveSearchPage,
   parseInternetArchiveItemRuntimeSeconds,
   shouldIncludeInternetArchiveRowForSection,
+  shouldReclassifyPendingInternetArchiveRuntime,
 } from "./internet-archive-import.ts";
 
 test("keeps the historical short-film backfill on an independent checkpoint", () => {
@@ -231,4 +232,26 @@ test("parses human-readable Archive runtimes and video-file lengths", () => {
     files: [{ name: "film.flv", format: "Flash Video", length: "00:19:00" }],
   }), 1140);
   assert.equal(parseInternetArchiveItemRuntimeSeconds({ metadata: {}, files: [{ name: "book.mp3", format: "MP3", length: "00:30:00" }] }), null);
+});
+
+test("reclassifies only unpublished Prelinger documentaries still awaiting runtime review", () => {
+  const pending = {
+    published: false,
+    content_type: "documentary",
+    content_metadata: {
+      provider_id: "prelinger-item-1",
+      runtime_review_required: true,
+    },
+  };
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime(pending, "prelinger-item-1"), true);
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime({ ...pending, published: true }, "prelinger-item-1"), false);
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime({
+    ...pending,
+    content_metadata: { provider_id: "prelinger-item-1", runtime_review_required: false },
+  }, "prelinger-item-1"), false);
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime({
+    ...pending,
+    content_type: "short",
+  }, "prelinger-item-1"), false);
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime(pending, "different-provider-id"), false);
 });

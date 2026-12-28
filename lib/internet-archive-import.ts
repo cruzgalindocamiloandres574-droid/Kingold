@@ -107,6 +107,25 @@ export function shouldIncludeInternetArchiveRowForSection(
     && row.content_metadata.runtime_review_required === true;
 }
 
+/**
+ * A short-film re-import may reclassify only an unpublished documentary row
+ * that is still explicitly waiting for runtime review. Never replace a
+ * published or rights-cleared catalogue record with a fresh pending import row.
+ */
+export function shouldReclassifyPendingInternetArchiveRuntime(
+  existing: {
+    published?: unknown;
+    content_type?: unknown;
+    content_metadata?: unknown;
+  },
+  incomingProviderId: string,
+): boolean {
+  if (existing.published !== false || existing.content_type !== "documentary") return false;
+  const metadata = isRecord(existing.content_metadata) ? existing.content_metadata : {};
+  return metadata.provider_id === incomingProviderId
+    && metadata.runtime_review_required === true;
+}
+
 const COMMERCIAL_LICENSES: Array<{ pattern: RegExp; label: string }> = [
   { pattern: /^\/publicdomain\/zero\/1\.0\/?$/i, label: "CC0 1.0 (dedicación al dominio público declarada)" },
   { pattern: /^\/publicdomain\/mark\/1\.0\/?$/i, label: "Public Domain Mark 1.0 (marcado por el uploader)" },

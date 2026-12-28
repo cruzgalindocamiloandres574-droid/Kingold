@@ -13,6 +13,7 @@ import {
   parseInternetArchiveRuntimeSeconds,
   parseInternetArchiveItemRuntimeSeconds,
   shouldIncludeInternetArchiveRowForSection,
+  shouldReclassifyPendingInternetArchiveRuntime,
   type InternetArchiveRecord,
 } from "@/lib/internet-archive-import";
 
@@ -362,7 +363,7 @@ export async function POST(request: NextRequest) {
     let reclassifiedCount = 0;
     if (rows.length > 0 && section === "short") {
       const existing = await db.from("movies")
-        .select("id,title,content_type,content_metadata")
+        .select("id,title,content_type,content_metadata,published")
         .in("title", rows.map((row) => row.title));
       if (existing.error) throw existing.error;
       const existingByTitle = new Map((existing.data || []).map((row) => [row.title, row]));
@@ -376,10 +377,22 @@ export async function POST(request: NextRequest) {
         const priorMetadata = prior.content_metadata && typeof prior.content_metadata === "object"
           ? prior.content_metadata as Record<string, unknown>
           : {};
-        if (prior.content_type === "documentary" && priorMetadata.provider_id === row.content_metadata.provider_id) {
-          const updated = await db.from("movies").update(row).eq("id", prior.id);
+        const providerId = typeof row.content_metadata.provider_id === "string"
+          ? row.content_metadata.provider_id
+          : "";
+        if (shouldReclassifyPendingInternetArchiveRuntime(prior, providerId)) {
+          // Guard the write again in PostgREST so a row reviewed or published
+          // after the preflight read cannot be overwritten by this import.
+          const updated = await db.from("movies").update(row)
+            .eq("id", prior.id)
+            .eq("published", false)
+            .eq("content_type", "documentary")
+            .eq("content_metadata->>provider_id", providerId)
+            .eq("content_metadata->>runtime_review_required", "true")
+            .select("id")
+            .maybeSingle();
           if (updated.error) throw updated.error;
-          reclassifiedCount += 1;
+          if (updated.data) reclassifiedCount += 1;
         }
       }
       if (newRows.length > 0) {
