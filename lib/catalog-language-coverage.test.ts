@@ -151,6 +151,32 @@ test("generic Spanish audio is not mistaken for Latin American Spanish", () => {
   }), false);
 });
 
+test("generic LibriVox Spanish MP3 sections do not pass the Latin-audio gate", () => {
+  const libriVoxSpanishTracks = [{
+    label: "01 · Capítulo primero",
+    language: "es",
+    url: "https://archive.org/download/example/01.mp3",
+  }];
+
+  assert.equal(hasLatinSpanishAudio({
+    hasLatinSpanish: false,
+    audioLanguages: ["es"],
+    audioTracks: libriVoxSpanishTracks,
+  }), false);
+  assert.equal(hasRequiredLanguageCoverage({
+    contentType: "audiobook",
+    hasLatinSpanish: false,
+    audioLanguages: ["es"],
+    audioTracks: libriVoxSpanishTracks,
+  }), false);
+  assert.equal(getPlayerAudioLanguageNote({
+    hasLatinSpanish: false,
+    audioLanguages: ["es"],
+    audioTracks: libriVoxSpanishTracks,
+  }), "La fuente declara audio en español; la variante regional aún no está verificada.");
+});
+
+
 test("Spanish-from-Spain audio still needs Spanish subtitles", () => {
   assert.equal(hasRequiredLanguageCoverage({
     contentType: "documentary",
