@@ -713,7 +713,7 @@ export default function Home() {
           <h1>El cine merece<br /><em>otra mirada.</em></h1>
           <p>Cine, series, anime, manga, podcasts y otras formas de contar historias, reunidas en un solo lugar.</p>
           <div className="heroButtons">
-            <button className="buttonPrimary" onClick={() => { if (featured) void openFilm(featured); }} disabled={!featured}><span className="buttonPlay">▶</span> {featured ? "VER DESTACADO" : "CATÁLOGO NO DISPONIBLE"}</button>
+            <button className="buttonPrimary" onClick={() => { if (featured) void openFilm(featured); else document.getElementById("catalogo")?.scrollIntoView({ behavior: "smooth" }); }}><span className="buttonPlay">▶</span> {featured ? "VER DESTACADO" : catalogLoading ? "CARGANDO CARTELERA" : "EXPLORAR CATÁLOGO"}</button>
             <a className="buttonGhost" href="#catalogo">EXPLORAR CARTELERA <span>↓</span></a>
           </div>
           <div className="heroStats" aria-label="Estado del catálogo">
