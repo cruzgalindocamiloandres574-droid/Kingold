@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCatalogRangeExhaustedError } from "@/lib/catalog-page-range";
+import { shouldReturnEmptyPublicAvailabilityPage } from "@/lib/catalog-availability-filter";
 import { createClient } from "@/lib/supabase/server";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { getSafeAudioUrl, getSafeVideoUrl, hasSafeAudioTrack } from "@/lib/safe-media-url";
@@ -173,15 +174,28 @@ export async function GET(request: NextRequest) {
         totalPages: responseRow ? 1 : 0,
       }, { headers: PRIVATE_CATALOG_HEADERS });
     }
-    // The current public series inventory has no eligible external,
-    // upcoming, or source-pending entries. Return a safe empty page rather
-    // than scanning thousands of unverified placeholders; admins can still
-    // inspect the complete inventory through the admin catalogue.
-    if (
-      !isCatalogAdmin
-      && (type === "series" || type === "movie")
-      && ["external", "soon", "pending"].includes(playback || "")
-    ) {
+    // Upcoming and source-pending inventory is currently empty for public
+    // viewers under the rights/language rules. Avoid querying tens of thousands
+    // of unverified placeholders; admins can still review the complete inventory.
+    if (shouldReturnEmptyPublicAvailabilityPage(isCatalogAdmin, playback)) {
+      return NextResponse.json({
+        results: [],
+        page,
+        pageSize: PAGE_SIZE,
+        hasMore: false,
+        total: null,
+        totalPages: null,
+        availableTotal: null,
+        internalTotal: null,
+        externalTotal: null,
+        upcomingTotal: null,
+        pendingTotal: null,
+      }, { headers: PRIVATE_CATALOG_HEADERS });
+    }
+
+    // The public movie and series inventory has no eligible external-reader
+    // entries. Keep the external filter bounded while admins retain full access.
+    if (!isCatalogAdmin && (type === "series" || type === "movie") && playback === "external") {
       return NextResponse.json({
         results: [],
         page,
@@ -210,12 +224,10 @@ export async function GET(request: NextRequest) {
     if (!hasPremiumAccess) {
       query = query.eq("requires_premium", false);
     }
-    // Public default browsing should only scan genuinely available
-    // catalogue records. Explicit "soon" and "pending" views are the only
-    // public modes that intentionally include non-available placeholders.
-    // This applies across every section because large metadata inventories
-    // otherwise make the language/rights RLS checks time out.
-    if (!isCatalogAdmin && !["soon", "pending"].includes(playback || "")) {
+    // Non-admin availability filters with no eligible inventory were
+    // short-circuited above. All remaining public catalogue queries are limited
+    // to genuinely available records before the language/rights filters run.
+    if (!isCatalogAdmin) {
       query = query.eq("status", "available");
     }
     // Manga episodes with explicit sequence numbers must stay in reading order.
