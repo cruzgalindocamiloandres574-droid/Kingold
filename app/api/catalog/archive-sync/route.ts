@@ -384,8 +384,11 @@ export async function POST(request: NextRequest) {
             .eq("id", prior.id)
             .eq("published", false)
             .eq("content_type", "documentary")
+            .eq("content_metadata->>catalog_provider", "internet_archive")
             .eq("content_metadata->>provider_id", providerId)
             .eq("content_metadata->>runtime_review_required", "true")
+            .eq("content_metadata->>rights_review_status", "manual_review_required")
+            .eq("content_metadata->>commercial_reuse_permitted", "false")
             .select("id")
             .maybeSingle();
           if (updated.error) throw updated.error;

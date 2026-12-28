@@ -239,8 +239,11 @@ test("reclassifies only unpublished Prelinger documentaries still awaiting runti
     published: false,
     content_type: "documentary",
     content_metadata: {
+      catalog_provider: "internet_archive",
       provider_id: "prelinger-item-1",
       runtime_review_required: true,
+      rights_review_status: "manual_review_required",
+      commercial_reuse_permitted: false,
     },
   };
   assert.equal(shouldReclassifyPendingInternetArchiveRuntime(pending, "prelinger-item-1"), true);
@@ -252,6 +255,14 @@ test("reclassifies only unpublished Prelinger documentaries still awaiting runti
   assert.equal(shouldReclassifyPendingInternetArchiveRuntime({
     ...pending,
     content_type: "short",
+  }, "prelinger-item-1"), false);
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime({
+    ...pending,
+    content_metadata: { ...pending.content_metadata, commercial_reuse_permitted: true },
+  }, "prelinger-item-1"), false);
+  assert.equal(shouldReclassifyPendingInternetArchiveRuntime({
+    ...pending,
+    content_metadata: { ...pending.content_metadata, rights_review_status: "verified_open_license" },
   }, "prelinger-item-1"), false);
   assert.equal(shouldReclassifyPendingInternetArchiveRuntime(pending, "different-provider-id"), false);
 });

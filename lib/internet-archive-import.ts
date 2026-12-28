@@ -122,8 +122,11 @@ export function shouldReclassifyPendingInternetArchiveRuntime(
 ): boolean {
   if (existing.published !== false || existing.content_type !== "documentary") return false;
   const metadata = isRecord(existing.content_metadata) ? existing.content_metadata : {};
-  return metadata.provider_id === incomingProviderId
-    && metadata.runtime_review_required === true;
+  return metadata.catalog_provider === "internet_archive"
+    && metadata.provider_id === incomingProviderId
+    && metadata.runtime_review_required === true
+    && metadata.rights_review_status === "manual_review_required"
+    && metadata.commercial_reuse_permitted === false;
 }
 
 const COMMERCIAL_LICENSES: Array<{ pattern: RegExp; label: string }> = [
