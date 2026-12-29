@@ -134,7 +134,11 @@ export async function GET(request: NextRequest) {
         .eq("id", requestedId)
         .eq("published", true);
       if (!isCatalogAdmin) {
+        // Direct detail requests must enforce the same availability rule as
+        // catalogue pages so a published-but-upcoming record cannot be opened
+        // by guessing or reusing its UUID.
         detailQuery = detailQuery
+          .eq("status", "available")
           .or(NON_ADMIN_RIGHTS_VISIBILITY_FILTER)
           .eq("has_catalog_language_coverage", true);
       }
