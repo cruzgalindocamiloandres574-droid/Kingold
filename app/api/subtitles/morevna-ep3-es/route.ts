@@ -132,6 +132,7 @@ export async function GET() {
         "content-disposition": 'inline; filename="morevna-episode-3-es.vtt"',
         "cache-control": "public, max-age=3600, s-maxage=86400",
         "x-content-type-options": "nosniff",
+        "x-subtitle-language": "es",
         "x-subtitle-completeness": "complete",
         "x-subtitle-cue-count": String(CUES.length),
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),

@@ -125,6 +125,7 @@ export async function GET() {
         "content-disposition": 'inline; filename="pepper-carrot-episode-6-es.vtt"',
         "cache-control": "public, max-age=3600, s-maxage=86400",
         "x-content-type-options": "nosniff",
+        "x-subtitle-language": "es",
         "x-subtitle-completeness": "complete",
         "x-subtitle-cue-count": String(spanishPairs.length),
         "x-subtitle-last-cue-seconds": String(lastCueSeconds),
