@@ -4,7 +4,8 @@
 
 ## Estado de despliegue y CI
 
-- Último commit de Staging revisado: `4d18caeaf9a58ddd35e59d4f1046b77db141df0d` (`Expose language metadata on Spanish subtitle responses`).
+- Último commit funcional desplegado y revisado en Staging: `4d18caeaf9a58ddd35e59d4f1046b77db141df0d` (`Expose language metadata on Spanish subtitle responses`).
+- Después de esa versión se añadieron dos commits solo de documentación a la rama: `a3399b7e4b3a0e4968415dbe4d629fe6b44b6969` (corrige región Staging en el checklist legal) y `40ed3d2b324854f0d36a112d83c306756a74050d` (esta auditoría). No cambian código de la aplicación.
 - Deployment Vercel de Staging: `dpl_4kAQjyqySuq2fm9s8c49R9cagvKY`, estado `READY`, target `staging`.
 - GitHub Actions CI #1688, run `52843975058`: permanece `pending`; el job `validate` está `queued` y no tiene pasos ejecutados. No se declara CI aprobada.
 - El proyecto Vercel pertenece a un equipo con plan `hobby`. La versión vigente de los términos limita Hobby a uso personal o no comercial. No iniciar ventas, suscripciones comerciales ni publicidad en ese plan.
@@ -70,6 +71,7 @@ La inspección de código no equivale a reproducción física en Android.
 
 ## Cambios ejecutados en esta auditoría
 
-- Solo lecturas de Supabase/GitHub/Vercel y revisión de código/documentación.
+- Solo lecturas de Supabase/GitHub/Vercel y revisión de código/documentación; no hubo escrituras en la base de datos.
 - Se actualizó el checklist legal para distinguir la región verificada de Staging (`sa-east-1`) de la región productiva aún no confirmada.
+- Los dos commits de documentación no alteran la versión funcional desplegada. El CI de GitHub ignora las rutas `docs/**`; por tanto, esos commits no se presentan como una validación de código.
 - No se modificó catálogo, usuarios, roles, RLS, secretos, correo, pagos, dominio ni Producción.
