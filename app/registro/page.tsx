@@ -7,6 +7,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { getSafeNext } from "@/lib/supabase/safe-redirect";
 import { buildAuthCallbackUrl } from "@/lib/supabase/auth-callback-url";
 import { getAuthEmailSendErrorMessage, SUPABASE_BUILT_IN_SMTP_NOTICE } from "@/lib/supabase/auth-email-error";
+import { getPasswordPolicyError, PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 
 type Notice = { kind: "error" | "success"; text: string } | null;
 
@@ -28,6 +29,12 @@ export default function Register() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+
+    const passwordPolicyError = getPasswordPolicyError(password);
+    if (passwordPolicyError) {
+      setMessage({ kind: "error", text: passwordPolicyError });
+      return;
+    }
 
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -57,7 +64,7 @@ export default function Register() {
       if (error) {
         const detail = error.message.toLowerCase();
         const friendly = detail.includes("password")
-          ? "La contraseña no cumple los requisitos del proyecto. Usa al menos 8 caracteres y vuelve a intentarlo."
+          ? "La contraseña no cumple los requisitos de seguridad. Usa al menos 12 caracteres con mayúscula, minúscula, número y símbolo permitido."
           : getAuthEmailSendErrorMessage(error, error.message);
         setMessage({ kind: "error", text: friendly });
         return;
@@ -94,8 +101,9 @@ export default function Register() {
           </label>
           <label style={{ display: "grid", gap: 7, color: "#c8c3b8", fontSize: 12 }}>
             CONTRASEÑA
-            <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={event => setPassword(event.target.value)} placeholder="Mínimo 8 caracteres" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
+            <input type="password" autoComplete="new-password" required minLength={PASSWORD_MIN_LENGTH} aria-describedby="password-hint" value={password} onChange={event => setPassword(event.target.value)} placeholder="12+ caracteres, mayúscula, número y símbolo" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
           </label>
+          <small id="password-hint" style={{ color: "#8f8d85", lineHeight: 1.5 }}>Usa al menos 12 caracteres e incluye una mayúscula, una minúscula, un número y un símbolo permitido.</small>
           <small style={{ color: "#8f8d85", lineHeight: 1.5 }}>Te enviaremos un correo de confirmación. Abre el enlace para activar tu cuenta y volver a NOIR VAULT.</small>
           <p role="note" style={{ margin: 0, padding: "11px 13px", border: "1px solid #8c7248", borderRadius: 8, background: "#211d16", color: "#d8c6a4", fontSize: 12, lineHeight: 1.6 }}>{SUPABASE_BUILT_IN_SMTP_NOTICE}</p>
           {message && <p role={message.kind === "error" ? "alert" : "status"} style={{ margin: "4px 0", color: message.kind === "error" ? "#ffb0a8" : "#c7d9b2", lineHeight: 1.6 }}>{message.text}</p>}

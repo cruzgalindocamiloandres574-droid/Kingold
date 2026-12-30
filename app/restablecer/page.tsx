@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
+import { getPasswordPolicyError, PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
 
 export default function ResetPassword() {
   const router = useRouter();
@@ -47,9 +48,10 @@ export default function ResetPassword() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !hasSession) return;
-    if (password.length < 8) {
+    const passwordPolicyError = getPasswordPolicyError(password);
+    if (passwordPolicyError) {
       setError(true);
-      setMessage("La contraseña debe tener al menos 8 caracteres.");
+      setMessage(passwordPolicyError);
       return;
     }
     if (password !== confirmPassword) {
@@ -93,11 +95,12 @@ export default function ResetPassword() {
           <form onSubmit={submit} style={{ display: "grid", gap: 14 }}>
             <label style={{ display: "grid", gap: 7, color: "#c8c3b8", fontSize: 12 }}>
               NUEVA CONTRASEÑA
-              <input type="password" autoComplete="new-password" minLength={8} required disabled={!hasSession} value={password} onChange={event => setPassword(event.target.value)} placeholder="Mínimo 8 caracteres" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
+              <input type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} aria-describedby="password-hint" required disabled={!hasSession} value={password} onChange={event => setPassword(event.target.value)} placeholder="12+ caracteres, mayúscula, número y símbolo" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
             </label>
+            <small id="password-hint" style={{ color: "#8f8d85", lineHeight: 1.5 }}>Usa al menos 12 caracteres e incluye una mayúscula, una minúscula, un número y un símbolo permitido.</small>
             <label style={{ display: "grid", gap: 7, color: "#c8c3b8", fontSize: 12 }}>
               CONFIRMAR CONTRASEÑA
-              <input type="password" autoComplete="new-password" minLength={8} required disabled={!hasSession} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Repite la contraseña" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
+              <input type="password" autoComplete="new-password" minLength={PASSWORD_MIN_LENGTH} required disabled={!hasSession} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Repite la contraseña" style={{ width: "100%", padding: 14, border: "1px solid #4b463b", borderRadius: 8, background: "#080909", color: "#f3efe7" }} />
             </label>
             {message && <p role={error ? "alert" : "status"} style={{ margin: "4px 0", color: error ? "#ffb0a8" : "#c7d9b2", lineHeight: 1.6 }}>{message}</p>}
             <button className="btn" type="submit" disabled={!hasSession || busy} style={{ width: "100%", minHeight: 48, opacity: !hasSession || busy ? .65 : 1 }}>{busy ? "GUARDANDO…" : "ACTUALIZAR CONTRASEÑA"}</button>
