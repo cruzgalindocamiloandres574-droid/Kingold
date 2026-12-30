@@ -10,3 +10,11 @@ export function shouldReturnEmptyPublicAvailabilityPage(
 ): boolean {
   return !isAdmin && (playback === "soon" || playback === "pending");
 }
+
+/** Visitors must not open an upcoming or pending title by guessing its UUID. */
+export function shouldHideUnavailableTitleDetail(
+  isAdmin: boolean,
+  status: string | null | undefined,
+): boolean {
+  return !isAdmin && status !== "available";
+}
