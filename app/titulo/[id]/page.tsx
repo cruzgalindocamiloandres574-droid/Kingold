@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSafeAudioUrl, getSafeVideoUrl } from "@/lib/safe-media-url";
 import { getSafeExternalEmbedUrl } from "@/lib/safe-external-embed";
 import { shouldHidePlayableMediaForNonAdmin } from "@/lib/catalog-rights-visibility";
+import { shouldHideUnavailableTitleDetail } from "@/lib/catalog-availability-filter";
 import { hasPremiumEntitlementForUser } from "@/lib/supabase/premium-entitlement";
 import { getSafeExternalPageUrl } from "@/lib/safe-external-page-url";
 import { shouldHidePremiumContent } from "@/lib/premium-entitlement";
@@ -94,15 +95,17 @@ async function getCatalogMovie(id: string): Promise<CatalogMovie | null> {
     isAdmin = !profile.error && profile.data?.role === "admin";
   }
 
-  const { data, error } = await supabase
+  let detailQuery = supabase
     .from("movies")
     .select(CATALOG_SELECT)
     .eq("id", id)
-    .eq("published", true)
-    .maybeSingle();
+    .eq("published", true);
+  if (!isAdmin) detailQuery = detailQuery.eq("status", "available");
+  const { data, error } = await detailQuery.maybeSingle();
   if (error) throw new Error("No se pudo consultar la ficha del catálogo.", { cause: error });
 
   const movie = (data ?? null) as CatalogMovie | null;
+  if (movie && shouldHideUnavailableTitleDetail(isAdmin, movie.status)) return null;
   let hasPremiumAccess = isAdmin;
   if (movie?.requires_premium && !isAdmin && user && !authError) {
     hasPremiumAccess = await hasPremiumEntitlementForUser(user.id);
