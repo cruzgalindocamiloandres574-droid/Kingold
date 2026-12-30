@@ -9,7 +9,7 @@
 
 - NOIR VAULT permite registro e inicio de sesión con correo y contraseña mediante Supabase Auth.
 - El proyecto guarda perfiles, biblioteca del usuario, progreso de reproducción y registros de suscripción.
-- La base de datos Supabase está alojada en la región `us-west-2` (Estados Unidos). Debe analizarse la transferencia/transmisión internacional de datos, los encargados, contratos y garantías aplicables.
+- La instancia Supabase de **Staging** (`noir-vault-staging`) está alojada en `sa-east-1` (São Paulo, Brasil), verificado el 30 de diciembre de 2026. Este dato no confirma la región de una base productiva: antes del lanzamiento habrá que verificar por separado el proyecto y la región que realmente atenderán a los usuarios.
 - El sitio muestra una cifra de COP 20.000/mes como precio proyectado; no debe presentarse como oferta vinculante hasta aprobar condiciones, impuestos, renovación, cancelación y prestación.
 - Stripe permanece en modo de prueba y el checkout está cerrado mientras no haya contenido Premium con derechos comerciales verificados.
 - El árbol de rutas actual sí incluye páginas provisionales de privacidad, términos, aviso legal y contacto. Están marcadas `noindex, nofollow` y explican expresamente que no son políticas ni condiciones definitivas. No existe una página independiente de retracto y las condiciones legales/comerciales completas siguen pendientes; no deben considerarse listas para contratar.
@@ -38,7 +38,7 @@ Preparar y publicar una política en lenguaje claro, junto con un mecanismo para
 - Derechos de los titulares y canales/procedimiento para conocer, actualizar, rectificar, suprimir y revocar la autorización cuando proceda.
 - Persona/área que tramita consultas y reclamos, plazos y procedimiento de atención.
 - Encargados y proveedores: Supabase, Vercel, proveedor de pagos elegido y cualquier servicio efectivamente utilizado; describir qué datos reciben y para qué.
-- Ubicación/transferencias o transmisiones internacionales, contratos con encargados y salvaguardas aplicables. Verificar especialmente el alojamiento actual de Supabase en Estados Unidos.
+- Ubicación/transferencias o transmisiones internacionales, contratos con encargados y salvaguardas aplicables. Verificar la región de cada entorno que trate datos reales; la instancia de Staging está en Brasil (`sa-east-1`), pero la ubicación de cualquier instancia productiva debe comprobarse por separado.
 - Plazos de conservación, supresión, anonimización, seguridad y tratamiento de incidentes.
 - Fecha de entrada en vigor y vigencia de las bases de datos.
 
